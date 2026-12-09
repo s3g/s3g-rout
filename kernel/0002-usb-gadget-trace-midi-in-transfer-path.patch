@@ -1,0 +1,265 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: s3g <s3g@local>
+Date: Tue, 1 Dec 2026 08:45:00 -0500
+Subject: [PATCH] usb: gadget: trace MIDI IN transfer path
+
+The Exynos gadget driver uses dev_vdbg() for its normal request path, but
+VERBOSE_DEBUG is not enabled in the SM-T700 kernel. Dynamic Debug therefore
+cannot observe MIDI queue, start, event, and completion activity in the
+installed image.
+
+Add focused diagnostics for endpoint 1 IN, which f_midi claims first in the
+Android midi,adb composition. Also log f_midi trigger, queue, and completion,
+and release the request if usb_ep_queue() reports an error instead of leaking
+it. Move two request dereferences after their existing NULL checks.
+---
+ drivers/usb/gadget/exynos_ss_udc.c | 68 ++++++++++++++++++++++++++++--
+ drivers/usb/gadget/f_midi.c        | 30 +++++++++++--
+ 2 files changed, 90 insertions(+), 8 deletions(-)
+
+diff --git a/drivers/usb/gadget/f_midi.c b/drivers/usb/gadget/f_midi.c
+--- a/drivers/usb/gadget/f_midi.c
++++ b/drivers/usb/gadget/f_midi.c
+@@ -265,6 +265,10 @@ f_midi_complete(struct usb_ep *ep, struct usb_request *req)
+ 	struct usb_composite_dev *cdev = midi->func.config->cdev;
+ 	int status = req->status;
+ 
++	if (ep == midi->in_ep)
++		INFO(cdev, "s3g-midi-diag: complete ep=%s status=%d actual=%u length=%u\n",
++		     ep->name, status, req->actual, req->length);
++
+ 	switch (status) {
+ 	case 0:			 /* normal completion */
+ 		if (ep == midi->out_ep) {
+@@ -334,6 +338,8 @@ static int f_midi_start_ep(struct f_midi *midi,
+ 	}
+ 
+ 	ep->driver_data = midi;
++	INFO(cdev, "s3g-midi-diag: enabled ep=%s maxpacket=%u\n",
++	     ep->name, ep->maxpacket);
+ 
+ 	return 0;
+ }
+@@ -548,6 +554,8 @@ static void f_midi_transmit(struct f_midi *midi, struct usb_request *req)
+ static void f_midi_transmit(struct f_midi *midi, struct usb_request *req)
+ {
+ 	struct usb_ep *ep = midi->in_ep;
++	unsigned int length;
++	int status;
+ 	int i;
+ 
+ 	if (!ep)
+@@ -580,10 +588,22 @@ static void f_midi_transmit(struct f_midi *midi, struct usb_request *req)
+ 		}
+ 	}
+ 
+-	if (req->length > 0)
+-		usb_ep_queue(ep, req, GFP_ATOMIC);
+-	else
++	length = req->length;
++	if (length > 0) {
++		INFO(midi, "s3g-midi-diag: queue ep=%s length=%u maxpacket=%u\n",
++		     ep->name, length, ep->maxpacket);
++		status = usb_ep_queue(ep, req, GFP_ATOMIC);
++		if (status) {
++			ERROR(midi, "s3g-midi-diag: queue failed ep=%s length=%u status=%d\n",
++			      ep->name, length, status);
++			midi_free_ep_req(ep, req);
++		} else {
++			INFO(midi, "s3g-midi-diag: queue accepted ep=%s length=%u\n",
++			     ep->name, length);
++		}
++	} else {
+ 		midi_free_ep_req(ep, req);
++	}
+ }
+ 
+ static void f_midi_in_tasklet(unsigned long data)
+@@ -621,6 +641,8 @@ static void f_midi_in_trigger(struct snd_rawmidi_substream *substream, int up)
+ 		return;
+ 
+ 	VDBG(midi, "%s() %d\n", __func__, up);
++	INFO(midi, "s3g-midi-diag: trigger port=%d up=%d\n",
++	     substream->number, up);
+ 	midi->in_port[substream->number]->active = up;
+ 	if (up)
+ 		tasklet_hi_schedule(&midi->tasklet);
+@@ -783,6 +805,8 @@ f_midi_bind(struct usb_configuration *c, struct usb_function *f)
+ 	if (!midi->out_ep)
+ 		goto fail;
+ 	midi->out_ep->driver_data = cdev;	/* claim */
++	INFO(cdev, "s3g-midi-diag: bind in=%s out=%s buflen=%u qlen=%u\n",
++	     midi->in_ep->name, midi->out_ep->name, midi->buflen, midi->qlen);
+ 
+ 	/* allocate temporary function list */
+ 	midi_function = kcalloc((MAX_PORTS * 4) + 9, sizeof(*midi_function),
+diff --git a/drivers/usb/gadget/exynos_ss_udc.c b/drivers/usb/gadget/exynos_ss_udc.c
+--- a/drivers/usb/gadget/exynos_ss_udc.c
++++ b/drivers/usb/gadget/exynos_ss_udc.c
+@@ -537,21 +537,28 @@ static void exynos_ss_udc_start_req(struct exynos_ss_udc *udc,
+ {
+ 	const struct usb_endpoint_descriptor *desc = udc_ep->ep.desc;
+ 	struct exynos_ss_udc_ep_command epcmd = {{0}, };
+-	struct usb_request *ureq = &udc_req->req;
++	struct usb_request *ureq;
+ 	enum trb_control trb_type = NORMAL;
+ 	int epnum = udc_ep->epnum;
+ 	int trbs_num = 1; /* 1 TRB minimum */
+ 	unsigned aux_size = 0;
+ 	int rem;
+ 	int res;
+-
+-	dev_vdbg(udc->dev, "%s: %s, req %p\n", __func__, udc_ep->name, ureq);
+ 
+ 	if (!udc_req) {
+ 		dev_err(udc->dev, "%s: nothing to start\n", __func__);
+ 		return;
+ 	}
++	ureq = &udc_req->req;
+ 
++	dev_vdbg(udc->dev, "%s: %s, req %p\n", __func__, udc_ep->name, ureq);
++	if (udc_ep->epnum == 1 && udc_ep->dir_in)
++		dev_info(udc->dev,
++			 "s3g-midi-diag: start ep=%s length=%u maxpacket=%u avail=%d enabled=%u halted=%u not_ready=%u pullup=%u\n",
++			 udc_ep->name, ureq->length, udc_ep->ep.maxpacket,
++			 udc_ep->trbs_avail, udc_ep->enabled, udc_ep->halted,
++			 udc_ep->not_ready, udc->pullup_state);
++
+ 	if (!udc->pullup_state) {
+ 		dev_warn(udc->dev, "%s: UDC is SW disconnected\n", __func__);
+ 		return;
+@@ -701,6 +708,10 @@ static void exynos_ss_udc_start_req(struct exynos_ss_udc *udc,
+ 	res = exynos_ss_udc_issue_epcmd(udc, &epcmd);
+ 	if (res < 0) {
+ 		dev_err(udc->dev, "Failed to start transfer\n");
++		if (udc_ep->epnum == 1 && udc_ep->dir_in)
++			dev_info(udc->dev,
++				 "s3g-midi-diag: start command failed ep=%s result=%d\n",
++				 udc_ep->name, res);
+ 	} else {
+ 		u32 depcmd;
+ 
+@@ -708,6 +719,10 @@ static void exynos_ss_udc_start_req(struct exynos_ss_udc *udc,
+ 		udc_ep->tri = (depcmd >> EXYNOS_USB3_DEPCMDx_EventParam_SHIFT) &
+ 				EXYNOS_USB3_DEPCMDx_XferRscIdx_LIMIT;
+ 		udc_ep->pending_xfer = 0;
++		if (udc_ep->epnum == 1 && udc_ep->dir_in)
++			dev_info(udc->dev,
++				 "s3g-midi-diag: start command accepted ep=%s tri=%u\n",
++				 udc_ep->name, udc_ep->tri);
+ 	}
+ }
+ 
+@@ -736,6 +751,11 @@ static void exynos_ss_udc_complete_request(struct exynos_ss_udc *udc,
+ 		dev_warn(udc->dev, "%s: nothing to complete\n", __func__);
+ 		return;
+ 	}
++	if (udc_ep->epnum == 1 && udc_ep->dir_in)
++		dev_info(udc->dev,
++			 "s3g-midi-diag: complete-request ep=%s result=%d status=%d actual=%u length=%u\n",
++			 udc_ep->name, result, udc_req->req.status,
++			 udc_req->req.actual, udc_req->req.length);
+ 
+ 	dev_vdbg(udc->dev, "complete: ep %p %s, req %p, %d => %p\n",
+ 			    udc_ep, udc_ep->ep.name, udc_req,
+@@ -995,6 +1015,11 @@ static int exynos_ss_udc_ep_enable(struct usb_ep *ep,
+ 	udc_ep->enabled = 1;
+ 	udc_ep->not_ready = 0;
+ 	udc_ep->halted = udc_ep->wedged = 0;
++	if (udc_ep->epnum == 1 && udc_ep->dir_in)
++		dev_info(udc->dev,
++			 "s3g-midi-diag: enable ep=%s address=0x%02x maxpacket=%u type=%u\n",
++			 udc_ep->name, desc->bEndpointAddress,
++			 udc_ep->ep.maxpacket, udc_ep->type);
+ 	spin_unlock_irqrestore(&udc_ep->lock, flags);
+ 
+ 	return 0;
+@@ -1118,6 +1143,11 @@ static int exynos_ss_udc_ep_queue(struct usb_ep *ep,
+ 	dev_vdbg(udc->dev, "%s: %s (%p): %d@%p, noi=%d, zero=%d, snok=%d\n",
+ 			    __func__, udc_ep->name, req, req->length, req->buf,
+ 			    req->no_interrupt, req->zero, req->short_not_ok);
++	if (udc_ep->epnum == 1 && udc_ep->dir_in)
++		dev_info(udc->dev,
++			 "s3g-midi-diag: ep-queue enter ep=%s length=%u enabled=%u halted=%u not_ready=%u avail=%d\n",
++			 udc_ep->name, req->length, udc_ep->enabled,
++			 udc_ep->halted, udc_ep->not_ready, udc_ep->trbs_avail);
+ 
+ 	/* initialise status of the request */
+ 	INIT_LIST_HEAD(&udc_req->queue);
+@@ -1132,8 +1162,13 @@ static int exynos_ss_udc_ep_queue(struct usb_ep *ep,
+ 		req->dma = udc->ep0_buff_dma;
+ 	else {
+ 		ret = exynos_ss_udc_map_dma(udc, udc_req, udc_ep);
+-		if (ret)
++		if (ret) {
++			if (udc_ep->epnum == 1 && udc_ep->dir_in)
++				dev_info(udc->dev,
++					 "s3g-midi-diag: DMA map failed ep=%s result=%d\n",
++					 udc_ep->name, ret);
+ 			return ret;
++		}
+ 	}
+ 
+ 	spin_lock_irqsave(&udc_ep->lock, irqflags);
+@@ -1141,6 +1176,11 @@ static int exynos_ss_udc_ep_queue(struct usb_ep *ep,
+ 	first = list_empty(&udc_ep->req_queue) &&
+ 		list_empty(&udc_ep->req_started);
+ 	list_add_tail(&udc_req->queue, &udc_ep->req_queue);
++	if (udc_ep->epnum == 1 && udc_ep->dir_in)
++		dev_info(udc->dev,
++			 "s3g-midi-diag: ep-queue linked ep=%s first=%u not_ready=%u avail=%d\n",
++			 udc_ep->name, first, udc_ep->not_ready,
++			 udc_ep->trbs_avail);
+ 
+ 	if (udc_ep->not_ready)
+ 		goto exit;
+@@ -1162,6 +1202,12 @@ static int exynos_ss_udc_ep_queue(struct usb_ep *ep,
+ 	}
+ 
+ exit:
++	if (udc_ep->epnum == 1 && udc_ep->dir_in)
++		dev_info(udc->dev,
++			 "s3g-midi-diag: ep-queue return ep=%s queued_empty=%u started_empty=%u avail=%d tri=%u\n",
++			 udc_ep->name, list_empty(&udc_ep->req_queue),
++			 list_empty(&udc_ep->req_started), udc_ep->trbs_avail,
++			 udc_ep->tri);
+ 	spin_unlock_irqrestore(&udc_ep->lock, irqflags);
+ 
+ 	return 0;
+@@ -2199,7 +2245,7 @@ static void exynos_ss_udc_xfer_complete(struct exynos_ss_udc *udc,
+ 					u32 event)
+ {
+ 	struct exynos_ss_udc_req *udc_req = get_ep_started_head(udc_ep);
+-	struct usb_request *req = &udc_req->req;
++	struct usb_request *req;
+ 	u32 trb_status;
+ 	int size_left;
+ 	int result = 0;
+@@ -2210,6 +2256,12 @@ static void exynos_ss_udc_xfer_complete(struct exynos_ss_udc *udc,
+ 		dev_warn(udc->dev, "XferCompl but no req\n");
+ 		return;
+ 	}
++	req = &udc_req->req;
++	if (udc_ep->epnum == 1 && udc_ep->dir_in)
++		dev_info(udc->dev,
++			 "s3g-midi-diag: xfer-complete ep=%s event=0x%08x status=%d actual=%u length=%u\n",
++			 udc_ep->name, event, req->status,
++			 req->actual, req->length);
+ 
+ 	if (event & EXYNOS_USB3_DEPEVT_EventStatus_BUSERR) {
+ 		dev_err(udc->dev, "Bus Error occured\n");
+@@ -2696,6 +2748,12 @@ static void exynos_ss_udc_handle_depevt(struct exynos_ss_udc *udc, u32 event)
+ 	const struct usb_endpoint_descriptor *desc = udc_ep->ep.desc;
+ 	int epnum = udc_ep->epnum;
+ 
++	if (udc_ep->epnum == 1 && udc_ep->dir_in)
++		dev_info(udc->dev,
++			 "s3g-midi-diag: endpoint-event ep=%s event=0x%08x type=0x%02x tri=%u\n",
++			 udc_ep->name, event,
++			 event & EXYNOS_USB3_DEPEVT_EVENT_MASK, udc_ep->tri);
++
+ 	switch (event & EXYNOS_USB3_DEPEVT_EVENT_MASK) {
+ 	case EXYNOS_USB3_DEPEVT_EVENT_XferNotReady:
+ 		dev_vdbg(udc->dev, "Xfer Not Ready\n");
+-- 
+2.51.0

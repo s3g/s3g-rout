@@ -1,0 +1,32 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: s3g <s3g@local>
+Date: Tue, 1 Dec 2026 01:15:00 -0500
+Subject: [PATCH] usb: gadget: f_midi: use 512-byte high-speed bulk packets
+
+USB 2.0 fixes the maximum packet size of high-speed bulk endpoints at 512
+bytes. Keep the MIDI request buffer length independent from the endpoint
+descriptor and advertise the required high-speed packet size.
+
+This matches the current upstream f_midi implementation and fixes hosts that
+do not accept device-to-host MIDI traffic from the legacy 256-byte descriptor.
+---
+ drivers/usb/gadget/f_midi.c | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/drivers/usb/gadget/f_midi.c b/drivers/usb/gadget/f_midi.c
+--- a/drivers/usb/gadget/f_midi.c
++++ b/drivers/usb/gadget/f_midi.c
+@@ -891,8 +891,8 @@ static int f_midi_bind(struct usb_configuration *c, struct usb_function *f)
+ 		goto fail_f_midi;
+ 
+ 	if (gadget_is_dualspeed(c->cdev->gadget)) {
+-		midi_bulk_in_desc.wMaxPacketSize = cpu_to_le16(midi->buflen);
+-		midi_bulk_out_desc.wMaxPacketSize = cpu_to_le16(midi->buflen);
++		midi_bulk_in_desc.wMaxPacketSize = cpu_to_le16(512);
++		midi_bulk_out_desc.wMaxPacketSize = cpu_to_le16(512);
+ 		f->hs_descriptors = usb_copy_descriptors(midi_function);
+ 		if (!f->hs_descriptors)
+ 			goto fail_f_midi;
+-- 
+2.51.0
+

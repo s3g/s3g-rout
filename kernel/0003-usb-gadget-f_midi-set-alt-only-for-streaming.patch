@@ -1,0 +1,76 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: s3g <s3g@local>
+Date: Tue, 1 Dec 2026 09:12:00 -0500
+Subject: [PATCH] usb: gadget: f_midi: set alt only for MIDIStreaming
+
+The MIDI function owns an AudioControl interface and a MIDIStreaming
+interface.  Composite setup calls set_alt() for both, but this old f_midi
+implementation re-enables both endpoints on every call.
+
+On the Exynos DWC3 controller the second activation leaves endpoint 1 IN
+without a transfer resource.  DEPSTRTXFER completes with command status 1
+(no resource), which the legacy Exynos driver fails to check, and the MIDI
+TRB remains hardware-owned without being consumed.
+
+Backport the upstream f_midi behavior: remember the dynamically assigned
+MIDIStreaming interface ID and activate the endpoints only for that
+interface.  Keep the diagnostic transfer logging and include the raw command
+status so the fix can be verified on hardware.
+---
+ drivers/usb/gadget/exynos_ss_udc.c | 9 ++++++---
+ drivers/usb/gadget/f_midi.c        | 6 ++++++
+ 2 files changed, 12 insertions(+), 3 deletions(-)
+
+diff --git a/drivers/usb/gadget/f_midi.c b/drivers/usb/gadget/f_midi.c
+--- a/drivers/usb/gadget/f_midi.c
++++ b/drivers/usb/gadget/f_midi.c
+@@ -77,6 +77,7 @@ struct f_midi {
+ 	struct usb_ep		*in_ep, *out_ep;
+ 	struct snd_card		*card;
+ 	struct snd_rawmidi	*rmidi;
++	u8			ms_id;
+ 
+ 	struct snd_rawmidi_substream *in_substream[MAX_PORTS];
+ 	struct snd_rawmidi_substream *out_substream[MAX_PORTS];
+@@ -352,6 +353,10 @@ static int f_midi_set_alt(struct usb_function *f, unsigned intf, unsigned alt)
+ 	unsigned i;
+ 	int err;
+ 
++	/* Only MIDIStreaming owns the bulk endpoints. */
++	if (intf != midi->ms_id)
++		return 0;
++
+ 	err = f_midi_start_ep(midi, f, midi->in_ep);
+ 	if (err)
+ 		return err;
+@@ -791,6 +796,7 @@ f_midi_bind(struct usb_configuration *c, struct usb_function *f)
+ 		goto fail;
+ 	midi_ms_interface_desc.bInterfaceNumber = status;
+ 	midi_ac_header_desc.baInterfaceNr[0] = status;
++	midi->ms_id = status;
+ 
+ 	status = -ENODEV;
+ 
+diff --git a/drivers/usb/gadget/exynos_ss_udc.c b/drivers/usb/gadget/exynos_ss_udc.c
+--- a/drivers/usb/gadget/exynos_ss_udc.c
++++ b/drivers/usb/gadget/exynos_ss_udc.c
+@@ -718,11 +718,14 @@ static void exynos_ss_udc_start_req(struct exynos_ss_udc *udc,
+ 		depcmd = readl(udc->regs + EXYNOS_USB3_DEPCMD(epcmd.ep));
+ 		udc_ep->tri = (depcmd >> EXYNOS_USB3_DEPCMDx_EventParam_SHIFT) &
+ 				EXYNOS_USB3_DEPCMDx_XferRscIdx_LIMIT;
+ 		udc_ep->pending_xfer = 0;
+-		if (udc_ep->epnum == 1 && udc_ep->dir_in)
++		if (udc_ep->epnum == 1 && udc_ep->dir_in) {
+ 			dev_info(udc->dev,
+-				 "s3g-midi-diag: start command accepted ep=%s tri=%u\n",
+-				 udc_ep->name, udc_ep->tri);
++				 "s3g-midi-diag: start command completed ep=%s raw=0x%08x status=%u tri=%u\n",
++				 udc_ep->name, depcmd,
++				 (depcmd & EXYNOS_USB3_DEPCMDx_CmdStatus_MASK) >>
++				 EXYNOS_USB3_DEPCMDx_CmdStatus_SHIFT, udc_ep->tri);
++		}
+ 	}
+ }
+ 
+-- 
+2.52.0

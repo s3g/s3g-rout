@@ -1,0 +1,166 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: s3g <s3g@local>
+Date: Tue, 1 Dec 2026 09:33:00 -0500
+Subject: [PATCH] usb: exynos: assign transfer resources to every endpoint
+
+The legacy Exynos DWC3 fork issues DEPSTARTCFG(2) when the first
+non-control endpoint is enabled and then assigns transfer resources one
+endpoint at a time.  This is unsafe for composite gadgets because the
+gadget framework presents interfaces and endpoints piecemeal.  The
+result is a STARTTRANSFER command status of 1 (no transfer resource) for
+the MIDI IN endpoint in the midi,adb configuration.
+
+Backport the resource-allocation strategy from upstream DWC3 commit
+c450960187f45d4260db87c7dd4fc0bceb5565d8: immediately after
+DEPSTARTCFG(0), assign one persistent transfer resource to every hardware
+endpoint.  Do not restart configuration or reassign resources as each
+non-control endpoint is enabled.
+
+Also zero-initialize the endpoint command used during activation and keep
+a focused status message for physical endpoint 3, the MIDI IN endpoint,
+so the allocation can be verified on hardware.
+---
+ drivers/usb/gadget/exynos_ss_udc.c | 93 +++++++++++++-------------------------
+ 1 file changed, 32 insertions(+), 61 deletions(-)
+
+diff --git a/drivers/usb/gadget/exynos_ss_udc.c b/drivers/usb/gadget/exynos_ss_udc.c
+index e833f37..7b59ffc 100644
+--- a/drivers/usb/gadget/exynos_ss_udc.c
++++ b/drivers/usb/gadget/exynos_ss_udc.c
+@@ -855,27 +855,14 @@ static void exynos_ss_udc_ep_activate(struct exynos_ss_udc *udc,
+ 				      struct exynos_ss_udc_ep *udc_ep)
+ {
+ 	const struct usb_endpoint_descriptor *desc = udc_ep->ep.desc;
+-	struct exynos_ss_udc_ep_command ep_command;
++	struct exynos_ss_udc_ep_command ep_command = {{0}, };
+ 	struct exynos_ss_udc_ep_command *epcmd = &ep_command;
+ 	int epnum = udc_ep->epnum;
+ 	int maxburst = udc_ep->ep.maxburst;
+ 	int binterval_m1;
+ 	int res;
+ 
+-	if (!udc->eps_enabled) {
+-		udc->eps_enabled = true;
+-
+-		/* Start New Configuration */
+-		epcmd->ep = 0;
+-		epcmd->cmdtyp = EXYNOS_USB3_DEPCMDx_CmdTyp_DEPSTARTCFG;
+-		epcmd->cmdflags =
+-			(2 << EXYNOS_USB3_DEPCMDx_CommandParam_SHIFT) |
+-			EXYNOS_USB3_DEPCMDx_CmdAct;
+-
+-		res = exynos_ss_udc_issue_epcmd(udc, epcmd);
+-		if (res < 0)
+-			dev_err(udc->dev, "Failed to start new configuration for EP\n");
+-	}
++	udc->eps_enabled = true;
+ 
+ 	if (udc_ep->not_ready) {
+ 		epcmd = kzalloc(sizeof(struct exynos_ss_udc_ep_command),
+@@ -920,30 +907,6 @@ static void exynos_ss_udc_ep_activate(struct exynos_ss_udc *udc,
+ 			dev_err(udc->dev, "Failed to configure physical EP\n");
+ 	}
+ 
+-	/* Configure Physical Endpoint Transfer Resource */
+-	if (udc_ep->not_ready) {
+-		epcmd = kzalloc(sizeof(struct exynos_ss_udc_ep_command),
+-				GFP_ATOMIC);
+-		if (!epcmd) {
+-			epcmd = &ep_command;
+-			udc_ep->not_ready = 0;
+-		}
+-	}
+-
+-	epcmd->ep = get_phys_epnum(udc_ep);
+-	epcmd->param0 = EXYNOS_USB3_DEPCMDPAR0x_NumXferRes(1);
+-	epcmd->cmdtyp = EXYNOS_USB3_DEPCMDx_CmdTyp_DEPXFERCFG;
+-	epcmd->cmdflags = EXYNOS_USB3_DEPCMDx_CmdAct;
+-
+-	if (udc_ep->not_ready)
+-		list_add_tail(&epcmd->queue, &udc_ep->cmd_queue);
+-	else {
+-		res = exynos_ss_udc_issue_epcmd(udc, epcmd);
+-		if (res < 0)
+-			dev_err(udc->dev, "Failed to configure physical EP "
+-					  "transfer resource\n");
+-	}
+-
+ 	/* Enable Physical Endpoint */
+ 	__orr32(udc->regs + EXYNOS_USB3_DALEPENA, 1 << epcmd->ep);
+ }
+@@ -3082,7 +3045,9 @@ static int exynos_ss_udc_corereset(struct exynos_ss_udc *udc)
+ static void exynos_ss_udc_ep0_activate(struct exynos_ss_udc *udc)
+ {
+ 	struct exynos_ss_udc_ep_command epcmd = {{0}, };
++	u32 depcmd;
+ 	int ep0_mps;
++	int phys_epnum;
+ 	int res;
+ 
+ 	switch (udc->speed_limit) {
+@@ -3108,6 +3073,34 @@ static void exynos_ss_udc_ep0_activate(struct exynos_ss_udc *udc)
+ 	if (res < 0)
+ 		dev_err(udc->dev, "Failed to start new configuration for EP0\n");
+ 
++	/*
++	 * Transfer resources persist until core reset or hibernation. Assign
++	 * one to every hardware endpoint immediately after DEPSTARTCFG(0), as
++	 * the generic DWC3 driver does for composite gadgets.
++	 */
++	for (phys_epnum = 0; phys_epnum < EXYNOS_USB3_EPS; phys_epnum++) {
++		epcmd.ep = phys_epnum;
++		epcmd.param0 = EXYNOS_USB3_DEPCMDPAR0x_NumXferRes(1);
++		epcmd.param1 = 0;
++		epcmd.param2 = 0;
++		epcmd.cmdtyp = EXYNOS_USB3_DEPCMDx_CmdTyp_DEPXFERCFG;
++		epcmd.cmdflags = EXYNOS_USB3_DEPCMDx_CmdAct;
++
++		res = exynos_ss_udc_issue_epcmd(udc, &epcmd);
++		depcmd = readl(udc->regs + EXYNOS_USB3_DEPCMD(phys_epnum));
++		if (res < 0 ||
++		    (depcmd & EXYNOS_USB3_DEPCMDx_CmdStatus_MASK))
++			dev_err(udc->dev,
++				"Failed to assign transfer resource to physical EP%d: poll=%d raw=0x%08x status=%u\n",
++				phys_epnum, res, depcmd,
++				(depcmd & EXYNOS_USB3_DEPCMDx_CmdStatus_MASK) >>
++				EXYNOS_USB3_DEPCMDx_CmdStatus_SHIFT);
++		else if (phys_epnum == 3)
++			dev_info(udc->dev,
++				 "s3g-midi-diag: assigned transfer resource physical-ep=%d raw=0x%08x status=0\n",
++				 phys_epnum, depcmd);
++	}
++
+ 	/* Configure Physical Endpoint 0 */
+ 	epcmd.ep = 0;
+ 	epcmd.param0 = EXYNOS_USB3_DEPCMDPAR0x_MPS(ep0_mps);
+@@ -3135,28 +3128,6 @@ static void exynos_ss_udc_ep0_activate(struct exynos_ss_udc *udc)
+ 		dev_err(udc->dev, "%s: failed to configure physical EP1\n",
+ 				   __func__);
+ 
+-	/* Configure Pysical Endpoint 0 Transfer Resource */
+-	epcmd.ep = 0;
+-	epcmd.param0 = EXYNOS_USB3_DEPCMDPAR0x_NumXferRes(1);
+-	epcmd.cmdtyp = EXYNOS_USB3_DEPCMDx_CmdTyp_DEPXFERCFG;
+-	epcmd.cmdflags = EXYNOS_USB3_DEPCMDx_CmdAct;
+-
+-	res = exynos_ss_udc_issue_epcmd(udc, &epcmd);
+-	if (res < 0)
+-		dev_err(udc->dev,
+-			"Failed to configure physical EP0 transfer resource\n");
+-
+-	/* Configure Pysical Endpoint 1 Transfer Resource */
+-	epcmd.ep = 1;
+-	epcmd.param0 = EXYNOS_USB3_DEPCMDPAR0x_NumXferRes(1);
+-	epcmd.cmdtyp = EXYNOS_USB3_DEPCMDx_CmdTyp_DEPXFERCFG;
+-	epcmd.cmdflags = EXYNOS_USB3_DEPCMDx_CmdAct;
+-
+-	res = exynos_ss_udc_issue_epcmd(udc, &epcmd);
+-	if (res < 0)
+-		dev_err(udc->dev,
+-			"Failed to configure physical EP1 transfer resource\n");
+-
+ 	/* Enable Physical Endpoints 0 and 1 */
+ 	writel(3, udc->regs + EXYNOS_USB3_DALEPENA);
+ }
+-- 
+2.52.0

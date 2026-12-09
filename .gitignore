@@ -1,0 +1,40 @@
+# Build output and Android signing files
+/build/
+/build-*/
+*.apk
+*.aab
+*.apks
+*.idsig
+*.dex
+*.class
+/.debug/
+*.keystore
+*.jks
+*.p12
+*.pfx
+*.pem
+
+# Local setup
+.DS_Store
+/.idea/
+/.vscode/
+/.gradle/
+/local.properties
+/.env
+/.env.*
+!/.env.example
+__pycache__/
+*.pyc
+
+# Device data and test captures
+*.routproject
+*.routscene
+rout-scene-*.bin
+*.log
+/kernel/traces/
+/kernel/*.img
+/kernel/*.simg
+/kernel/*.zip
+/kernel/CANDIDATE.md
+/kernel/*_CANDIDATE.md
+/kernel/*_RESULT.md

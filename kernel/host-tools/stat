@@ -1,0 +1,9 @@
+#!/bin/sh
+
+# Linux 3.4's compression rules call GNU `stat -c %s FILE`. Translate that
+# one form to macOS stat so the uncompressed-size trailer in zImage is valid.
+if [ "$#" -eq 3 ] && [ "$1" = "-c" ] && [ "$2" = "%s" ]; then
+	exec /usr/bin/stat -f "%z" "$3"
+fi
+
+exec /usr/bin/stat "$@"

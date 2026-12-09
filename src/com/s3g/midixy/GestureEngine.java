@@ -6,7 +6,7 @@ import java.util.List;
 
 /** Six independently timed gestures on one continuous surface. */
 final class GestureEngine {
-    static final int LANES = 6;
+    static final int LANES = 6, MIDI_BANKS = 8;
     static final int GROUPS = 4, NO_GROUP = -1;
     static final int NO_LANE = -1;
     static final int MIDI_BUFFER_BYTES = LANES * 36 + 33;
@@ -17,6 +17,9 @@ final class GestureEngine {
     private static final int LIVE_TRAIL_SAMPLES = 100;
     private static final int PRESSURE_SMOOTHING_STEP_MS = 16;
     private static final float VELOCITY_FULL_SCALE = 2f;
+    private static final float LIVE_OFFSET_LIMIT = .25f;
+    private static final float LIVE_OFFSET_SETTLE = .0004f;
+    private static final float LIVE_OFFSET_TIME_MS = 32f;
 
     enum Direction {
         FORWARD("Forward"), REVERSE("Reverse"), PING_PONG("Ping-pong");
@@ -183,6 +186,13 @@ final class GestureEngine {
         Placement controlPose;
         long outputTime = -1;
         float outputX, outputY;
+        float liveX, liveY, liveTargetX, liveTargetY, liveVx, liveVy;
+        long liveOffsetTime = -1;
+
+        void clearLiveOffset() {
+            liveX = liveY = liveTargetX = liveTargetY = liveVx = liveVy = 0;
+            liveOffsetTime = -1;
+        }
 
         Lane() {
             Arrays.fill(sent, -1);
@@ -193,12 +203,18 @@ final class GestureEngine {
     final GestureGroupMotion[] groupMotions = new GestureGroupMotion[GROUPS];
     private final GroupBlend[] groupBlends = new GroupBlend[GROUPS];
     int activeGroup;
+    private final int laneStatus, spatialStatus;
     private boolean analysisEnabled;
     private boolean muteAnalysis;
     private final int[] sentAnalysis = new int[6];
     private GestureMidiMap midiMap = GestureMidiMap.fromPreference(true, null);
 
-    GestureEngine() {
+    GestureEngine() { this(0); }
+
+    GestureEngine(int bank) {
+        if (bank < 0 || bank >= MIDI_BANKS) throw new IllegalArgumentException("Invalid MIDI bank");
+        laneStatus = 0xb0 + 2 * bank;
+        spatialStatus = laneStatus + 1;
         for (int i = 0; i < lanes.length; i++) lanes[i] = new Lane();
         for (int i = 0; i < GROUPS; i++) {
             groupMotions[i] = new GestureGroupMotion();
@@ -367,6 +383,7 @@ final class GestureEngine {
         lane.translation.clear();
         updateControlTransform(lane);
         lane.outputTime = -1;
+        lane.clearLiveOffset();
         lane.overriding = false;
         if (keepFinger) lane.path.add(lane.current);
         else release(lane);
@@ -390,6 +407,7 @@ final class GestureEngine {
             endScrub(lane, time);
             if (lane.pointer >= 0) end(lane, time, false);
             if (lane.playing) toggle(lane, time);
+            lane.clearLiveOffset();
         }
     }
 
@@ -405,12 +423,52 @@ final class GestureEngine {
             }
         }
         for (Lane lane : lanes) {
+            animate |= updateLiveOffset(lane, time);
             updatePlayback(lane, time);
             animate |= lane.playing || lane.pointer >= 0 || lane.scrubPointer >= 0
                     || (!lane.path.isEmpty() && lane.duration == 0
                         && time - lane.lastContact < 900);
         }
         return animate;
+    }
+
+    void setLiveOffset(Lane lane, float stickX, float stickY, long time) {
+        float x = bounded(stickX, -1, 1) * LIVE_OFFSET_LIMIT;
+        float y = bounded(stickY, -1, 1) * LIVE_OFFSET_LIMIT;
+        if (lane.liveTargetX == x && lane.liveTargetY == y) return;
+        lane.liveTargetX = x;
+        lane.liveTargetY = y;
+        if (lane.liveOffsetTime < 0) lane.liveOffsetTime = time;
+    }
+
+    private static boolean updateLiveOffset(Lane lane, long time) {
+        if (lane.liveOffsetTime < 0) return false;
+        long elapsed = Math.min(50, time - lane.liveOffsetTime);
+        if (elapsed <= 0) return true;
+        lane.liveOffsetTime = time;
+        float amount = (float) -Math.expm1(-elapsed / LIVE_OFFSET_TIME_MS);
+        float x = settleLiveOffset(lane.liveX, lane.liveTargetX, amount);
+        float y = settleLiveOffset(lane.liveY, lane.liveTargetY, amount);
+        lane.liveVx = (x - lane.liveX) * (1000f / elapsed);
+        lane.liveVy = (y - lane.liveY) * (1000f / elapsed);
+        lane.liveX = x;
+        lane.liveY = y;
+        if (x == lane.liveTargetX && y == lane.liveTargetY && lane.liveVx == 0 && lane.liveVy == 0) {
+            lane.liveOffsetTime = -1;
+            return false;
+        }
+        return true;
+    }
+
+    private static float settleLiveOffset(float from, float target, float amount) {
+        float next = lerp(from, target, amount);
+        return Math.abs(next - target) < LIVE_OFFSET_SETTLE ? target : next;
+    }
+
+    private static Sample withLiveOffset(Lane lane, Sample sample) {
+        if (lane.liveX == 0 && lane.liveY == 0 && lane.liveVx == 0 && lane.liveVy == 0) return sample;
+        return sample(sample.time, sample.x + lane.liveX, sample.y + lane.liveY, sample.z,
+                sample.vx + lane.liveVx, sample.vy + lane.liveVy, true);
     }
 
     void updatePlayback(Lane lane, long time) {
@@ -465,8 +523,15 @@ final class GestureEngine {
             return;
         }
         float rate = time - lane.scrubTime < 45 ? lane.scrubRate : 0;
-        lane.current = loopSample(lane, lane.scrubPosition, rate);
+        lane.current = withLiveOffset(lane, loopSample(lane, lane.scrubPosition, rate));
         lane.gate = true;
+    }
+
+    void rewind(Lane lane, long time) {
+        if (lane.duration == 0 || lane.pointer >= 0 || lane.scrubPointer >= 0) return;
+        anchor(lane, time, 0);
+        lane.outputTime = -1;
+        if (lane.playing) advance(lane, time);
     }
 
     void setTransport(Lane lane, float speed, Direction direction, boolean retrigger, long time) {
@@ -526,7 +591,7 @@ final class GestureEngine {
     Sample visibleCursor(Lane lane) {
         if (lane.gate) return lane.current;
         if (lane.duration == 0) return null;
-        return loopSample(lane, pathTime(lane, lane.phase), 0);
+        return withLiveOffset(lane, loopSample(lane, pathTime(lane, lane.phase), 0));
     }
 
     GroupBlend activeGroupBlend() {
@@ -694,6 +759,7 @@ final class GestureEngine {
                     backward(lane, lane.phase) ? -lane.speed : lane.speed);
             lane.gate = true;
         }
+        if (lane.gate) lane.current = withLiveOffset(lane, lane.current);
         GestureGroupMotion groupMotion = groupMotion(lane);
         if (lane.gate && (lane.controls.playing || lane.controls.recording()
                 || lane.translation.playing || lane.translation.recording()
@@ -1006,27 +1072,27 @@ final class GestureEngine {
         for (int i = 0; i < lanes.length; i++) {
             int[] sent = lanes[i].sent;
             if (sent[GestureMidiMap.GATE] == 127) {
-                size = cc(buffer, size, 0xb0, previous.cc(i, GestureMidiMap.GATE), 0);
+                size = cc(buffer, size, laneStatus, previous.cc(i, GestureMidiMap.GATE), 0);
             }
             int mid = previous.quantize(8192);
             for (int axis = 2; axis < GestureMidiMap.GATE; axis++) {
                 int neutral = axis == 2 ? 0 : mid;
                 if (sent[axis] >= 0 && sent[axis] != neutral) {
-                    size = analog(buffer, size, 0xb0, previous.cc(i, axis), neutral);
+                    size = analog(buffer, size, laneStatus, previous.cc(i, axis), neutral);
                 }
             }
             if (sent[GestureMidiMap.READY] == 127) {
-                size = cc(buffer, size, 0xb0, previous.cc(i, GestureMidiMap.READY), 0);
+                size = cc(buffer, size, laneStatus, previous.cc(i, GestureMidiMap.READY), 0);
             }
         }
         if (previous.paired != next.paired) {
             for (int axis = 0; axis < GestureMidiMap.GATE; axis++) {
                 int neutral = axis < 2 ? previous.quantize(8192) : 0;
                 if (sentAnalysis[axis] >= 0 && sentAnalysis[axis] != neutral) {
-                    size = analog(buffer, size, 0xb1, axis, neutral);
+                    size = analog(buffer, size, spatialStatus, axis, neutral);
                 }
             }
-            if (sentAnalysis[5] > 0) size = cc(buffer, size, 0xb1, 80, 0);
+            if (sentAnalysis[5] > 0) size = cc(buffer, size, spatialStatus, 80, 0);
             Arrays.fill(sentAnalysis, -1);
         }
         midiMap = next;
@@ -1057,11 +1123,11 @@ final class GestureEngine {
             size = axis(buffer, size, lane, i, 4, velocity14(moving ? s.vy : 0f), rise);
             int gate = lane.gate ? 127 : 0;
             if (rise || lane.sent[GestureMidiMap.READY] < 0) {
-                size = cc(buffer, size, 0xb0, midiMap.cc(i, GestureMidiMap.READY), 127);
+                size = cc(buffer, size, laneStatus, midiMap.cc(i, GestureMidiMap.READY), 127);
                 lane.sent[GestureMidiMap.READY] = 127;
             }
             if (lane.sent[GestureMidiMap.GATE] != gate) {
-                size = cc(buffer, size, 0xb0, midiMap.cc(i, GestureMidiMap.GATE), gate);
+                size = cc(buffer, size, laneStatus, midiMap.cc(i, GestureMidiMap.GATE), gate);
                 lane.sent[GestureMidiMap.GATE] = gate;
             }
         }
@@ -1095,7 +1161,7 @@ final class GestureEngine {
         size = analysisAxis(buffer, size, 3, to14(count == 0 ? 0 : energy / count));
         size = analysisAxis(buffer, size, 4, to14(peakZ));
         if (sentAnalysis[5] != count) {
-            size = cc(buffer, size, 0xb1, 80, count);
+            size = cc(buffer, size, spatialStatus, 80, count);
             sentAnalysis[5] = count;
         }
         muteAnalysis = false;
@@ -1106,7 +1172,7 @@ final class GestureEngine {
         value = midiMap.quantize(value);
         if (sentAnalysis[axis] == value) return size;
         sentAnalysis[axis] = value;
-        return analog(buffer, size, 0xb1, axis, value);
+        return analog(buffer, size, spatialStatus, axis, value);
     }
 
     private int axis(byte[] buffer, int offset, Lane lane, int index, int axis,
@@ -1114,7 +1180,7 @@ final class GestureEngine {
         value = midiMap.quantize(value);
         if (!force && lane.sent[axis] == value) return offset;
         lane.sent[axis] = value;
-        return analog(buffer, offset, 0xb0, midiMap.cc(index, axis), value);
+        return analog(buffer, offset, laneStatus, midiMap.cc(index, axis), value);
     }
 
     private int analog(byte[] buffer, int offset, int status, int controller, int value) {

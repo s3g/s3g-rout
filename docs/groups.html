@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Group motion and blend · s3g ROUT manual</title>
+    <meta name="description" content="Assign six ROUT lanes to groups and automate or blend their gesture paths.">
+    <link rel="stylesheet" href="assets/styles.css">
+    <script src="assets/lightbox.js" defer></script>
+  </head>
+  <body>
+    <a class="skip" href="#content">Skip to content</a>
+    <header class="site-header">
+      <a class="brand" href="index.html">s3g ROUT <span>MANUAL</span></a>
+      <nav class="top-nav" aria-label="Manual chapters">
+        <a href="index.html">Start</a>
+        <a href="interface.html">Interface</a>
+        <a href="lanes.html">Lanes</a>
+        <a href="groups.html" aria-current="page">Groups</a>
+        <a href="midi.html">MIDI</a>
+        <a href="projects.html">Projects</a>
+        <a href="https://github.com/s3g/s3g-rout">GitHub</a>
+      </nav>
+    </header>
+    <div class="page-shell">
+      <main class="content" id="content">
+        <h1>Group motion and blend</h1>
+        <p class="lead">Assign recorded lanes to a group to move them together. Each lane keeps its own path and transport while the group adds rotation, scale and XY motion.</p>
+
+        <h2 id="assign">Assign lanes</h2>
+        <ol>
+          <li>Open <strong>GROUPS</strong> and pick <strong>G1</strong> through <strong>G4</strong>.</li>
+          <li>Tap recorded lane traces to assign them. A lane can belong to one group. Selecting it in a different group moves the assignment there.</li>
+          <li>Tap a member again to remove it, or tap <strong>UNASSIGN</strong> to remove every member of the current group.</li>
+        </ol>
+        <p>The label in the corner of each lane trace shows its current group. Recall a <a href="projects.html#scenes">scene</a> to restore its group assignments.</p>
+
+        <h2 id="motion">Record group motion</h2>
+        <figure class="screen">
+          <a class="figure-link" href="images/groups.webp">
+            <img src="images/groups.webp" width="1240" height="1080" alt="Group G1 selected with Scale / Rotate and XY curves, two playheads and a shared rate control." loading="lazy" decoding="async">
+          </a>
+          <figcaption>Group motion shows both curves on a shared transport.</figcaption>
+        </figure>
+        <p>On the Field, drag to move the selected group, or pinch and twist to scale and rotate it. To record these gestures, select <strong>CONTROLS</strong> and turn capture on before moving. The first pass sets the loop length. Later passes overdub the axes you move.</p>
+        <p>The two group timelines share one clock. <strong>PLAY / PAUSE</strong>, <strong>CLEAR</strong>, <strong>RATE</strong> (0.25× to 4×), and the direction button control both. You can automate a lane independently while its group moves.</p>
+
+        <h2 id="blend">Blend paths</h2>
+        <figure class="screen">
+          <a class="figure-link" href="images/blend.webp">
+            <img src="images/blend.webp" width="1240" height="1080" alt="Group G1 at 28 percent mix from lane 1 to lane 2." loading="lazy" decoding="async">
+          </a>
+          <figcaption>The readout identifies the lane supplying the playhead and MIDI output.</figcaption>
+        </figure>
+        <ol>
+          <li>Assign two or more recorded lanes to the current group. Tap <strong>BLEND</strong>.</li>
+          <li>Choose a source with <strong>FROM</strong> and a destination shape with <strong>TO</strong>. Any two recorded lanes in that group can be endpoints.</li>
+          <li>Drag <strong>MIX</strong>. At 0% the From lane plays its own path. At 100% it plays the To lane’s shape at the From lane’s phase and speed.</li>
+        </ol>
+        <p>The From lane keeps its MIDI assignments. You can pause the To lane’s own transport while it supplies the destination shape. Changing an endpoint returns Mix to zero. Tap <strong>MOTION</strong> to return to the group playheads.</p>
+        <nav class="chapter-nav" aria-label="Adjacent chapters">
+          <a href="lanes.html" rel="prev">← Lanes</a>
+          <a href="midi.html" rel="next">MIDI →</a>
+        </nav>
+      </main>
+      <nav class="toc" aria-label="On this page">
+        <h2>On this page</h2>
+        <ul>
+          <li><a href="#assign">Assign lanes</a></li>
+          <li><a href="#motion">Record group motion</a></li>
+          <li><a href="#blend">Blend paths</a></li>
+        </ul>
+      </nav>
+    </div>
+    <dialog class="lightbox" aria-label="Enlarged manual figure">
+      <form method="dialog"><button type="submit" autofocus>Close image</button></form>
+      <img alt="">
+    </dialog>
+  </body>
+</html>

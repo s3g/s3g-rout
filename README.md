@@ -8,6 +8,8 @@ scrolling. The six lane players stay visible across all four pages. Tap a
 player to pause or resume its loop on the current page. Tap a lane trace to
 open its Path, Scale/Rotate, and XY tabs below the strip.
 
+[Illustrated ROUT manual](docs/index.html) · [Build and test](DEVELOPMENT.md)
+
 The original single-screen build remains in the repository as an
 **experimental older-hardware build** for Android 6.0+ tablets. It was developed
 on the Samsung Galaxy Tab S (SM-T700); the [kernel notes](kernel/README.md)
@@ -142,10 +144,10 @@ adb install --no-streaming -r build-thor/s3g-rout-thor.apk
 The THOR application ID is `com.s3g.rout.thor`. It has its own app data and
 version sequence, so it can coexist with the experimental tablet build. ROUT
 prefers Android's USB peripheral MIDI port and can also open an attached USB
-MIDI device with an input port. When connecting the Thor to a computer,
-select **MIDI** in Android's USB preferences and select the Thor as the
-MIDI source in your host. Play a lane and open **Setup → MIDI** to see the
-outgoing CC messages.
+MIDI device with an input port. To connect the Thor to a computer, follow
+the [USB MIDI setup guide](docs/midi.html#usb-mode), then select the Thor as
+the MIDI source in your host. Play a lane and open **Setup → MIDI** to see
+the outgoing CC messages.
 
 Build the experimental tablet APK with the following commands.
 

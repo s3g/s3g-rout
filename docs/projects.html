@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Scenes and project backups · s3g ROUT manual</title>
+    <meta name="description" content="Save named gesture scenes, back up a ROUT project, and restore it on the Thor.">
+    <link rel="stylesheet" href="assets/styles.css">
+    <script src="assets/lightbox.js" defer></script>
+  </head>
+  <body>
+    <a class="skip" href="#content">Skip to content</a>
+    <header class="site-header">
+      <a class="brand" href="index.html">s3g ROUT <span>MANUAL</span></a>
+      <nav class="top-nav" aria-label="Manual chapters">
+        <a href="index.html">Start</a>
+        <a href="interface.html">Interface</a>
+        <a href="lanes.html">Lanes</a>
+        <a href="groups.html">Groups</a>
+        <a href="midi.html">MIDI</a>
+        <a href="projects.html" aria-current="page">Projects</a>
+        <a href="https://github.com/s3g/s3g-rout">GitHub</a>
+      </nav>
+    </header>
+    <div class="page-shell">
+      <main class="content" id="content">
+        <h1>Scenes and project backups</h1>
+        <p class="lead">Save a scene when you want to recall a set of gestures during a performance. Export a project when you want to take the working instrument and its scene library to another device.</p>
+
+        <h2 id="scenes">Save and recall scenes</h2>
+        <ol>
+          <li>Open <strong>SETUP → SCENES → NEW SCENE</strong>.</li>
+          <li>Name the scene and tap <strong>SAVE</strong>. ROUT stores all eight banks, the selected bank, each lane’s path and automation, group motion and blends, and contact-size calibration.</li>
+          <li>Tap a scene’s name to <strong>RECALL</strong>, <strong>UPDATE FROM CURRENT</strong>, <strong>RENAME</strong>, or <strong>DELETE</strong> it. Use <strong>Find a scene</strong> when the library is long enough for the filter to appear.</li>
+        </ol>
+        <p>The scene library has no fixed number of slots. MIDI CC assignments and output format apply across scenes. A project backup carries those settings too. Older six-lane scenes open in Bank 1.</p>
+
+        <h2 id="backup">Back up a project</h2>
+        <ol>
+          <li>Choose <strong>SETUP → SCENES → PROJECT → BACK UP PROJECT</strong>.</li>
+          <li>On the first use, tap <strong>Choose folder</strong>, select <strong>Documents</strong> in Android Files, and grant access with <strong>Use this folder</strong>. ROUT creates <code>Documents/s3g ROUT</code> and returns to the Project menu. Tap <strong>Back up project</strong> again.</li>
+          <li>Keep the resulting <code>.routproject</code> file. It contains all working banks, all named scenes, and MIDI assignments and settings.</li>
+        </ol>
+        <p>Use <strong>CHANGE BACKUP FOLDER</strong> in the Project menu to change where new backups go.</p>
+
+        <h2 id="restore">Restore and move files</h2>
+        <p>In the Project menu, tap <strong>RESTORE PROJECT</strong>, choose the <code>.routproject</code> file, and confirm with <strong>Restore</strong>. Restore replaces the working lanes and MIDI settings and adds the backed-up scenes to the current library. If a scene name already exists, ROUT adds a numbered copy.</p>
+        <p>Back up the current project first if you want to keep its working state. To copy a backup to a computer, open the Android USB preferences and select <strong>File transfer</strong>. Find the archive under <code>Documents/s3g ROUT</code>. Follow <a href="midi.html#usb-mode">USB MIDI setup</a> to resume MIDI output.</p>
+        <h2 id="video">Record a performance</h2>
+        <ol>
+          <li>In <strong>SETUP</strong>, tap the video mode button to choose <strong>UPPER ONLY</strong> or <strong>BOTH SCREENS</strong>. Both screens records a square 1080 × 1080 view with the lower console and animated virtual controls.</li>
+          <li>Tap <strong>RECORD MP4</strong>. When you finish, return to <strong>SETUP</strong> and tap <strong>STOP MP4</strong>.</li>
+          <li>With the ROUT folder linked, find the video under <code>Documents/s3g ROUT/Recordings</code>. Videos that could not be copied to that folder are available in Web transfer.</li>
+        </ol>
+        <p>ROUT records video. Capture the audio separately in the host receiving MIDI.</p>
+
+        <h2 id="web-transfer">Transfer files in a browser</h2>
+        <p>Open <strong>SETUP → WEB TRANSFER</strong>. Choose <strong>Choose ROUT folder</strong> first to give the browser access to the project backups and recordings saved in Documents.</p>
+        <ul>
+          <li>For Wi-Fi, connect both devices to the same network. Choose <strong>Share over Wi-Fi</strong> and open the displayed address in your computer’s browser.</li>
+          <li>For USB, connect the Thor with USB debugging enabled. Choose <strong>Share over USB</strong>. On the computer, download <a href="downloads/ROUT-USB-Share.py" download>ROUT-USB-Share.py</a> and run <code>python3 ROUT-USB-Share.py</code> from the download folder. The helper uses <a href="https://developer.android.com/tools/releases/platform-tools">Android Platform Tools</a> to open the local browser address.</li>
+        </ul>
+        <p>Enter the pairing code shown on the Thor. Download projects and recordings, or send a <code>.routproject</code> or <code>.mp4</code> to the linked folder. To open a transferred project, use <a href="#restore">Restore project</a>. On the Thor, use <strong>STOP SHARING</strong> to close the session.</p>
+
+        <nav class="chapter-nav" aria-label="Adjacent chapters">
+          <a href="midi.html" rel="prev">← MIDI</a>
+          <span></span>
+        </nav>
+      </main>
+      <nav class="toc" aria-label="On this page">
+        <h2>On this page</h2>
+        <ul>
+          <li><a href="#scenes">Save and recall scenes</a></li>
+          <li><a href="#backup">Back up a project</a></li>
+          <li><a href="#restore">Restore and move files</a></li>
+          <li><a href="#video">Record a performance</a></li>
+          <li><a href="#web-transfer">Transfer files in a browser</a></li>
+        </ul>
+      </nav>
+    </div>
+    <dialog class="lightbox" aria-label="Enlarged manual figure">
+      <form method="dialog"><button type="submit" autofocus>Close image</button></form>
+      <img alt="">
+    </dialog>
+  </body>
+</html>

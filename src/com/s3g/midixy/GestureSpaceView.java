@@ -15,7 +15,7 @@ final class GestureSpaceView extends View {
     private static final int GRID = 0xff344549;
     private static final int MUTED = 0xffa5b6b6;
     private static final int INK = 0xffeef2e7;
-    private final GestureEngine engine;
+    private GestureEngine engine;
     private final int[] colors;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path trace = new Path();
@@ -45,6 +45,11 @@ final class GestureSpaceView extends View {
         paint.setStrokeCap(Paint.Cap.ROUND);
         paint.setStrokeJoin(Paint.Join.ROUND);
         setContentDescription("3D gesture trajectories; drag to orbit and pinch to zoom");
+    }
+
+    void showBank(GestureEngine bank) {
+        engine = bank;
+        invalidate();
     }
 
     void select(int lane) {

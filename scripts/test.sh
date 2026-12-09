@@ -13,6 +13,9 @@ javac --release 8 -encoding UTF-8 -d "$BUILD_DIR" \
     "$APP_DIR/src/com/s3g/midixy/GestureGroupMotion.java" \
     "$APP_DIR/src/com/s3g/midixy/GestureMidiMap.java" \
     "$APP_DIR/src/com/s3g/midixy/GestureEngine.java" \
-    "$APP_DIR/tests/com/s3g/midixy/GestureEngineTest.java"
+    "$APP_DIR/src/com/s3g/midixy/GestureScenes.java" \
+    "$APP_DIR/tests/com/s3g/midixy/GestureEngineTest.java" \
+    "$APP_DIR/tests/com/s3g/midixy/GestureBankTest.java"
 
 java -cp "$BUILD_DIR" com.s3g.midixy.GestureEngineTest
+java -cp "$BUILD_DIR" com.s3g.midixy.GestureBankTest

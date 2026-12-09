@@ -5,6 +5,8 @@
     <uses-feature android:name="android.software.midi" android:required="true" />
     <application
         android:allowBackup="false"
+        android:icon="@mipmap/ic_rout"
+        android:roundIcon="@mipmap/ic_rout"
         android:label="s3g ROUT"
         android:theme="@android:style/Theme.Material.NoActionBar">
         <activity

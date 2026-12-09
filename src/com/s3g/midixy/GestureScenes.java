@@ -8,7 +8,7 @@ import java.util.ArrayList;
 /** Versioned, bounded codec for a ROUT scene. */
 final class GestureScenes {
     private static final int MAGIC = 0x524f5554;
-    private static final int VERSION = 11;
+    private static final int SINGLE_BANK_VERSION = 11, MULTI_BANK_VERSION = 12;
     private static final int MAX_SAMPLES = GestureEngine.MAX_CAPTURE_MS / 8 + 2;
 
     static final class Scene {
@@ -16,6 +16,8 @@ final class GestureScenes {
         final int zRange;
         final GestureGroupMotion.State[] groupMotions;
         final GestureEngine.GroupBlend[] groupBlends;
+        final int activeBank;
+        private final Scene[] banks;
 
         Scene(GestureEngine.Take[] takes, int zRange, GestureGroupMotion.State[] groupMotions,
               GestureEngine.GroupBlend[] groupBlends) {
@@ -23,12 +25,53 @@ final class GestureScenes {
             this.zRange = zRange;
             this.groupMotions = groupMotions;
             this.groupBlends = groupBlends;
+            this.activeBank = 0;
+            this.banks = null;
+        }
+
+        private Scene(Scene[] banks, int activeBank) {
+            Scene first = banks[0];
+            this.takes = first.takes;
+            this.zRange = first.zRange;
+            this.groupMotions = first.groupMotions;
+            this.groupBlends = first.groupBlends;
+            this.banks = banks.clone();
+            this.activeBank = activeBank;
+        }
+
+        static Scene withBanks(Scene[] banks, int activeBank) {
+            if (activeBank == 0) {
+                boolean single = true;
+                for (int i = 1; i < banks.length; i++) single &= !banks[i].hasState();
+                if (single) return banks[0];
+            }
+            return new Scene(banks, activeBank);
+        }
+
+        Scene bank(int index) {
+            return banks == null ? (index == 0 ? this : null) : banks[index];
+        }
+
+        private boolean hasState() {
+            for (GestureEngine.Take take : takes) if (take != null) return true;
+            for (GestureGroupMotion.State motion : groupMotions) if (motion != null) return true;
+            return false;
         }
     }
 
     static void write(DataOutputStream out, Scene scene) throws IOException {
         out.writeInt(MAGIC);
-        out.writeInt(VERSION);
+        if (scene.banks == null) {
+            out.writeInt(SINGLE_BANK_VERSION);
+            writeBank(out, scene);
+        } else {
+            out.writeInt(MULTI_BANK_VERSION);
+            out.writeByte(scene.activeBank);
+            for (Scene bank : scene.banks) writeBank(out, bank);
+        }
+    }
+
+    private static void writeBank(DataOutputStream out, Scene scene) throws IOException {
         out.writeInt(scene.zRange);
         for (GestureEngine.Take take : scene.takes) {
             out.writeBoolean(take != null);
@@ -65,9 +108,23 @@ final class GestureScenes {
     static Scene read(DataInputStream in) throws IOException {
         if (in.readInt() != MAGIC) throw new IOException("Unsupported scene format");
         int version = in.readInt();
-        if (version < 1 || version > VERSION) {
+        if (version < 1 || version > MULTI_BANK_VERSION) {
             throw new IOException("Unsupported scene format");
         }
+        Scene result;
+        if (version == MULTI_BANK_VERSION) {
+            int activeBank = bounded(in.readUnsignedByte(), 0, GestureEngine.MIDI_BANKS - 1);
+            Scene[] banks = new Scene[GestureEngine.MIDI_BANKS];
+            for (int i = 0; i < banks.length; i++) banks[i] = readBank(in, SINGLE_BANK_VERSION);
+            result = new Scene(banks, activeBank);
+        } else {
+            result = readBank(in, version);
+        }
+        if (in.read() != -1) throw new IOException("Unexpected scene data");
+        return result;
+    }
+
+    private static Scene readBank(DataInputStream in, int version) throws IOException {
         int zRange = bounded(in.readInt(), 8, 120);
         GestureEngine.Take[] takes = new GestureEngine.Take[GestureEngine.LANES];
         for (int i = 0; i < takes.length; i++) {
@@ -131,7 +188,6 @@ final class GestureScenes {
                 groupBlends[i] = new GestureEngine.GroupBlend(from, to, bounded(in.readFloat(), 0, 1));
             }
         }
-        if (in.read() != -1) throw new IOException("Unexpected scene data");
         return new Scene(takes, zRange, groupMotions, groupBlends);
     }
 

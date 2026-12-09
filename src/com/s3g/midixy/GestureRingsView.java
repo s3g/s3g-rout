@@ -24,7 +24,7 @@ final class GestureRingsView extends View {
     private static final int INK = 0xffeef2e7;
     private static final int FIELD = 0xff171f23;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final GestureEngine engine;
+    private GestureEngine engine;
     private final int[] colors;
     private final Listener listener;
     private final Path[] traces = new Path[GestureEngine.LANES];
@@ -55,6 +55,11 @@ final class GestureRingsView extends View {
             traces[i] = new Path();
             touches[i] = new RingTouch();
         }
+    }
+
+    void showBank(GestureEngine bank) {
+        engine = bank;
+        invalidate();
     }
 
     void select(int lane) {

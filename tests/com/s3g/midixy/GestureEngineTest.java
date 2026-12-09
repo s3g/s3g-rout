@@ -84,6 +84,7 @@ final class GestureEngineTest {
         testGroupPlaybackTiming();
         testIndependentGroups();
         testRingScrub();
+        testLiveStickOffset();
         testTranslationAndIndividualClear();
         testMidiMaps();
         System.out.println("Gesture engine passed: transport, scrubbing, scenes, automation, groups, and MIDI");
@@ -815,6 +816,51 @@ final class GestureEngineTest {
         check(engine.beginScrub(b, 17, 670), "scratch can be interrupted by backgrounding");
         engine.pause(690);
         check(b.scrubPointer < 0 && !b.gate && b.duration == 1600, "backgrounding releases ring and keeps take");
+    }
+
+    private static void testLiveStickOffset() {
+        GestureEngine engine = new GestureEngine();
+        GestureEngine.Lane lane = engine.begin(1, true, 100, .5f, .5f, .6f);
+        GestureEngine.Lane other = engine.begin(2, true, 100, .2f, .3f, .4f);
+        engine.move(lane, 400, .5f, .5f, .6f);
+        engine.move(other, 400, .2f, .3f, .4f);
+        engine.end(lane, 500, true);
+        engine.end(other, 500, true);
+        engine.tick(580);
+        engine.setLiveOffset(lane, 1, -1, 580);
+        engine.tick(596);
+        check(lane.current.x > .5f && lane.current.x < .75f && lane.current.y < .5f,
+                "stick moves the selected output in both axes with smoothing");
+        check(lane.current.vx > 0 && lane.current.vy < 0, "stick motion contributes to output velocity");
+        near(other.current.x, .2f, "live offset leaves the other lane alone");
+        near(engine.loopSample(lane, 100, 0).x, .5f, "source path retains its original position");
+        near(engine.snapshot()[0].path.get(0).y, .5f, "live offset stays out of the scene");
+
+        byte[] midi = new byte[GestureEngine.MIDI_BUFFER_BYTES];
+        int length = engine.encodeMidi(midi, 596);
+        check(value14(midi, length, 0) == GestureEngine.to14(lane.current.x)
+                        && value14(midi, length, 6) == GestureEngine.to14(lane.current.y),
+                "live offset reaches the existing X and Y CC assignments");
+
+        float heldX = lane.current.x;
+        engine.setLiveOffset(lane, 0, 0, 596);
+        engine.tick(612);
+        check(lane.current.x > .5f && lane.current.x < heldX, "letting go moves the path smoothly toward center");
+        for (int now = 628; now <= 932; now += 16) engine.tick(now);
+        near(lane.current.x, .5f, "released stick returns exactly to the original path");
+        near(lane.current.y, .5f, "released stick recenters both axes");
+        near(lane.current.vx, 0, "settled offset emits no residual velocity");
+
+        engine.toggle(lane, 932);
+        engine.setLiveOffset(lane, -1, 0, 932);
+        engine.tick(948);
+        check(!lane.gate && engine.visibleCursor(lane).x < .5f,
+                "a paused lane previews the offset without opening its gate");
+        check(engine.beginScrub(lane, 8, 948), "scrub can start with the offset engaged");
+        engine.scrubTo(lane, .4f, 964, true);
+        check(lane.gate && lane.current.x < .5f, "scrubbing shares the live path output");
+        engine.endScrub(lane, 980);
+        check(!lane.gate && !lane.playing, "ending scrub leaves the lane paused");
     }
 
     private static void testTranslationAndIndividualClear() {

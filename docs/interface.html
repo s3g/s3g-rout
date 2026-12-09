@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Screens and controls · s3g ROUT manual</title>
+    <meta name="description" content="The two AYN Thor displays and ROUT’s Field, Rings, and Space views.">
+    <link rel="stylesheet" href="assets/styles.css">
+    <script src="assets/lightbox.js" defer></script>
+  </head>
+  <body>
+    <a class="skip" href="#content">Skip to content</a>
+    <header class="site-header">
+      <a class="brand" href="index.html">s3g ROUT <span>MANUAL</span></a>
+      <nav class="top-nav" aria-label="Manual chapters">
+        <a href="index.html">Start</a>
+        <a href="interface.html" aria-current="page">Interface</a>
+        <a href="lanes.html">Lanes</a>
+        <a href="groups.html">Groups</a>
+        <a href="midi.html">MIDI</a>
+        <a href="projects.html">Projects</a>
+        <a href="https://github.com/s3g/s3g-rout">GitHub</a>
+      </nav>
+    </header>
+    <div class="page-shell">
+      <main class="content" id="content">
+        <h1>Screens and controls</h1>
+        <p class="lead">Play or inspect gestures on the upper display. Select views, record, and edit from the lower console. The six lane players stay visible as you change pages.</p>
+
+        <h2 id="displays">Thor displays</h2>
+        <figure class="diagram">
+          <a class="figure-link" href="assets/diagrams/thor-displays.svg">
+            <img src="assets/diagrams/thor-displays.svg" width="1200" height="1032" alt="Thor diagram labels the upper Field, lower controls, and six persistent lane players." loading="lazy" decoding="async">
+          </a>
+          <figcaption>1. Performance surface. 2. Page controls. 3. Lane players.</figcaption>
+        </figure>
+        <p>The lower screen has two rows of tabs. The top row selects <strong>LANES</strong>, <strong>GROUPS</strong>, <strong>CREATE</strong>, or <strong>SETUP</strong>. The second row selects what the upper screen shows. ROUT’s performance controls are touch based.</p>
+
+        <h2 id="views">Performance views</h2>
+        <div class="table-scroll"><table>
+          <thead><tr><th scope="col">View</th><th scope="col">What you can do</th></tr></thead>
+          <tbody>
+            <tr><td>FIELD</td><td>Draw and record paths, take over a lane, or record transforms. Numbered dots show the current positions. Contact size changes the width of the trace.</td></tr>
+            <tr><td>RINGS</td><td>Tap a ring to cue. Hold to stop its playhead, then drag around the ring to scrub. Lane 1 is outermost and the top of each ring is the loop start.</td></tr>
+            <tr><td>SPACE</td><td>Inspect X and Y position with contact size as Z. Drag to orbit and pinch to zoom. Camera moves leave playback and MIDI output intact.</td></tr>
+          </tbody>
+        </table></div>
+        <figure class="screen">
+          <a class="figure-link" href="images/rings.webp">
+            <img src="images/rings.webp" width="1884" height="1044" alt="Six concentric rings with colored markers for each lane." loading="lazy" decoding="async">
+          </a>
+          <figcaption>Rings shows all six playheads around their loops.</figcaption>
+        </figure>
+        <figure class="screen">
+          <a class="figure-link" href="images/space.webp">
+            <img src="images/space.webp" width="1884" height="1044" alt="Six colored paths in the Space view with depth axes." loading="lazy" decoding="async">
+          </a>
+          <figcaption>Space shows the same paths with contact size providing depth.</figcaption>
+        </figure>
+
+        <h2 id="console">Lower panel</h2>
+        <div class="table-scroll"><table>
+          <thead><tr><th scope="col">Page</th><th scope="col">Controls</th></tr></thead>
+          <tbody>
+            <tr><td>LANES</td><td>Path, Scale / Rotate, and XY editors for a selected lane.</td></tr>
+            <tr><td>GROUPS</td><td>Lane assignments, group motion playheads, and path blending.</td></tr>
+            <tr><td>CREATE</td><td>Generate a loop from placed points or fill the remaining lanes.</td></tr>
+            <tr><td>SETUP</td><td>Settings, scenes, MIDI monitor, video recording, and browser file transfer.</td></tr>
+          </tbody>
+        </table></div>
+        <p>Tap a lane’s trace to edit it. The button below the trace pauses or resumes its path. On <strong>GROUPS</strong>, tapping a trace assigns or unassigns the lane. The lower footer holds the capture switch and capture mode while you’re on <strong>FIELD</strong>.</p>
+        <p>Choose <strong>BANK</strong> beside the lower tabs to edit another set of six lanes. Paths in other banks keep playing. <strong>CLEAR BANK</strong> clears the paths and group motion in the bank on screen. <a href="midi.html#banks">MIDI channel pairs</a></p>
+        <h2 id="controller">THOR controls</h2>
+        <div class="table-scroll"><table>
+          <thead><tr><th scope="col">Control</th><th scope="col">Action</th></tr></thead>
+          <tbody>
+            <tr><td>D-pad and SELECT</td><td>Move the filled highlight around the lower panel and press SELECT to activate the control. On a slider, SELECT enters or exits adjustment. Left and right adjust the value.</td></tr>
+            <tr><td>L1 / R1</td><td>Select the previous or next lane.</td></tr>
+            <tr><td>L2 / R2</td><td>Switch to the previous or next MIDI bank. Other banks keep playing.</td></tr>
+            <tr><td>Left stick</td><td>Scrub the selected path. Release the stick to resume a running path from that position or leave a paused path there. Press the stick to rewind.</td></tr>
+            <tr><td>Right stick</td><td>On LANES, move in X or Y to shift the selected path’s output. Release the stick to glide back to the recorded path. In GROUPS → BLEND, move left or right to change the mix, or press the stick to set it to 50%.</td></tr>
+            <tr><td>A / B</td><td>A pauses or resumes the selected lane. B arms or cancels takeover in FIELD.</td></tr>
+            <tr><td>X / Y</td><td>X cycles FIELD, RINGS and SPACE. Y cycles the lane editors or toggles Motion and Blend on GROUPS.</td></tr>
+            <tr><td>START</td><td>Pause the playing paths across all banks. Press again to resume those paths. If no paths have been paused with START, it starts the recorded lanes.</td></tr>
+          </tbody>
+        </table></div>
+        <nav class="chapter-nav" aria-label="Adjacent chapters">
+          <a href="index.html" rel="prev">← Start</a>
+          <a href="lanes.html" rel="next">Lanes →</a>
+        </nav>
+      </main>
+      <nav class="toc" aria-label="On this page">
+        <h2>On this page</h2>
+        <ul>
+          <li><a href="#displays">Thor displays</a></li>
+          <li><a href="#views">Performance views</a></li>
+          <li><a href="#console">Lower panel</a></li>
+          <li><a href="#controller">THOR controls</a></li>
+        </ul>
+      </nav>
+    </div>
+    <dialog class="lightbox" aria-label="Enlarged manual figure">
+      <form method="dialog"><button type="submit" autofocus>Close image</button></form>
+      <img alt="">
+    </dialog>
+  </body>
+</html>

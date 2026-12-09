@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>MIDI setup and routing · s3g ROUT manual</title>
+    <meta name="description" content="Connect ROUT to a MIDI host, select 7-bit or 14-bit CCs, and use the outgoing monitor.">
+    <link rel="stylesheet" href="assets/styles.css">
+    <script src="assets/lightbox.js" defer></script>
+  </head>
+  <body>
+    <a class="skip" href="#content">Skip to content</a>
+    <header class="site-header">
+      <a class="brand" href="index.html">s3g ROUT <span>MANUAL</span></a>
+      <nav class="top-nav" aria-label="Manual chapters">
+        <a href="index.html">Start</a>
+        <a href="interface.html">Interface</a>
+        <a href="lanes.html">Lanes</a>
+        <a href="groups.html">Groups</a>
+        <a href="midi.html" aria-current="page">MIDI</a>
+        <a href="projects.html">Projects</a>
+        <a href="https://github.com/s3g/s3g-rout">GitHub</a>
+      </nav>
+    </header>
+    <div class="page-shell">
+      <main class="content" id="content">
+        <h1>MIDI setup and routing</h1>
+        <p class="lead">Each lane sends position, contact size, velocity, gate, and ready status as MIDI control changes. ROUT opens the USB MIDI port automatically when Android exposes it.</p>
+
+        <h2 id="usb-mode">Connect over USB</h2>
+        <ol>
+          <li>Unlock the Thor and connect it with a USB data cable to a host that accepts class-compliant USB MIDI. A computer or a dedicated USB MIDI host works.</li>
+          <li>Swipe down, tap the Android System USB notification, and under <strong>Use USB for</strong> select <strong>MIDI</strong>. If MIDI is missing, <a href="#missing-midi">enable it with Shizuku</a> before continuing.</li>
+          <li>In your host, select the new MIDI input. On macOS, check <strong>Audio MIDI Setup → Window → Show MIDI Studio</strong> if you need to find it. On the tested Thor, the input name begins with <code>QCS_KALAMAP-HDK</code>.</li>
+          <li>Play a lane in ROUT or touch the Field with a free lane available.</li>
+        </ol>
+        <p><a href="https://source.android.com/docs/core/audio/midi">Android USB MIDI</a> · <a href="https://support.apple.com/guide/audio-midi-setup/set-up-midi-devices-ams875bae1e0/mac">macOS MIDI Studio</a></p>
+
+        <h2 id="missing-midi">When MIDI is missing</h2>
+        <p>If Android’s USB menu omits MIDI, use Shizuku with ROUT’s <strong>Enable USB MIDI</strong> button, available in ROUT 0.18 and later. This is the recommended setup for AYN Thor firmware 1.0.0.377.</p>
+
+        <h3 id="shizuku">Pair Shizuku once</h3>
+        <ol>
+          <li>Connect the Thor to Wi-Fi. Install <a href="https://shizuku.rikka.app/download/">Shizuku</a> and allow notifications when prompted.</li>
+          <li>In Android’s <strong>Developer options</strong>, enable <strong>USB debugging</strong> and <strong>Wireless debugging</strong>. <a href="https://developer.android.com/studio/debug/dev-options">Find Developer options</a></li>
+          <li>In Shizuku, tap <strong>Pairing</strong> under <strong>Start via Wireless debugging</strong>. In Settings, open the <strong>Wireless debugging</strong> page and tap <strong>Pair device with pairing code</strong>. Keep the code dialog open.</li>
+          <li>Swipe down and tap <strong>Enter pairing code</strong> on the Shizuku notification. Enter the six digits from the dialog and tap the notification’s <strong>Send</strong> arrow.</li>
+          <li>When the notification says <strong>Pairing successful</strong>, return to Shizuku and tap <strong>Start</strong> under <strong>Start via Wireless debugging</strong>.</li>
+        </ol>
+        <p>If Shizuku keeps searching for the wireless debugging service, turn <strong>Wireless debugging</strong> off and back on, then check Shizuku’s status. <a href="https://shizuku.rikka.app/guide/setup/#start-via-wireless-debugging">Shizuku setup guide</a></p>
+
+        <h3 id="enable-usb-midi">Switch to USB MIDI in ROUT</h3>
+        <ol>
+          <li>With Shizuku running, connect the Thor to your USB MIDI host and open ROUT.</li>
+          <li>Tap <strong>Enable USB MIDI</strong> in the lower footer. Approve ROUT’s Shizuku permission when prompted. Android briefly reconnects the USB cable in MIDI mode. The button disappears when ROUT detects the MIDI port.</li>
+          <li>Select the Thor’s MIDI input in your host and open <strong>SETUP → MIDI</strong> in ROUT to check the outgoing CCs.</li>
+        </ol>
+        <p>If Shizuku has stopped after a reboot, open it and tap <strong>Start</strong> again. To copy files over USB, select <strong>File Transfer</strong> under <strong>Use USB for</strong>.</p>
+
+        <h3 id="offline-midi">Enable MIDI offline on the Thor</h3>
+        <p>Save <a href="downloads/ROUT-USB-MIDI.sh" download>ROUT-USB-MIDI.sh</a> in the Thor’s <strong>Download</strong> folder ahead of time. This script switches the active USB connection to MIDI. The stock Thor script picker can run it whenever you need MIDI and Shizuku is stopped.</p>
+        <ol>
+          <li>Connect the Thor with a USB data cable to a host that accepts class-compliant USB MIDI.</li>
+          <li>Open <strong>Android Settings → Thor settings → Advanced → Run script as Root</strong>.</li>
+          <li>Choose <strong>ROUT-USB-MIDI.sh</strong> in <strong>Download</strong> and confirm. Wait for USB to reconnect, then select the Thor’s MIDI input if your host offers an input selector.</li>
+        </ol>
+        <p>Keep the script for the next time you need it after a restart or after switching to <strong>File Transfer</strong>.</p>
+
+        <h2 id="monitor">Monitor output</h2>
+        <p>Open <strong>SETUP → MIDI</strong>. Move on the Field or let a recorded lane play. The readout shows the channel, controller, and value. <strong>PAUSE</strong> freezes the readout while ROUT keeps sending. <strong>CLEAR</strong> resets the monitor history.</p>
+        <p>If the connection line shows <strong>USB MIDI disconnected</strong>, verify the USB mode or try a direct data cable. If the readout still says <strong>Waiting for outgoing CC</strong>, play a lane and check that the monitor is running. If values scroll on the Thor but the host stays quiet, check the host’s input and channel.</p>
+        <figure class="diagram">
+          <a class="figure-link" href="assets/diagrams/midi-routing.svg">
+            <img src="assets/diagrams/midi-routing.svg" width="800" height="288" alt="Live touches and recorded paths pass through gesture edits, then feed per-lane and optional spatial MIDI output." loading="lazy" decoding="async">
+          </a>
+          <figcaption>Each bank’s odd channel carries lane controllers. Its optional even channel describes the lanes together.</figcaption>
+        </figure>
+
+        <h2 id="banks">MIDI banks</h2>
+        <p>ROUT on the Thor has eight banks of six lanes. Tap <strong>BANK</strong> beside the lower tabs and choose the bank to edit. Every bank can keep playing while you switch. Each pair uses the odd channel for the six lanes and the even channel for their spatial MIDI. The CC assignments and 7-bit or 14-bit format apply to every bank.</p>
+        <div class="table-scroll"><table>
+          <thead><tr><th scope="col">Bank</th><th scope="col">Lane channel</th><th scope="col">Spatial channel</th></tr></thead>
+          <tbody>
+            <tr><td>1</td><td>1</td><td>2</td></tr>
+            <tr><td>2</td><td>3</td><td>4</td></tr>
+            <tr><td>3</td><td>5</td><td>6</td></tr>
+            <tr><td>4</td><td>7</td><td>8</td></tr>
+            <tr><td>5</td><td>9</td><td>10</td></tr>
+            <tr><td>6</td><td>11</td><td>12</td></tr>
+            <tr><td>7</td><td>13</td><td>14</td></tr>
+            <tr><td>8</td><td>15</td><td>16</td></tr>
+          </tbody>
+        </table></div>
+
+        <h2 id="lane-cc">Lane CC map</h2>
+        <figure class="screen">
+          <a class="figure-link" href="images/settings.webp">
+            <img src="images/settings.webp" width="1920" height="1080" alt="ROUT Settings shows the Spatial MIDI and 14-bit CC switches and the CC Assignments button." loading="lazy" decoding="async">
+          </a>
+          <figcaption>SETUP → SETTINGS sets the format and opens CC assignments.</figcaption>
+        </figure>
+        <p>In <strong>SETUP → SETTINGS</strong>, turn <strong>14-bit CC</strong> off to use one CC per control. Open <strong>CC ASSIGNMENTS</strong>, pick a lane, and edit its numbers. Use 0–119 or leave a field blank to disable it. Keep assignments unique across all six lanes. Tap <strong>DONE</strong>, then <strong>APPLY</strong>.</p>
+        <p>With 14-bit CC enabled, the five continuous lane signals use automatic pairs on the bank’s lane channel. The low seven bits use CC MSB + 32. The monitor shows the two bytes as separate messages. In a host that reads the pairs separately, assemble the value as <code>(MSB × 128) + LSB</code>.</p>
+        <div class="table-scroll"><table>
+          <thead><tr><th scope="col">Signal</th><th scope="col">7-bit defaults</th><th scope="col">14-bit MSB / LSB</th></tr></thead>
+          <tbody>
+            <tr><td>X position</td><td>16–21</td><td>0–5 / 32–37</td></tr>
+            <tr><td>Y position, increasing upward</td><td>22–27</td><td>6–11 / 38–43</td></tr>
+            <tr><td>Z contact size</td><td>70–75</td><td>12–17 / 44–49</td></tr>
+            <tr><td>X velocity</td><td>76–81</td><td>18–23 / 50–55</td></tr>
+            <tr><td>Y velocity, increasing upward</td><td>102–107</td><td>24–29 / 56–61</td></tr>
+            <tr><td>Touch gate</td><td>108–113</td><td>80–85 (single CC)</td></tr>
+            <tr><td>Lane ready</td><td>114–119</td><td>90–95 (single CC)</td></tr>
+          </tbody>
+        </table></div>
+        <p>Each range runs from lane 1 through lane 6. Velocity rests at 64 in 7-bit or 8192 in 14-bit. Gate is 127 during live touch or the active part of a loop. Z returns to zero on release. Contact-size sensitivity depends on the touchscreen and the <strong>Full scale</strong> setting.</p>
+
+        <h2 id="spatial">Spatial MIDI</h2>
+        <p>Enable <strong>Spatial MIDI / EVEN CH</strong> in Settings to send the following controls for each bank. In 7-bit mode use the MSB column alone.</p>
+        <div class="table-scroll"><table>
+          <thead><tr><th scope="col">Signal</th><th scope="col">CC MSB / LSB</th></tr></thead>
+          <tbody>
+            <tr><td>Active-lane centroid X</td><td>0 / 32</td></tr>
+            <tr><td>Active-lane centroid Y</td><td>1 / 33</td></tr>
+            <tr><td>Spatial spread</td><td>2 / 34</td></tr>
+            <tr><td>Mean motion magnitude</td><td>3 / 35</td></tr>
+            <tr><td>Peak Z</td><td>4 / 36</td></tr>
+            <tr><td>Active-lane count (0–6)</td><td>80 (single CC)</td></tr>
+          </tbody>
+        </table></div>
+        <nav class="chapter-nav" aria-label="Adjacent chapters">
+          <a href="groups.html" rel="prev">← Groups</a>
+          <a href="projects.html" rel="next">Projects →</a>
+        </nav>
+      </main>
+      <nav class="toc" aria-label="On this page">
+        <h2>On this page</h2>
+        <ul>
+          <li><a href="#usb-mode">Connect over USB</a></li>
+          <li><a href="#missing-midi">When MIDI is missing</a></li>
+          <li><a href="#monitor">Monitor output</a></li>
+          <li><a href="#banks">MIDI banks</a></li>
+          <li><a href="#lane-cc">Lane CC map</a></li>
+          <li><a href="#spatial">Spatial MIDI</a></li>
+        </ul>
+      </nav>
+    </div>
+    <dialog class="lightbox" aria-label="Enlarged manual figure">
+      <form method="dialog"><button type="submit" autofocus>Close image</button></form>
+      <img alt="">
+    </dialog>
+  </body>
+</html>

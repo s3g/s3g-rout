@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="288" viewBox="0 0 800 288" role="img" aria-labelledby="title desc">
+  <title id="title">ROUT MIDI routing</title>
+  <desc id="desc">Live touches or recorded paths feed individual lanes. Lane and group transforms and path blends shape the output. Channel 1 sends lane controllers and optional channel 2 sends spatial controls.</desc>
+  <defs>
+    <style>
+      text { font: 17px Menlo, Monaco, monospace; text-anchor: middle; fill: #252525; }
+      .detail { font: 15px Arial, sans-serif; fill: #626260; }
+      .box { fill: #fff; stroke: #252525; stroke-width: 2; }
+      .flow { fill: none; stroke: #252525; stroke-width: 2; marker-end: url(#arrow); }
+    </style>
+    <marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 0L8 4L0 8Z" fill="#252525" />
+    </marker>
+  </defs>
+  <rect width="800" height="288" fill="#f2f2ef" />
+  <rect x="20" y="102" width="210" height="84" class="box" />
+  <rect x="295" y="102" width="210" height="84" class="box" />
+  <rect x="570" y="42" width="210" height="84" class="box" />
+  <rect x="570" y="162" width="210" height="84" class="box" />
+  <path d="M230 144H285M505 130H533V84H560M505 158H533V204H560" class="flow" />
+  <text x="125" y="136">SIX LANES</text><text x="125" y="160" class="detail">Live touch or path loop</text>
+  <text x="400" y="136">GESTURE EDITS</text><text x="400" y="160" class="detail">Lane motion, groups and blends</text>
+  <text x="675" y="76">CHANNEL 1</text><text x="675" y="100" class="detail">Per-lane MIDI CCs</text>
+  <text x="675" y="196">CHANNEL 2</text><text x="675" y="220" class="detail">Optional spatial MIDI CCs</text>
+</svg>

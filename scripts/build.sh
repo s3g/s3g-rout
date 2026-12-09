@@ -4,6 +4,8 @@ set -euo pipefail
 APP_DIR="${0:A:h:h}"
 MIN_SDK=23
 INCLUDE_FONTS=false
+INCLUDE_ROUT_ICON=false
+INCLUDE_SHIZUKU=false
 case "${1:-xy}" in
     xy)
         BUILD_DIR="$APP_DIR/build"
@@ -32,12 +34,14 @@ case "${1:-xy}" in
                  "$APP_DIR/src/com/s3g/midixy/RoutSlider.java"
                  "$APP_DIR/src/com/s3g/midixy/GestureActivity.java")
         APK_NAME=s3g-rout.apk
-        VERSION_CODE=14
-        VERSION_NAME=0.14
+        INCLUDE_ROUT_ICON=true
+        VERSION_CODE=17
+        VERSION_NAME=0.17
         ;;
     thor)
         MIN_SDK=26
         INCLUDE_FONTS=true
+        INCLUDE_SHIZUKU=true
         BUILD_DIR="$APP_DIR/build-thor"
         MANIFEST="$APP_DIR/GestureManifest-thor.xml"
         SOURCES=("$APP_DIR/src/com/s3g/midixy/GestureEngine.java"
@@ -56,8 +60,9 @@ case "${1:-xy}" in
                  "$APP_DIR/src/com/s3g/midixy/RoutSlider.java"
                  "$APP_DIR/src/com/s3g/midixy/GestureActivity.java")
         APK_NAME=s3g-rout-thor.apk
-        VERSION_CODE=14
-        VERSION_NAME=0.14
+        INCLUDE_ROUT_ICON=true
+        VERSION_CODE=21
+        VERSION_NAME=0.21
         ;;
     nout)
         NOUT_REPO="${NOUT_REPO_DIR:-$APP_DIR/../s3g-nout}"
@@ -72,6 +77,15 @@ case "${1:-xy}" in
         exit 1
         ;;
 esac
+
+if $INCLUDE_ROUT_ICON; then
+    SOURCES+=("$APP_DIR/src/com/s3g/midixy/RoutCaptureControls.java"
+              "$APP_DIR/src/com/s3g/midixy/RoutController.java"
+              "$APP_DIR/src/com/s3g/midixy/RoutScreenVideo.java"
+              "$APP_DIR/src/com/s3g/midixy/RoutTransferLibrary.java"
+              "$APP_DIR/src/com/s3g/midixy/RoutVideo.java"
+              "$APP_DIR/src/com/s3g/midixy/RoutWebShare.java")
+fi
 source "$APP_DIR/scripts/jdk.sh"
 if [[ "$OSTYPE" == darwin* ]]; then
     default_sdk="$HOME/Library/Android/sdk"
@@ -93,13 +107,38 @@ trap 'rm -r -- "$STAGING"' EXIT
 mkdir -p "$STAGING/classes" "$STAGING/dex" "$STAGING/assets/licenses"
 cp "$APP_DIR/LICENSE" "$STAGING/assets/licenses/ROUT-BSD-3-Clause.txt"
 if $INCLUDE_FONTS; then
-    cp -R "$APP_DIR/assets/fonts" "$STAGING/assets/"
+    cp -R "$APP_DIR/assets/fonts" "$APP_DIR/assets/share" "$STAGING/assets/"
+fi
+
+compile_path="$ANDROID_JAR"
+libraries=()
+if $INCLUDE_SHIZUKU; then
+    shizuku_cache="${ROUT_SHIZUKU_CACHE:-$APP_DIR/build/shizuku}"
+    bash "$APP_DIR/scripts/shizuku-deps.sh" "$shizuku_cache"
+    for artifact in api provider shared aidl; do
+        library="$STAGING/shizuku-$artifact.jar"
+        unzip -p "$shizuku_cache/$artifact-13.1.5.aar" classes.jar > "$library"
+        libraries+=("$library")
+        compile_path="$compile_path:$library"
+    done
+    compile_path="$compile_path:$shizuku_cache/annotation-1.3.0.jar"
+    mkdir -p "$STAGING/generated"
+    "$BUILD_TOOLS/aidl" -o"$STAGING/generated" "$APP_DIR/src/aidl/com/s3g/midixy/IRoutUsbMidi.aidl"
+    SOURCES+=("$STAGING/generated/com/s3g/midixy/IRoutUsbMidi.java"
+              "$APP_DIR/src/thor/com/s3g/midixy/ShizukuUsbMidi.java"
+              "$APP_DIR/src/thor/com/s3g/midixy/RoutUsbMidiService.java")
+    cp "$APP_DIR/assets/licenses/Shizuku-API-LICENSE.txt" "$STAGING/assets/licenses/"
+elif $INCLUDE_ROUT_ICON; then
+    SOURCES+=("$APP_DIR/src/gesture/com/s3g/midixy/ShizukuUsbMidi.java")
+fi
+if $INCLUDE_ROUT_ICON; then
+    SOURCES+=("$APP_DIR/src/com/s3g/midixy/RoutUsbMidi.java")
 fi
 
 javac \
     --release 8 \
     -encoding UTF-8 \
-    -classpath "$ANDROID_JAR" \
+    -classpath "$compile_path" \
     -d "$STAGING/classes" \
     "${SOURCES[@]}"
 
@@ -108,9 +147,15 @@ jar cf "$STAGING/classes.jar" -C "$STAGING/classes" .
     --min-api "$MIN_SDK" \
     --lib "$ANDROID_JAR" \
     --output "$STAGING/dex" \
-    "$STAGING/classes.jar"
+    "$STAGING/classes.jar" "${libraries[@]}"
 
+link_resources=()
+if $INCLUDE_ROUT_ICON; then
+    "$BUILD_TOOLS/aapt2" compile --dir "$APP_DIR/res" -o "$STAGING/resources.zip"
+    link_resources=(-R "$STAGING/resources.zip")
+fi
 "$BUILD_TOOLS/aapt2" link \
+    "${link_resources[@]}" \
     --manifest "$MANIFEST" \
     -A "$STAGING/assets" \
     -I "$ANDROID_JAR" \

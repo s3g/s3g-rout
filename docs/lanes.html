@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Paths and automation · s3g ROUT manual</title>
+    <meta name="description" content="Capture and scrub MIDI gestures, automate individual lanes, and generate paths in s3g ROUT.">
+    <link rel="stylesheet" href="assets/styles.css">
+    <script src="assets/lightbox.js" defer></script>
+  </head>
+  <body>
+    <a class="skip" href="#content">Skip to content</a>
+    <header class="site-header">
+      <a class="brand" href="index.html">s3g ROUT <span>MANUAL</span></a>
+      <nav class="top-nav" aria-label="Manual chapters">
+        <a href="index.html">Start</a>
+        <a href="interface.html">Interface</a>
+        <a href="lanes.html" aria-current="page">Lanes</a>
+        <a href="groups.html">Groups</a>
+        <a href="midi.html">MIDI</a>
+        <a href="projects.html">Projects</a>
+        <a href="https://github.com/s3g/s3g-rout">GitHub</a>
+      </nav>
+    </header>
+    <div class="page-shell">
+      <main class="content" id="content">
+        <h1>Paths and automation</h1>
+        <p class="lead">A lane holds one drawn path and two optional automation loops. The Path, Scale / Rotate, and XY tabs show separate playheads so you can see each loop’s position.</p>
+
+        <h2 id="capture">Capture a path</h2>
+        <ol>
+          <li>Choose <strong>FIELD</strong>. In the lower footer choose <strong>PATH</strong> and turn capture on.</li>
+          <li>Tap an empty lane trace to target that slot, or start drawing to use the next free lane.</li>
+          <li>Drag on the upper screen and lift to start the loop. The loop keeps the timing of the draw up to 20 seconds.</li>
+        </ol>
+        <p>With capture off, a touch on a free lane sends a live gesture. Tap the recorded lane’s trace to see its editor and the current position.</p>
+
+        <h2 id="playback">Playback and takeover</h2>
+        <figure class="screen">
+          <a class="figure-link" href="images/lanes.webp">
+            <img src="images/lanes.webp" width="1240" height="1080" alt="Lane 1 Path editor with playback position, rate, pressure, and retrigger controls." loading="lazy" decoding="async">
+          </a>
+          <figcaption>The Path editor shows playback position and the controls for the selected lane.</figcaption>
+        </figure>
+        <div class="table-scroll"><table>
+          <thead><tr><th scope="col">Control</th><th scope="col">Behavior</th></tr></thead>
+          <tbody>
+            <tr><td>RATE</td><td>Change speed from 0.25× to 4×. Changes take effect from the current playhead.</td></tr>
+            <tr><td>FORWARD / REVERSE / PING-PONG</td><td>Cycle the direction of the path.</td></tr>
+            <tr><td>RETRIGGER / CONTINUOUS</td><td>Retrigger briefly releases the gate at the loop seam. Continuous keeps the gate up and interpolates across the seam.</td></tr>
+            <tr><td>Z / NORMALIZE Z</td><td>Set contact-size gain, or map the take’s measured range to the full Z range. RESET BASE restores the lane’s base placement and Z settings.</td></tr>
+            <tr><td>TAKEOVER</td><td>Arm the lane, then touch the Field to steer it live. Lift to return to its loop at the current phase. Holding a playing lane’s trace also arms takeover.</td></tr>
+            <tr><td>DELETE LANE</td><td>Erase the path and its automation. Holding its transport button also deletes it. CLEAR ALL on Lanes erases every recorded loop.</td></tr>
+          </tbody>
+        </table></div>
+        <p>For hands-on scrubbing, choose <strong>RINGS</strong>. Releasing a held ring resumes a playing lane. A paused lane stays paused at the position you chose.</p>
+
+        <h2 id="automation">Record automation</h2>
+        <figure class="screen">
+          <a class="figure-link" href="images/automation.webp">
+            <img src="images/automation.webp" width="1240" height="1080" alt="The Scale / Rotate tab shows two recorded curves, their playhead, and playback controls." loading="lazy" decoding="async">
+          </a>
+          <figcaption>Scale / Rotate keeps the recorded curves, rate, direction, and base sliders together.</figcaption>
+        </figure>
+        <ol>
+          <li>In <strong>LANES</strong>, select a recorded lane. Choose <strong>CONTROLS</strong> in the footer and turn capture on.</li>
+          <li>On <strong>SCALE / ROTATE</strong>, drag a Scale or Angle slider. You can also pinch and twist on the Field to record both together.</li>
+          <li>On <strong>XY</strong>, drag the X or Y slider to record a position offset, or use a three-finger drag on the Field.</li>
+          <li>Lift to end the first recording pass and set its loop duration. Later passes overdub the controls you touch at the current playhead. Other controls keep their recorded movement.</li>
+        </ol>
+        <p>Each automation tab has its own <strong>PLAY / PAUSE</strong>, <strong>CLEAR</strong>, rate, and direction. Pausing a loop holds its playhead. Overdubbing a paused loop writes from that held position and leaves it paused. With capture off, moving an automated slider pauses its track so you can edit the base value.</p>
+
+        <h2 id="generate">Generate paths</h2>
+        <p>Open <strong>CREATE</strong> and choose <strong>RANDOM PATH</strong>. Place at least two points in the Field, set <strong>WANDER</strong>, then tap <strong>MAKE LOOP</strong>. The generated path plays in the next free lane and you can edit it like a drawn path. <strong>FILL LANES</strong> generates different paths in the remaining free slots.</p>
+        <nav class="chapter-nav" aria-label="Adjacent chapters">
+          <a href="interface.html" rel="prev">← Interface</a>
+          <a href="groups.html" rel="next">Groups →</a>
+        </nav>
+      </main>
+      <nav class="toc" aria-label="On this page">
+        <h2>On this page</h2>
+        <ul>
+          <li><a href="#capture">Capture a path</a></li>
+          <li><a href="#playback">Playback and takeover</a></li>
+          <li><a href="#automation">Record automation</a></li>
+          <li><a href="#generate">Generate paths</a></li>
+        </ul>
+      </nav>
+    </div>
+    <dialog class="lightbox" aria-label="Enlarged manual figure">
+      <form method="dialog"><button type="submit" autofocus>Close image</button></form>
+      <img alt="">
+    </dialog>
+  </body>
+</html>

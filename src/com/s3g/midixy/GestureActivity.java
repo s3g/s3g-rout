@@ -9,6 +9,7 @@ import android.content.res.ColorStateList;
 import android.content.res.Configuration;
 import android.graphics.Canvas;
 import android.graphics.Paint;
+import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.Typeface;
 import android.graphics.drawable.ColorDrawable;
@@ -19,6 +20,11 @@ import android.media.midi.MidiDevice;
 import android.media.midi.MidiDeviceInfo;
 import android.media.midi.MidiInputPort;
 import android.media.midi.MidiManager;
+import android.net.ConnectivityManager;
+import android.net.LinkAddress;
+import android.net.LinkProperties;
+import android.net.Network;
+import android.net.NetworkCapabilities;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -35,6 +41,7 @@ import android.view.Choreographer;
 import android.view.Display;
 import android.view.Gravity;
 import android.view.InputDevice;
+import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
@@ -54,11 +61,15 @@ import android.widget.Toast;
 
 import java.io.Closeable;
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.net.Inet4Address;
+import java.net.InetAddress;
 import java.text.SimpleDateFormat;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Date;
 import java.util.List;
 import java.util.Locale;
@@ -68,6 +79,7 @@ import java.util.concurrent.Executors;
 
 public final class GestureActivity extends Activity {
     private static final String TAG = "S3GROUT";
+    private static final int STICK_SCRUB_POINTER = Integer.MAX_VALUE;
     private static final int CHOOSE_ROUT_FOLDER = 420, OPEN_ROUT_PROJECT = 421;
     private static final int FOLDER_ACCESS = Intent.FLAG_GRANT_READ_URI_PERMISSION
             | Intent.FLAG_GRANT_WRITE_URI_PERMISSION;
@@ -92,7 +104,10 @@ public final class GestureActivity extends Activity {
             0xff8ee6ce, 0xffffa89b, 0xffbec5ff, 0xffeac582, 0xffb9dc8a, 0xff9ad6ff
     };
 
-    private final GestureEngine engine = new GestureEngine();
+    private GestureEngine engine;
+    private GestureEngine[] banks;
+    private int activeBank;
+    private final int[] bankSelections = new int[GestureEngine.MIDI_BANKS];
     private final byte[] midiBytes = new byte[GestureEngine.MIDI_BUFFER_BYTES];
     private GestureMidiMap midiMap;
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -165,7 +180,14 @@ public final class GestureActivity extends Activity {
     private boolean captureLaneSliders, laneSliderCanceled;
     private GestureEngine.Lane sliderLane;
     private boolean framePending;
-    private boolean opening;
+    private boolean opening, midiDeviceAvailable, midiSwitchPending;
+    private RoutUsbMidi usbMidiSwitch;
+    private Button enableUsbMidiButton;
+    private final Runnable midiSwitchExpired = () -> {
+        midiSwitchPending = false;
+        refreshUsbMidiButton();
+        if (started && midiPort == null) toast("USB MIDI port did not appear. Check the USB data cable.");
+    };
     private int connectionGeneration;
     private int zFullScale;
     private long lastReadout;
@@ -173,8 +195,24 @@ public final class GestureActivity extends Activity {
     private DisplayManager thorDisplays;
     private RoutThorPresentation thorPresentation;
     private View thorControls;
+    private RoutController controller;
+    private GestureEngine.Lane scrubLane, offsetLane;
+    private float scrubStick, rightStickX, rightStickY;
+    private long lastStickFrame;
+    private final boolean[][] pausedLanes = new boolean[GestureEngine.MIDI_BANKS][GestureEngine.LANES];
+    private Button videoModeButton, videoButton;
+    private boolean videoBoth, videoFinishing;
+    private RoutVideo video;
+    private RoutWebShare webShare;
+    private AlertDialog webDialog;
+    private int webRequest;
+    private boolean webStarting;
     private final LinearLayout[] thorPages = new LinearLayout[THOR_PAGE_COUNT];
     private final Button[] thorPageButtons = new Button[THOR_PAGE_COUNT];
+    private final Button[] bankOptions = new Button[GestureEngine.MIDI_BANKS];
+    private Button bankButton;
+    private View bankPicker;
+    private boolean bankPickerVisible;
     private final View[] thorEditPages = new View[3];
     private final Button[] thorEditButtons = new Button[3];
     private final RoutLoopTimeline[] loopTimelines = new RoutLoopTimeline[3];
@@ -217,11 +255,17 @@ public final class GestureActivity extends Activity {
         midiMap = GestureMidiMap.fromPreference(
                 getPreferences(MODE_PRIVATE).getBoolean("midiPaired", true),
                 getPreferences(MODE_PRIVATE).getString("midiCc7", null));
-        engine.changeMidiMap(midiMap, midiBytes);
-        engine.setAnalysisEnabled(analysisEnabled);
+        banks = new GestureEngine[thorBuild() ? GestureEngine.MIDI_BANKS : 1];
+        for (int i = 0; i < banks.length; i++) banks[i] = new GestureEngine(i);
+        engine = banks[0];
+        Arrays.fill(bankSelections, -1);
+        updateMidiRouting(midiMap, analysisEnabled);
         scenes = new RoutSceneLibrary(getFilesDir());
         midiManager = (MidiManager) getSystemService(MIDI_SERVICE);
-        if (thorBuild()) thorDisplays = getSystemService(DisplayManager.class);
+        if (thorBuild()) {
+            thorDisplays = getSystemService(DisplayManager.class);
+            usbMidiSwitch = ShizukuUsbMidi.create(this, handler);
+        }
         buildInterface();
         if (!thorBuild()) {
             int orientation = getPreferences(MODE_PRIVATE).getInt("orientation",
@@ -237,6 +281,7 @@ public final class GestureActivity extends Activity {
 
     @Override public void onConfigurationChanged(Configuration configuration) {
         super.onConfigurationChanged(configuration);
+        stopVideo();
         if (ringsMode) {
             long now = SystemClock.uptimeMillis();
             rings.releaseAll(now);
@@ -287,8 +332,11 @@ public final class GestureActivity extends Activity {
     }
 
     @Override protected void onStop() {
+        stopVideo();
+        stopWebShare();
+        if (controller != null) controller.reset();
         long now = SystemClock.uptimeMillis();
-        engine.pause(now);
+        for (GestureEngine bank : banks) bank.pause(now);
         takeoverLane = -1;
         flushMidi(now);
         started = false;
@@ -303,6 +351,12 @@ public final class GestureActivity extends Activity {
         closeMidi();
         refreshLanes();
         super.onStop();
+    }
+
+    @Override protected void onDestroy() {
+        handler.removeCallbacks(midiSwitchExpired);
+        if (usbMidiSwitch != null) usbMidiSwitch.close();
+        super.onDestroy();
     }
 
     private void scanMidi() {
@@ -323,6 +377,8 @@ public final class GestureActivity extends Activity {
             }
             if (candidate == null && info.getType() == MidiDeviceInfo.TYPE_USB) candidate = info;
         }
+        midiDeviceAvailable = candidate != null;
+        refreshUsbMidiButton();
         if (candidate != null) {
             opening = true;
             int generation = connectionGeneration;
@@ -330,8 +386,8 @@ public final class GestureActivity extends Activity {
             midiManager.openDevice(candidate, device -> finishOpen(generation, device), handler);
             return;
         }
-        connection.setText(thorBuild() ? "USB MIDI disconnected"
-                : "Connect USB MIDI or enable MIDI USB mode");
+        connection.setText(midiSwitchPending ? "Waiting for USB MIDI port"
+                : thorBuild() ? "USB MIDI disconnected" : "Connect USB MIDI or enable MIDI USB mode");
         scheduleRetry();
     }
 
@@ -350,10 +406,63 @@ public final class GestureActivity extends Activity {
         }
         midiDevice = device;
         midiPort = port;
-        engine.resetMidi();
+        if (midiSwitchPending) {
+            midiSwitchPending = false;
+            handler.removeCallbacks(midiSwitchExpired);
+            if (usbMidiSwitch != null) usbMidiSwitch.close();
+        }
+        refreshUsbMidiButton();
+        for (GestureEngine bank : banks) bank.resetMidi();
         showMidiConnection();
         Log.i(TAG, "Opened USB MIDI input 0");
         flushMidi(SystemClock.uptimeMillis());
+    }
+
+    private void refreshUsbMidiButton() {
+        if (enableUsbMidiButton == null) return;
+        enableUsbMidiButton.setVisibility(started && !midiDeviceAvailable && midiPort == null
+                ? View.VISIBLE : View.INVISIBLE);
+        enableUsbMidiButton.setEnabled(!midiSwitchPending);
+        setText(enableUsbMidiButton, midiSwitchPending ? "Enabling MIDI…" : "Enable USB MIDI");
+    }
+
+    private void enableUsbMidi() {
+        if (usbMidiSwitch == null || midiSwitchPending || midiDeviceAvailable || midiPort != null) return;
+        midiSwitchPending = true;
+        refreshUsbMidiButton();
+        usbMidiSwitch.enable(() -> !isFinishing() && !isDestroyed() && midiPort == null && !midiDeviceAvailable,
+                this::usbMidiResult);
+    }
+
+    private void usbMidiResult(RoutUsbMidi.Result result) {
+        if (result == RoutUsbMidi.Result.SENT && midiPort == null) {
+            handler.postDelayed(midiSwitchExpired, 8_000);
+            scanMidi();
+            return;
+        }
+        midiSwitchPending = false;
+        refreshUsbMidiButton();
+        if (result == RoutUsbMidi.Result.START_SHIZUKU || result == RoutUsbMidi.Result.WRONG_BACKEND) {
+            showShizukuHelp("Start Shizuku using Wireless debugging, then return to ROUT and tap Enable USB MIDI.");
+        } else if (result == RoutUsbMidi.Result.DENIED) {
+            showShizukuHelp("Allow ROUT in Shizuku’s authorized applications, then try again.");
+        } else if (result == RoutUsbMidi.Result.FAILED) {
+            toast("Could not switch USB mode. Check Shizuku and try again.");
+            scanMidi();
+        }
+    }
+
+    private void showShizukuHelp(String message) {
+        AlertDialog dialog = new AlertDialog.Builder(this).setTitle("Enable USB MIDI")
+                .setMessage(message).setNegativeButton("Close", null)
+                .setPositiveButton("Open Shizuku", (ignored, button) -> {
+                    Intent open = getPackageManager().getLaunchIntentForPackage(RoutUsbMidi.SHIZUKU_PACKAGE);
+                    if (open == null) open = new Intent(Intent.ACTION_VIEW,
+                            Uri.parse("https://shizuku.rikka.app/download/"));
+                    try { startActivity(open); }
+                    catch (ActivityNotFoundException unavailable) { toast("Open Shizuku to continue."); }
+                }).show();
+        squareDialog(dialog);
     }
 
     private void showThorPresentation() {
@@ -363,7 +472,10 @@ public final class GestureActivity extends Activity {
             RoutThorPresentation presentation =
                     new RoutThorPresentation(this, display, thorControls);
             presentation.setOnDismissListener(dialog -> {
-                if (thorPresentation == presentation) thorPresentation = null;
+                if (thorPresentation == presentation) {
+                    thorPresentation = null;
+                    if (videoBoth) stopVideo();
+                }
             });
             try {
                 presentation.show();
@@ -393,6 +505,8 @@ public final class GestureActivity extends Activity {
         closeQuietly(midiDevice);
         midiPort = null;
         midiDevice = null;
+        midiDeviceAvailable = false;
+        refreshUsbMidiButton();
     }
 
     private static void closeQuietly(Closeable resource) {
@@ -406,11 +520,22 @@ public final class GestureActivity extends Activity {
 
     private void flushMidi(long now) {
         if (midiPort == null) return;
-        sendMidi(engine.encodeMidi(midiBytes, now));
+        for (GestureEngine bank : banks) sendMidi(bank.encodeMidi(midiBytes, now));
+    }
+
+    private void updateMidiRouting(GestureMidiMap map, boolean spatial) {
+        midiMap = map;
+        analysisEnabled = spatial;
+        for (GestureEngine bank : banks) {
+            sendMidi(bank.changeMidiMap(map, midiBytes));
+            bank.setAnalysisEnabled(spatial);
+        }
     }
 
     private void showMidiConnection() {
-        if (midiPort != null) connection.setText("USB MIDI  /  " + midiMap.formatLabel() + "  /  CH 1");
+        if (midiPort != null) {
+            connection.setText("USB MIDI  /  " + midiMap.formatLabel() + "  /  CH " + (activeBank * 2 + 1));
+        }
     }
 
     private void sendMidi(int length) {
@@ -510,14 +635,182 @@ public final class GestureActivity extends Activity {
     private void onFrame(long frameTimeNanos) {
         framePending = false;
         long now = SystemClock.uptimeMillis();
-        boolean active = engine.tick(now);
+        boolean sticksMoving = tickController(now);
+        boolean active = false;
+        for (GestureEngine bank : banks) active |= bank.tick(now);
         flushMidi(now);
         invalidateSurface();
         refreshAutomation();
         for (int i = 0; i < laneTiles.length; i++) {
             if (engine.lanes[i].playing || engine.lanes[i].scrubPointer >= 0) laneTiles[i].invalidate();
         }
-        if (active) nextFrame();
+        if (active || sticksMoving) nextFrame();
+    }
+
+    @Override public boolean dispatchKeyEvent(KeyEvent event) {
+        return handleControllerKey(event) || super.dispatchKeyEvent(event);
+    }
+
+    @Override public boolean dispatchGenericMotionEvent(MotionEvent event) {
+        return handleControllerMotion(event) || super.dispatchGenericMotionEvent(event);
+    }
+
+    @Override public boolean dispatchTouchEvent(MotionEvent event) {
+        controllerTouch(event);
+        return super.dispatchTouchEvent(event);
+    }
+
+    boolean handleControllerKey(KeyEvent event) { return controller != null && controller.key(event); }
+    boolean handleControllerMotion(MotionEvent event) { return controller != null && controller.motion(event); }
+
+    void controllerTouch(MotionEvent event) {
+        if (controller != null && event.getActionMasked() == MotionEvent.ACTION_DOWN) {
+            controller.clearFocus();
+            if (scrubLane != null) controllerSticks(0, rightStickX, rightStickY);
+        }
+    }
+
+    View controllerDefaultFocus() {
+        return bankPickerVisible ? bankOptions[activeBank] : thorPageButtons[activeThorPage];
+    }
+
+    boolean controllerButton(int code, boolean press) {
+        switch (code) {
+            case KeyEvent.KEYCODE_BUTTON_A:
+                if (press && selection >= 0) editLane(selection, false);
+                return true;
+            case KeyEvent.KEYCODE_BUTTON_B:
+                if (press && selection >= 0 && fieldMode() && !grouping && !buildingRandomPath) armTakeover(selection);
+                return true;
+            case KeyEvent.KEYCODE_BUTTON_X:
+                if (press) setSurfaceMode(fieldMode() ? 1 : ringsMode ? 2 : 0);
+                return true;
+            case KeyEvent.KEYCODE_BUTTON_Y:
+                if (press && activeThorPage == THOR_LANES) activateThorEditPage((activeThorEditPage + 1) % 3);
+                else if (press && activeThorPage == THOR_GROUPS) groupBlendToggle.performClick();
+                return true;
+            case KeyEvent.KEYCODE_BUTTON_L1:
+            case KeyEvent.KEYCODE_BUTTON_R1:
+                if (press) stepControllerLane(code == KeyEvent.KEYCODE_BUTTON_L1 ? -1 : 1);
+                return true;
+            case KeyEvent.KEYCODE_BUTTON_L2:
+            case KeyEvent.KEYCODE_BUTTON_R2:
+                if (press) {
+                    int step = code == KeyEvent.KEYCODE_BUTTON_L2 ? -1 : 1;
+                    switchBank(Math.floorMod(activeBank + step, banks.length));
+                }
+                return true;
+            case KeyEvent.KEYCODE_BUTTON_START:
+                if (press) toggleControllerTransport();
+                return true;
+            case KeyEvent.KEYCODE_BUTTON_THUMBL:
+                if (press && selectedLoop() != null) {
+                    long now = SystemClock.uptimeMillis();
+                    finishControllerScrub(now);
+                    scrubStick = 0;
+                    engine.rewind(selectedLoop(), now);
+                    updateAfterLoopEdit(now);
+                }
+                return true;
+            case KeyEvent.KEYCODE_BUTTON_THUMBR:
+                if (press && controllerCanBlend()) {
+                    setGroupBlend(.5f, SystemClock.uptimeMillis());
+                    blendBar.setProgress(50);
+                }
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    private void stepControllerLane(int step) {
+        long now = SystemClock.uptimeMillis();
+        finishControllerScrub(now);
+        selection = selection == -1 ? (step > 0 ? 0 : engine.lanes.length - 1)
+                : Math.floorMod(selection + step, engine.lanes.length);
+        takeoverLane = -1;
+        updateAfterLoopEdit(now);
+    }
+
+    private void resetPausedLanes() {
+        for (boolean[] paused : pausedLanes) Arrays.fill(paused, false);
+    }
+
+    private void toggleControllerTransport() {
+        long now = SystemClock.uptimeMillis();
+        boolean anyPlaying = false, anyPaused = false;
+        for (int bank = 0; bank < banks.length; bank++) {
+            for (int i = 0; i < GestureEngine.LANES; i++) {
+                anyPlaying |= banks[bank].lanes[i].playing;
+                anyPaused |= pausedLanes[bank][i];
+            }
+        }
+        for (int bank = 0; bank < banks.length; bank++) {
+            GestureEngine current = banks[bank];
+            for (int i = 0; i < current.lanes.length; i++) {
+                GestureEngine.Lane lane = current.lanes[i];
+                boolean play = !anyPlaying && (!anyPaused || pausedLanes[bank][i]);
+                pausedLanes[bank][i] = anyPlaying && lane.playing;
+                if (lane.playing != play) current.toggle(lane, now);
+            }
+        }
+        updateAfterLoopEdit(now);
+    }
+
+    void controllerSticks(float scrub, float rightX, float rightY) {
+        long now = SystemClock.uptimeMillis();
+        if (scrubStick == 0 && rightStickX == 0 && rightStickY == 0) lastStickFrame = now;
+        scrubStick = scrub;
+        rightStickX = rightX;
+        rightStickY = rightY;
+        if (scrub == 0) finishControllerScrub(now);
+        if (scrub != 0 || rightX != 0 || rightY != 0 || offsetLane != null) nextFrame();
+    }
+
+    private void finishControllerScrub(long now) {
+        if (scrubLane == null) return;
+        if (scrubLane.scrubPointer == STICK_SCRUB_POINTER) engine.endScrub(scrubLane, now);
+        scrubLane = null;
+        flushMidi(now);
+        nextFrame();
+    }
+
+    private boolean controllerCanBlend() {
+        return activeThorPage == THOR_GROUPS && !bankPickerVisible && groupBlendVisible && blendBar.isEnabled();
+    }
+
+    private boolean tickController(long now) {
+        float seconds = Math.min(50, Math.max(0, now - lastStickFrame)) / 1000f;
+        lastStickFrame = now;
+        GestureEngine.Lane lane = selectedLoop();
+        boolean scrubbing = scrubStick != 0 && lane != null && !buildingRandomPath;
+        if (scrubLane != null && (!scrubbing || scrubLane != lane)) finishControllerScrub(now);
+        if (scrubbing) {
+            if (scrubLane == null && engine.beginScrub(lane, STICK_SCRUB_POINTER, now)) scrubLane = lane;
+            if (scrubLane == lane && lane.scrubPointer == STICK_SCRUB_POINTER && seconds > 0) {
+                float delta = Math.copySign(scrubStick * scrubStick, scrubStick) * seconds;
+                engine.scrubTo(lane, engine.playhead(lane) + delta, now, true);
+            } else if (lane.scrubPointer != STICK_SCRUB_POINTER) scrubLane = null;
+        }
+        boolean movingPath = activeThorPage == THOR_LANES && !bankPickerVisible && !buildingRandomPath
+                && (rightStickX != 0 || rightStickY != 0);
+        routeLiveOffset(movingPath ? lane : null, now);
+        boolean blending = rightStickX != 0 && controllerCanBlend();
+        if (blending && seconds > 0) {
+            float old = engine.activeGroupBlend().amount;
+            float amount = Math.max(0, Math.min(1, old + rightStickX * seconds));
+            if (amount != old) {
+                setGroupBlend(amount, now);
+                blendBar.setProgress(Math.round(amount * 100f));
+            }
+        }
+        return scrubbing || blending;
+    }
+
+    private void routeLiveOffset(GestureEngine.Lane lane, long now) {
+        if (offsetLane != null && offsetLane != lane) engine.setLiveOffset(offsetLane, 0, 0, now);
+        offsetLane = lane;
+        if (lane != null) engine.setLiveOffset(lane, rightStickX, rightStickY, now);
     }
 
     private void invalidateSurface() {
@@ -543,7 +836,12 @@ public final class GestureActivity extends Activity {
 
         LinearLayout controls = root;
         if (thor) {
-            controls = new LinearLayout(this);
+            controls = new LinearLayout(this) {
+                @Override protected void dispatchDraw(Canvas canvas) {
+                    super.dispatchDraw(canvas);
+                    if (controller != null) controller.drawFocus(canvas);
+                }
+            };
             controls.setOrientation(LinearLayout.VERTICAL);
             controls.setMotionEventSplittingEnabled(true);
             controls.setPadding(dp(18), dp(6), dp(18), dp(4));
@@ -666,11 +964,12 @@ public final class GestureActivity extends Activity {
         Button midiButton = button("MIDI");
         midiButton.setContentDescription("MIDI monitor");
         midiButton.setOnClickListener(view -> toggleMidiMonitor());
-        clearAllButton = button("Clear All");
+        clearAllButton = button(thor ? "Clear Bank" : "Clear All");
         clearAllButton.setTextColor(RECORD);
-        clearAllButton.setContentDescription("Clear all recorded loops");
+        clearAllButton.setContentDescription(thor ? "Clear recorded loops in this bank" : "Clear all recorded loops");
         clearAllButton.setOnClickListener(view -> {
             engine.clearRecordedLoops();
+            Arrays.fill(pausedLanes[activeBank], false);
             selection = -1;
             setGrouping(false);
             closeRandomPath();
@@ -686,6 +985,24 @@ public final class GestureActivity extends Activity {
             addPanelBelow(setup, utilities, -1);
             buildMidiMonitor(setup);
 
+            LinearLayout files = controlPanel(LinearLayout.HORIZONTAL);
+            videoModeButton = button("Upper only");
+            videoModeButton.setOnClickListener(view -> {
+                videoBoth = !videoBoth;
+                refreshVideoButtons();
+            });
+            appendButton(files, videoModeButton);
+            videoButton = button("Record MP4");
+            videoButton.setOnClickListener(view -> {
+                if (video != null) stopVideo();
+                else startVideo();
+            });
+            appendButton(files, videoButton);
+            Button transferButton = button("Web transfer");
+            transferButton.setOnClickListener(view -> showWebOptions());
+            appendButton(files, transferButton);
+            addPanelBelow(setup, files, -1);
+
             LinearLayout status = new LinearLayout(this);
             status.setGravity(Gravity.CENTER_VERTICAL);
             status.addView(connection, new LinearLayout.LayoutParams(0, -1, 1));
@@ -699,10 +1016,16 @@ public final class GestureActivity extends Activity {
             addPanelRule(controls);
             LinearLayout.LayoutParams captureSize = new LinearLayout.LayoutParams(0, -2, 2);
             captureRow.addView(captureActions, captureSize);
-            captureRow.addView(new android.widget.Space(this), new LinearLayout.LayoutParams(0, -1, 1));
+            enableUsbMidiButton = button("Enable USB MIDI");
+            enableUsbMidiButton.setAutoSizeTextTypeWithDefaults(TextView.AUTO_SIZE_TEXT_TYPE_NONE);
+            enableUsbMidiButton.setTextSize(11);
+            enableUsbMidiButton.setOnClickListener(view -> enableUsbMidi());
+            appendButton(captureRow, enableUsbMidiButton);
+            refreshUsbMidiButton();
             appendButton(captureRow, clearAllButton);
             controls.addView(captureRow, new LinearLayout.LayoutParams(-1, -2));
             thorControls = controls;
+            controller = new RoutController(this, controls);
             activateThorPage(THOR_LANES);
         } else {
             LinearLayout footer = new LinearLayout(this);
@@ -735,6 +1058,9 @@ public final class GestureActivity extends Activity {
             appendButton(tabs, tab);
             thorPageButtons[i] = tab;
         }
+        bankButton = button("Bank 1");
+        bankButton.setOnClickListener(view -> setBankPickerVisible(!bankPickerVisible));
+        appendButton(tabs, bankButton);
         controls.addView(tabs, 0, new LinearLayout.LayoutParams(-1, -2));
 
         FrameLayout content = new FrameLayout(this);
@@ -745,12 +1071,80 @@ public final class GestureActivity extends Activity {
             thorPages[i] = page;
             content.addView(page, new FrameLayout.LayoutParams(-1, -1));
         }
+        buildBankPicker(content);
         LinearLayout.LayoutParams contentLayout = new LinearLayout.LayoutParams(-1, 0, 1);
         controls.addView(content, contentLayout);
     }
 
+    private void buildBankPicker(FrameLayout content) {
+        LinearLayout picker = controlPanel(LinearLayout.VERTICAL);
+        for (int first = 0; first < banks.length; first += 4) {
+            LinearLayout row = controlPanel(LinearLayout.HORIZONTAL);
+            for (int i = first; i < first + 4; i++) {
+                int bank = i, laneChannel = 2 * i + 1, spatialChannel = laneChannel + 1;
+                Button choice = button((i + 1) + "   CH " + laneChannel + "/" + spatialChannel);
+                choice.setContentDescription("Bank " + (i + 1) + ", lanes on MIDI channel "
+                        + laneChannel + ", spatial on channel " + spatialChannel);
+                choice.setOnClickListener(view -> switchBank(bank));
+                bankOptions[i] = choice;
+                appendButton(row, choice);
+            }
+            picker.addView(row, new LinearLayout.LayoutParams(-1, -2));
+        }
+        picker.setVisibility(View.GONE);
+        bankPicker = picker;
+        content.addView(picker, new FrameLayout.LayoutParams(-1, -1));
+    }
+
+    private void setBankPickerVisible(boolean visible) {
+        if (bankPickerVisible != visible && controller != null) controller.clearFocus();
+        bankPickerVisible = visible;
+        bankPicker.setVisibility(visible ? View.VISIBLE : View.GONE);
+        thorPages[activeThorPage].setVisibility(visible ? View.GONE : View.VISIBLE);
+        PanelStyle.tab(bankButton, visible, PanelStyle.ACCENT);
+        for (int i = 0; i < banks.length; i++) {
+            PanelStyle.tab(bankOptions[i], i == activeBank, PanelStyle.ACCENT);
+        }
+        nextFrame();
+    }
+
+    private void switchBank(int bank) {
+        setBankPickerVisible(false);
+        if (bank == activeBank) return;
+        long now = SystemClock.uptimeMillis();
+        cancelBankTouch(now);
+        closeRandomPath();
+        bankSelections[activeBank] = selection;
+        showBank(bank);
+        updateAfterLoopEdit(now);
+    }
+
+    private void cancelBankTouch(long now) {
+        scrubStick = rightStickX = rightStickY = 0;
+        routeLiveOffset(null, now);
+        finishControllerScrub(now);
+        rings.releaseAll(now);
+        surface.cancelTouches(now);
+        takeoverLane = -1;
+    }
+
+    private void showBank(int bank) {
+        activeBank = bank;
+        engine = banks[bank];
+        selection = bankSelections[bank];
+        rings.showBank(engine);
+        space.showBank(engine);
+        if (bankButton != null) {
+            bankButton.setText("Bank " + (bank + 1));
+            touchReadout.setText(grouping ? "Tap lane traces to assign" : "Tap a lane to edit  ·  hold to take over");
+        }
+        showMidiConnection();
+    }
+
     private void activateThorPage(int page) {
         if (!thorBuild()) return;
+        if (controller != null && activeThorPage != page) controller.clearFocus();
+        if (bankPickerVisible) setBankPickerVisible(false);
         activeThorPage = page;
         for (int i = 0; i < thorPages.length; i++) {
             if (thorPages[i] == null) continue;
@@ -773,6 +1167,7 @@ public final class GestureActivity extends Activity {
             invalidateSurface();
         }
         refreshLoopTimeline(selectedLoop());
+        nextFrame();
     }
 
     private void buildSurfaceTabs(LinearLayout row) {
@@ -1006,16 +1401,20 @@ public final class GestureActivity extends Activity {
         LinearLayout fader = new LinearLayout(this);
         blendLabel = addPercentLabel(fader);
         blendBar = addPercentSlider(fader, "Path blend amount", progress -> {
-            long now = SystemClock.uptimeMillis();
-            engine.setGroupBlend(progress / 100f, now);
-            setText(blendLabel, "MIX " + progress + "%");
-            int from = engine.activeGroupBlend().from;
-            if (from != GestureEngine.NO_LANE) laneTiles[from].invalidate();
-            updateAutomationOutput(now);
+            setGroupBlend(progress / 100f, SystemClock.uptimeMillis());
         });
         appendLaneRow(groupBlendPage, fader);
         blendOutputLabel = label("", 12, MUTED);
         groupBlendPage.addView(blendOutputLabel, new LinearLayout.LayoutParams(-1, -2));
+    }
+
+    private void setGroupBlend(float amount, long now) {
+        engine.setGroupBlend(amount, now);
+        int percent = Math.round(engine.activeGroupBlend().amount * 100f);
+        setText(blendLabel, "MIX " + percent + "%");
+        int from = engine.activeGroupBlend().from;
+        if (from != GestureEngine.NO_LANE) laneTiles[from].invalidate();
+        updateAutomationOutput(now);
     }
 
     private void chooseBlendLane(boolean from) {
@@ -1528,6 +1927,7 @@ public final class GestureActivity extends Activity {
     }
 
     private void selectLane(int index) {
+        finishControllerScrub(SystemClock.uptimeMillis());
         GestureEngine.Lane lane = engine.lanes[index];
         if (grouping && (thorBuild() || fieldMode())) {
             if (lane.duration == 0 || groupTouchInProgress()) return;
@@ -2053,6 +2453,171 @@ public final class GestureActivity extends Activity {
         squareDialog(dialog);
     }
 
+    private File pendingVideos() { return new File(getFilesDir(), "recordings"); }
+
+    private String videoModeText() { return videoBoth ? "Both screens" : "Upper only"; }
+
+    private void refreshVideoButtons() {
+        if (videoButton == null) return;
+        videoModeButton.setText(videoModeText());
+        videoModeButton.setEnabled(video == null && !videoFinishing);
+        videoButton.setEnabled(!videoFinishing);
+        videoButton.setText(videoFinishing ? "Saving…" : video == null ? "Record MP4" : "Stop MP4");
+    }
+
+    private void startVideo() {
+        if (video != null || videoFinishing) return;
+        Window upper = getWindow();
+        Window lower = videoBoth && thorPresentation != null ? thorPresentation.getWindow() : null;
+        if (videoBoth && lower == null) {
+            toast("Open the lower screen to record both screens");
+            return;
+        }
+        Rect upperBounds = videoBounds(upper);
+        Rect lowerBounds = lower == null ? null : videoBounds(lower);
+        if (upperBounds.isEmpty() || lowerBounds != null && lowerBounds.isEmpty()) {
+            toast("Wait for the screens to finish opening");
+            return;
+        }
+        RoutScreenVideo.Source source = new RoutScreenVideo.Source(
+                upper, upperBounds, lower, lowerBounds, controller.capture);
+        String timestamp = new SimpleDateFormat("yyyy-MM-dd_HHmmss-SSS", Locale.US).format(new Date());
+        File target = new File(pendingVideos(), "ROUT-" + timestamp + ".mp4");
+        String tree = linkedTree();
+        video = new RoutVideo(source, target, (file, error) -> finishVideo(file, error, tree));
+        refreshVideoButtons();
+    }
+
+    private static Rect videoBounds(Window window) {
+        View decor = window.getDecorView();
+        return new Rect(0, 0, decor.getWidth(), decor.getHeight());
+    }
+
+    private void stopVideo() {
+        if (video == null) return;
+        video.stop();
+        videoFinishing = true;
+        refreshVideoButtons();
+    }
+
+    private void finishVideo(File file, Exception error, String tree) {
+        String message;
+        if (error != null) {
+            Log.w(TAG, "Screen recording failed", error);
+            message = "Could not save the video";
+        } else if (file == null) message = "No video frames recorded";
+        else if (tree == null) message = "Video ready in Web transfer";
+        else {
+            try (InputStream input = new FileInputStream(file)) {
+                RoutDocuments folder = RoutDocuments.open(getContentResolver(), Uri.parse(tree));
+                String name = folder.receive(file.getName(), file.length(), input, true);
+                if (!file.delete()) Log.w(TAG, "Could not clear the saved video from pending recordings");
+                message = "Saved " + name;
+            } catch (IOException | RuntimeException failure) {
+                Log.w(TAG, "Could not copy the video to Documents", failure);
+                message = "Video ready in Web transfer. Check the ROUT folder to save future videos.";
+            }
+        }
+        String result = message;
+        handler.post(() -> {
+            video = null;
+            videoFinishing = false;
+            if (isDestroyed() || isFinishing()) return;
+            refreshVideoButtons();
+            if (started) toast(result);
+        });
+    }
+
+    private String linkedTree() { return getPreferences(MODE_PRIVATE).getString(PROJECT_TREE, null); }
+
+    private void showWebOptions() {
+        if (webShare != null) {
+            showWebAddress();
+            return;
+        }
+        if (webStarting) return;
+        AlertDialog choice = new AlertDialog.Builder(this).setTitle("Web transfer")
+                .setItems(new String[] {"Share over Wi-Fi", "Share over USB", "Choose ROUT folder"}, (view, index) -> {
+                    if (index == 2) chooseBackupFolder();
+                    else startWebShare(index == 0);
+                }).setNegativeButton("Close", null).show();
+        squareDialog(choice);
+    }
+
+    private void startWebShare(boolean wifi) {
+        String tree = linkedTree();
+        int request = ++webRequest;
+        webStarting = true;
+        SCENE_FILES.execute(() -> {
+            RoutWebShare opened = null;
+            String error = null;
+            try {
+                InetAddress address = wifi ? wifiAddress() : InetAddress.getByName("127.0.0.1");
+                RoutDocuments folder = tree == null ? null : RoutDocuments.open(getContentResolver(), Uri.parse(tree));
+                opened = new RoutWebShare(getAssets()::open, address, RoutWebShare.PORT,
+                        new RoutTransferLibrary(getContentResolver(), folder, pendingVideos()));
+            } catch (IOException | RuntimeException failure) {
+                Log.w(TAG, "Web transfer could not start", failure);
+                error = failure.getMessage();
+            }
+            RoutWebShare server = opened;
+            String issue = error;
+            handler.post(() -> {
+                if (request != webRequest || !started || isFinishing()) {
+                    if (server != null) server.close();
+                    return;
+                }
+                webStarting = false;
+                webShare = server;
+                if (server == null) toast(issue == null ? "Could not start Web transfer" : issue);
+                else showWebAddress();
+            });
+        });
+    }
+
+    private InetAddress wifiAddress() throws IOException {
+        ConnectivityManager manager = getSystemService(ConnectivityManager.class);
+        if (manager != null) {
+            for (Network network : manager.getAllNetworks()) {
+                NetworkCapabilities capabilities = manager.getNetworkCapabilities(network);
+                if (capabilities == null || !capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) continue;
+                LinkProperties properties = manager.getLinkProperties(network);
+                if (properties == null) continue;
+                for (LinkAddress link : properties.getLinkAddresses()) {
+                    InetAddress address = link.getAddress();
+                    if (address instanceof Inet4Address && !address.isLinkLocalAddress() && !address.isLoopbackAddress())
+                        return address;
+                }
+            }
+        }
+        throw new IOException("Connect the Thor to Wi-Fi first");
+    }
+
+    private void showWebAddress() {
+        String instructions = webShare.wifi ? "Open this address on the same Wi-Fi\n" + webShare.url()
+                : "Connect over USB with USB debugging on. Run this on your computer\n"
+                        + "python3 ROUT-USB-Share.py\nhttp://127.0.0.1:8768/";
+        instructions += "\n\nPairing code  " + webShare.code;
+        if (linkedTree() == null) instructions += "\n\nChoose a ROUT folder before sending files to the Thor.";
+        webDialog = new AlertDialog.Builder(this)
+                .setTitle(webShare.wifi ? "Web transfer over Wi-Fi" : "Web transfer over USB")
+                .setMessage(instructions)
+                .setPositiveButton("Done", null)
+                .setNegativeButton("Stop sharing", (view, which) -> stopWebShare()).show();
+        webDialog.setOnDismissListener(view -> webDialog = null);
+        squareDialog(webDialog);
+    }
+
+    private void stopWebShare() {
+        webRequest++;
+        webStarting = false;
+        if (webShare != null) {
+            webShare.close();
+            webShare = null;
+        }
+        if (webDialog != null) webDialog.dismiss();
+    }
+
     private void showProjectOptions() {
         boolean linked = getPreferences(MODE_PRIVATE).contains(PROJECT_TREE);
         String[] options = {"Back up project", "Restore project", linked ? "Change backup folder" : "Choose backup folder"};
@@ -2067,8 +2632,8 @@ public final class GestureActivity extends Activity {
     }
 
     private void chooseBackupFolder() {
-        AlertDialog dialog = new AlertDialog.Builder(this).setTitle("ROUT backup folder")
-                .setMessage("Choose Documents in Android Files. ROUT creates s3g ROUT inside it and uses that folder for backups.")
+        AlertDialog dialog = new AlertDialog.Builder(this).setTitle("ROUT folder")
+                .setMessage("Choose Documents in Android Files. ROUT creates s3g ROUT inside it for project backups, recordings and browser transfer.")
                 .setPositiveButton("Choose folder", (view, which) -> openFiles(
                         new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
                                 .addFlags(FOLDER_ACCESS | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION
@@ -2160,10 +2725,7 @@ public final class GestureActivity extends Activity {
                 return scenes.importProject(in);
             }
         }, project -> {
-            sendMidi(engine.changeMidiMap(project.midi, midiBytes));
-            midiMap = project.midi;
-            analysisEnabled = project.spatialMidi;
-            engine.setAnalysisEnabled(analysisEnabled);
+            updateMidiRouting(project.midi, project.spatialMidi);
             getPreferences(MODE_PRIVATE).edit().putInt("zFullScalePx", project.working.zRange)
                     .putBoolean("spatialMidi", analysisEnabled).putBoolean("midiPaired", midiMap.paired)
                     .putString("midiCc7", midiMap.preference()).apply();
@@ -2173,19 +2735,31 @@ public final class GestureActivity extends Activity {
     }
 
     private GestureScenes.Scene snapshotScene() {
-        return new GestureScenes.Scene(engine.snapshot(), zFullScale,
-                engine.snapshotGroupMotions(), engine.snapshotGroupBlends());
+        GestureScenes.Scene[] saved = new GestureScenes.Scene[banks.length];
+        for (int i = 0; i < banks.length; i++) {
+            GestureEngine bank = banks[i];
+            saved[i] = new GestureScenes.Scene(bank.snapshot(), zFullScale,
+                    bank.snapshotGroupMotions(), bank.snapshotGroupBlends());
+        }
+        return GestureScenes.Scene.withBanks(saved, activeBank);
     }
 
     private void loadScene(GestureScenes.Scene scene) {
         long now = SystemClock.uptimeMillis();
-        engine.pause(now);
+        cancelBankTouch(now);
+        for (GestureEngine bank : banks) bank.pause(now);
         flushMidi(now);
-        engine.load(scene.takes, scene.groupMotions, scene.groupBlends, now);
+        for (int i = 0; i < banks.length; i++) {
+            GestureScenes.Scene saved = scene.bank(i);
+            if (saved == null) banks[i].clearRecordedLoops();
+            else banks[i].load(saved.takes, saved.groupMotions, saved.groupBlends, now);
+        }
+        resetPausedLanes();
         zFullScale = scene.zRange;
-        selection = -1;
-        takeoverLane = -1;
-        if (!thorBuild()) setGrouping(false);
+        Arrays.fill(bankSelections, -1);
+        if (thorBuild()) setBankPickerVisible(false);
+        else setGrouping(false);
+        showBank(thorBuild() ? scene.activeBank : 0);
         closeRandomPath();
         updateAfterLoopEdit(now);
     }
@@ -2208,6 +2782,7 @@ public final class GestureActivity extends Activity {
         } else {
             engine.toggle(lane, now);
         }
+        if (clear || lane.playing) pausedLanes[activeBank][index] = false;
         updateAfterLoopEdit(now);
     }
 
@@ -2278,7 +2853,7 @@ public final class GestureActivity extends Activity {
         content.addView(summary);
         content.addView(scale);
         Switch spatialMidi = new Switch(this);
-        spatialMidi.setText("Spatial MIDI  /  CH 2");
+        spatialMidi.setText(thorBuild() ? "Spatial MIDI  /  EVEN CH" : "Spatial MIDI  /  CH 2");
         spatialMidi.setTextColor(INK);
         spatialMidi.setChecked(analysisEnabled);
         content.addView(spatialMidi, new LinearLayout.LayoutParams(-1, dp(50)));
@@ -2305,9 +2880,7 @@ public final class GestureActivity extends Activity {
                     zFullScale = scale.getProgress() + 8;
                     analysisEnabled = spatialMidi.isChecked();
                     GestureMidiMap updated = new GestureMidiMap(paired.isChecked(), assignments);
-                    sendMidi(engine.changeMidiMap(updated, midiBytes));
-                    midiMap = updated;
-                    engine.setAnalysisEnabled(analysisEnabled);
+                    updateMidiRouting(updated, analysisEnabled);
                     getPreferences(MODE_PRIVATE).edit().putInt("zFullScalePx", zFullScale)
                             .putBoolean("spatialMidi", analysisEnabled)
                             .putBoolean("midiPaired", midiMap.paired)
@@ -2320,7 +2893,7 @@ public final class GestureActivity extends Activity {
     }
 
     private static String formatDescription(boolean paired) {
-        return paired ? "14-bit · Automatic Trill pairs (MSB + 32)"
+        return paired ? "14-bit · Automatic pairs (MSB + 32)"
                 : "7-bit · One CC per control";
     }
 

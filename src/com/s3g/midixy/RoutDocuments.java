@@ -7,18 +7,23 @@ import android.provider.DocumentsContract;
 
 import java.io.File;
 import java.io.FileInputStream;
+import java.io.InputStream;
 import java.io.IOException;
 import java.io.OutputStream;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 
 import static android.provider.DocumentsContract.Document.COLUMN_DISPLAY_NAME;
 import static android.provider.DocumentsContract.Document.COLUMN_DOCUMENT_ID;
 import static android.provider.DocumentsContract.Document.COLUMN_MIME_TYPE;
+import static android.provider.DocumentsContract.Document.COLUMN_SIZE;
 import static android.provider.DocumentsContract.Document.MIME_TYPE_DIR;
 
 /** Backup destination in the Documents tree granted through Android Files. */
 final class RoutDocuments {
     static final String NAME = "s3g ROUT";
+    private static final String RECORDINGS = "Recordings";
     static final Uri DOCUMENTS = DocumentsContract.buildDocumentUri(
             "com.android.externalstorage.documents", "primary:Documents");
 
@@ -40,37 +45,85 @@ final class RoutDocuments {
             }
             if (NAME.equals(details.getString(0))) return new RoutDocuments(resolver, parent);
         }
-        Uri children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, id);
-        try (Cursor entries = resolver.query(children,
-                new String[] {COLUMN_DOCUMENT_ID, COLUMN_DISPLAY_NAME, COLUMN_MIME_TYPE}, null, null, null)) {
-            if (entries == null) throw new IOException("Cannot read the selected folder");
+        RoutDocuments parentFolder = new RoutDocuments(resolver, parent);
+        return new RoutDocuments(resolver, parentFolder.directory(NAME, true));
+    }
+
+    private Uri directory(String name, boolean create) throws IOException {
+        try (Cursor entries = children(root)) {
             while (entries.moveToNext()) {
-                if (NAME.equals(entries.getString(1)) && MIME_TYPE_DIR.equals(entries.getString(2))) {
-                    return new RoutDocuments(resolver,
-                            DocumentsContract.buildDocumentUriUsingTree(tree, entries.getString(0)));
+                if (name.equals(entries.getString(1)) && MIME_TYPE_DIR.equals(entries.getString(2))) {
+                    return child(entries.getString(0));
                 }
             }
         }
-        Uri folder = DocumentsContract.createDocument(resolver, parent, MIME_TYPE_DIR, NAME);
-        if (folder == null) throw new IOException("Cannot create the ROUT folder");
-        return new RoutDocuments(resolver,
-                DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getDocumentId(folder)));
+        if (!create) return null;
+        Uri folder = DocumentsContract.createDocument(resolver, root, MIME_TYPE_DIR, name);
+        if (folder == null) throw new IOException("Cannot create " + name);
+        return child(DocumentsContract.getDocumentId(folder));
+    }
+
+    static final class Entry {
+        final Uri uri;
+        final String name;
+        final long bytes;
+
+        Entry(Uri uri, String name, long bytes) {
+            this.uri = uri;
+            this.name = name;
+            this.bytes = bytes;
+        }
+    }
+
+    private Cursor children(Uri parent) throws IOException {
+        Uri children = DocumentsContract.buildChildDocumentsUriUsingTree(root,
+                DocumentsContract.getDocumentId(parent));
+        Cursor cursor = resolver.query(children, new String[] {
+                COLUMN_DOCUMENT_ID, COLUMN_DISPLAY_NAME, COLUMN_MIME_TYPE, COLUMN_SIZE
+        }, null, null, null);
+        if (cursor == null) throw new IOException("Cannot read the ROUT folder");
+        return cursor;
+    }
+
+    private Uri child(String document) {
+        return DocumentsContract.buildDocumentUriUsingTree(root, document);
+    }
+
+    List<Entry> list(boolean videos) throws IOException {
+        Uri location = videos ? directory(RECORDINGS, false) : root;
+        List<Entry> files = new ArrayList<>();
+        if (location == null) return files;
+        try (Cursor entries = children(location)) {
+            while (entries.moveToNext()) {
+                String name = entries.getString(1);
+                if (name == null || MIME_TYPE_DIR.equals(entries.getString(2))
+                        || !RoutWebShare.validName(name) || videos != RoutWebShare.isRecording(name)) continue;
+                files.add(new Entry(child(entries.getString(0)), name, entries.isNull(3) ? -1 : entries.getLong(3)));
+            }
+        }
+        files.sort((a, b) -> String.CASE_INSENSITIVE_ORDER.compare(a.name, b.name));
+        return files;
     }
 
     void writeBackup(File source, String name) throws IOException {
-        Uri partial = DocumentsContract.createDocument(resolver, root, "application/octet-stream",
-                ".rout-" + UUID.randomUUID() + ".partial");
-        if (partial == null) throw new IOException("Cannot create the backup");
+        try (FileInputStream input = new FileInputStream(source)) {
+            receive(name, source.length(), input, false);
+        }
+    }
+
+    String receive(String name, long length, InputStream input, boolean video) throws IOException {
+        Uri destination = video ? directory(RECORDINGS, true) : root;
+        Uri partial = DocumentsContract.createDocument(resolver, destination,
+                video ? "video/mp4" : "application/octet-stream", ".rout-" + UUID.randomUUID() + ".partial");
+        if (partial == null) throw new IOException("Cannot create the file");
+        Uri complete;
         try {
-            try (FileInputStream input = new FileInputStream(source);
-                 OutputStream output = resolver.openOutputStream(partial, "w")) {
-                if (output == null) throw new IOException("Cannot write the backup");
-                byte[] buffer = new byte[32768];
-                for (int size; (size = input.read(buffer)) != -1; ) output.write(buffer, 0, size);
+            try (OutputStream output = resolver.openOutputStream(partial, "w")) {
+                if (output == null) throw new IOException("Cannot write the file");
+                RoutWebShare.copyExact(input, output, length);
             }
-            if (DocumentsContract.renameDocument(resolver, partial, name) == null) {
-                throw new IOException("Cannot finish the backup");
-            }
+            complete = DocumentsContract.renameDocument(resolver, partial, name);
+            if (complete == null) throw new IOException("Cannot finish the file");
         } catch (IOException | RuntimeException failure) {
             try {
                 DocumentsContract.deleteDocument(resolver, partial);
@@ -79,5 +132,11 @@ final class RoutDocuments {
             }
             throw failure;
         }
+        try (Cursor details = resolver.query(complete, new String[] {COLUMN_DISPLAY_NAME}, null, null, null)) {
+            if (details != null && details.moveToFirst() && !details.isNull(0)) return details.getString(0);
+        } catch (RuntimeException ignored) {
+            // The rename completed. Some providers do not immediately expose the new metadata.
+        }
+        return name;
     }
 }

@@ -95,9 +95,9 @@
         <h2 id="lane-cc">Lane CC map</h2>
         <figure class="screen">
           <a class="figure-link" href="images/settings.webp">
-            <img src="images/settings.webp" width="1920" height="1080" alt="ROUT Settings shows the Spatial MIDI and 14-bit CC switches and the CC Assignments button." loading="lazy" decoding="async">
+            <img src="images/settings.webp" width="1248" height="752" alt="ROUT Settings shows the Spatial MIDI Even CH and 14-bit CC switches above CC Assignments." loading="lazy" decoding="async">
           </a>
-          <figcaption>SETUP → SETTINGS sets the format and opens CC assignments.</figcaption>
+          <figcaption>14-bit CC is enabled. CC ASSIGNMENTS opens the controller map for the selected format.</figcaption>
         </figure>
         <p>In <strong>SETUP → SETTINGS</strong>, turn <strong>14-bit CC</strong> off to use one CC per control. Open <strong>CC ASSIGNMENTS</strong>, pick a lane, and edit its numbers. Use 0–119 or leave a field blank to disable it. Keep assignments unique across all six lanes. Tap <strong>DONE</strong>, then <strong>APPLY</strong>.</p>
         <p>With 14-bit CC enabled, the five continuous lane signals use automatic pairs on the bank’s lane channel. The low seven bits use CC MSB + 32. The monitor shows the two bytes as separate messages. In a host that reads the pairs separately, assemble the value as <code>(MSB × 128) + LSB</code>.</p>

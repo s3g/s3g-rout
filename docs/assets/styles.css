@@ -90,6 +90,8 @@ figcaption { margin-top: 8px; color: var(--muted); font-size: 12px; }
 .screen-pair { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 12px; align-items: start; }
 .screen-pair figure { margin-top: 0; }
 .screen-narrow { max-width: 620px; }
+.screen-native .figure-link { width: fit-content; max-width: 100%; }
+.screen-native img { width: auto; max-width: 100%; }
 .performance-video { display: block; width: 100%; height: auto; aspect-ratio: 1; border: 0; }
 .table-scroll { max-width: 100%; overflow-x: auto; }
 table { width: 100%; margin: 5px 0 18px; border-collapse: collapse; font-size: 13px; }

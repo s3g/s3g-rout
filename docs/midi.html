@@ -25,14 +25,14 @@
     <div class="page-shell">
       <main class="content" id="content">
         <h1>MIDI setup and routing</h1>
-        <p class="lead">Each lane sends position, contact size, velocity, gate, and ready status as MIDI control changes. ROUT opens the USB MIDI port automatically when Android exposes it.</p>
+        <p class="lead">ROUT sends MIDI Control Change (CC) messages over USB. Each lane sends position, contact size, velocity, gate, and ready status. A computer or dedicated USB MIDI host routes those values to the software or hardware you want to control.</p>
 
         <h2 id="usb-mode">Connect over USB</h2>
         <ol>
           <li>Unlock the Thor and connect it with a USB data cable to a host that accepts class-compliant USB MIDI. A computer or a dedicated USB MIDI host works.</li>
           <li>Swipe down, tap the Android System USB notification, and under <strong>Use USB for</strong> select <strong>MIDI</strong>. If MIDI is missing, <a href="#missing-midi">enable it with Shizuku</a> before continuing.</li>
-          <li>In your host, select the new MIDI input. On macOS, check <strong>Audio MIDI Setup → Window → Show MIDI Studio</strong> if you need to find it. On the tested Thor, the input name begins with <code>QCS_KALAMAP-HDK</code>.</li>
-          <li>Play a lane in ROUT or touch the Field with a free lane available.</li>
+          <li>Select the Thor’s MIDI input if your host offers an input selector. On macOS, check <strong>Audio MIDI Setup → Window → Show MIDI Studio</strong> if you need to find it. On the tested Thor, the input name begins with <code>QCS_KALAMAP-HDK</code>.</li>
+          <li>Route the CCs to a software synth, effect, or hardware instrument that responds to them. Play a lane in ROUT or touch the Field with a free lane available, then map a CC to the parameter you want to control.</li>
         </ol>
         <p><a href="https://source.android.com/docs/core/audio/midi">Android USB MIDI</a> · <a href="https://support.apple.com/guide/audio-midi-setup/set-up-midi-devices-ams875bae1e0/mac">macOS MIDI Studio</a></p>
 
@@ -53,7 +53,7 @@
         <ol>
           <li>With Shizuku running, connect the Thor to your USB MIDI host and open ROUT.</li>
           <li>Tap <strong>Enable USB MIDI</strong> in the lower footer. Approve ROUT’s Shizuku permission when prompted. Android briefly reconnects the USB cable in MIDI mode. The button disappears when ROUT detects the MIDI port.</li>
-          <li>Select the Thor’s MIDI input in your host and open <strong>SETUP → MIDI</strong> in ROUT to check the outgoing CCs.</li>
+          <li>Select the Thor’s MIDI input if your host offers an input selector. Open <strong>SETUP → MIDI</strong> in ROUT to check the outgoing CCs.</li>
         </ol>
         <p>If Shizuku has stopped after a reboot, open it and tap <strong>Start</strong> again. To copy files over USB, select <strong>File Transfer</strong> under <strong>Use USB for</strong>.</p>
 

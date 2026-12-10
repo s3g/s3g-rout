@@ -1,8 +1,9 @@
 # s3g ROUT
 
-s3g ROUT is a gestural MIDI instrument for the dual-screen AYN Thor. Draw a path
-on the upper screen, lift to loop it, and use the motion to control a synth,
-effect, or patch. The lower screen keeps playback and editing controls in reach.
+s3g ROUT is a USB MIDI controller app for the dual-screen AYN Thor. Draw and
+loop gestures on the upper screen, then route their MIDI Control Change (CC)
+messages through a computer or dedicated USB MIDI host. Map the CCs to controls
+on a software synth, effect, or hardware instrument.
 
 [Download the Thor APK](https://github.com/s3g/s3g-rout/releases/latest) ·
 [Read the manual](https://s3g.github.io/s3g-rout/) ·
@@ -14,7 +15,7 @@ effect, or patch. The lower screen keeps playback and editing controls in reach.
 - Record rotation and XY motion, or blend two paths within a group.
 - Save scenes and projects, and record both screens with animated virtual controls.
 
-Open the downloaded APK on the Thor, then connect ROUT to a receiving instrument
-or application over USB MIDI. [USB MIDI setup](https://s3g.github.io/s3g-rout/midi.html#usb-mode)
+Open the APK on the Thor and select MIDI in Android’s USB settings.
+[USB MIDI setup](https://s3g.github.io/s3g-rout/midi.html#usb-mode)
 
 [BSD 3-Clause License](LICENSE) · [Third-party notices](THIRD_PARTY_NOTICES.md)

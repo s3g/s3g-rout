@@ -6,7 +6,8 @@ MIN_SDK=23
 INCLUDE_FONTS=false
 INCLUDE_ROUT_ICON=false
 INCLUDE_SHIZUKU=false
-case "${1:-xy}" in
+VARIANT="${1:-xy}"
+case "$VARIANT" in
     xy)
         BUILD_DIR="$APP_DIR/build"
         MANIFEST="$APP_DIR/AndroidManifest.xml"
@@ -38,7 +39,7 @@ case "${1:-xy}" in
         VERSION_CODE=17
         VERSION_NAME=0.17
         ;;
-    thor)
+    thor|thor-release)
         MIN_SDK=26
         INCLUDE_FONTS=true
         INCLUDE_SHIZUKU=true
@@ -73,7 +74,7 @@ case "${1:-xy}" in
         exec "$NOUT_REPO/scripts/build.sh"
         ;;
     *)
-        print -u2 "Usage: $0 [xy|gesture|thor|nout]"
+        print -u2 "Usage: $0 [xy|gesture|thor|thor-release|nout]"
         exit 1
         ;;
 esac
@@ -101,7 +102,17 @@ if [[ ! -f "$ANDROID_JAR" ]]; then
     exit 1
 fi
 
-mkdir -p "$BUILD_DIR" "$APP_DIR/.debug"
+if [[ "$VARIANT" == thor-release ]]; then
+    KEYSTORE="${ROUT_RELEASE_KEYSTORE:?Set ROUT_RELEASE_KEYSTORE to the ROUT release keystore.}"
+    : "${ROUT_RELEASE_KEY_PASSWORD:?Set ROUT_RELEASE_KEY_PASSWORD from your password store.}"
+    if [[ ! -f "$KEYSTORE" ]]; then
+        print -u2 "Release keystore not found: $KEYSTORE"
+        exit 1
+    fi
+    APK_NAME="s3g-rout-thor-v$VERSION_NAME.apk"
+fi
+
+mkdir -p "$BUILD_DIR"
 STAGING="$(mktemp -d "$BUILD_DIR/staging.XXXXXXXX")"
 trap 'rm -r -- "$STAGING"' EXIT
 mkdir -p "$STAGING/classes" "$STAGING/dex" "$STAGING/assets/licenses"
@@ -170,25 +181,28 @@ zip -q -j "$STAGING/with-dex.apk" "$STAGING/dex/classes.dex"
 "$BUILD_TOOLS/zipalign" -f -p 4 \
     "$STAGING/with-dex.apk" "$STAGING/aligned.apk"
 
-KEYSTORE="$APP_DIR/.debug/debug.keystore"
-if [[ ! -f "$KEYSTORE" ]]; then
-    keytool -genkeypair -v \
-        -keystore "$KEYSTORE" \
-        -storepass android \
-        -alias androiddebugkey \
-        -keypass android \
-        -dname "CN=Android Debug,O=s3g,C=US" \
-        -keyalg RSA \
-        -keysize 2048 \
-        -validity 10000
+if [[ "$VARIANT" == thor-release ]]; then
+    signing=(--ks "$KEYSTORE" --ks-key-alias "${ROUT_RELEASE_KEY_ALIAS:-rout-release}"
+             --ks-pass env:ROUT_RELEASE_KEY_PASSWORD --key-pass env:ROUT_RELEASE_KEY_PASSWORD)
+else
+    KEYSTORE="$APP_DIR/.debug/debug.keystore"
+    if [[ ! -f "$KEYSTORE" ]]; then
+        mkdir -p "$APP_DIR/.debug"
+        keytool -genkeypair -v \
+            -keystore "$KEYSTORE" \
+            -storepass android \
+            -alias androiddebugkey \
+            -keypass android \
+            -dname "CN=Android Debug,O=s3g,C=US" \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 10000
+    fi
+    signing=(--ks "$KEYSTORE" --ks-pass pass:android --key-pass pass:android)
 fi
 
-"$BUILD_TOOLS/apksigner" sign \
-    --ks "$KEYSTORE" \
-    --ks-pass pass:android \
-    --key-pass pass:android \
-    --out "$STAGING/$APK_NAME" \
-    "$STAGING/aligned.apk"
+"$BUILD_TOOLS/apksigner" sign "${signing[@]}" \
+    --out "$STAGING/$APK_NAME" "$STAGING/aligned.apk"
 
 "$BUILD_TOOLS/apksigner" verify --verbose "$STAGING/$APK_NAME"
 mv "$STAGING/$APK_NAME" "$BUILD_DIR/$APK_NAME"

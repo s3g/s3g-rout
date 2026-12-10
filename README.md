@@ -8,7 +8,7 @@ scrolling. The six lane players stay visible across all four pages. Tap a
 player to pause or resume its loop on the current page. Tap a lane trace to
 open its Path, Scale/Rotate, and XY tabs below the strip.
 
-[Illustrated ROUT manual](docs/index.html) · [Build and test](DEVELOPMENT.md)
+[Download for AYN Thor](https://github.com/s3g/s3g-rout/releases/latest) · [Illustrated ROUT manual](https://s3g.github.io/s3g-rout/) · [Build and test](DEVELOPMENT.md)
 
 The original single-screen build remains in the repository as an
 **experimental older-hardware build** for Android 6.0+ tablets. It was developed
@@ -59,8 +59,7 @@ empty target is selected.
 - Hold a playing loop's strip or tap **Takeover**, then touch the field
   to drive that lane. On release, the recorded loop returns at its current
   phase. Turn capture off to play live on the remaining empty lanes.
-- **Clear All** erases every recorded loop, including paused loops. Touches
-  currently playing or recording continue.
+- **Clear Bank** erases the recorded loops in the active Thor bank, including paused loops.
 - Select **Controls**, arm capture, and open **Scale/Rotate** for a lane. Move **Scale**
   or **Angle**, or use a two-finger pinch and twist on the Field.
   ROUT records the two parameters together and loops them when you lift.

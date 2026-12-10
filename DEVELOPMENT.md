@@ -50,14 +50,30 @@ console remains touchable after sleep/wake and rotation events, and MIDI reaches
 the intended host or attached USB MIDI device. A successful APK build alone
 does not verify dual-display or MIDI behavior on hardware.
 
-APK builds create a local debug signing key and include the project license.
-Use GitHub Releases for any APKs you choose to distribute.
+Development builds use a local debug key. Keep the public release key
+separate from the repository and reuse it for every published Thor APK.
 
 ## Release files
 
-Attach [ROUT-USB-MIDI.sh](docs/downloads/ROUT-USB-MIDI.sh) alongside the Thor
-APK on GitHub and itch.io. It is the same download used by the
-[manual’s offline MIDI instructions](docs/midi.html#offline-midi).
+Set `ROUT_RELEASE_KEYSTORE` to the PKCS #12 keystore and supply
+`ROUT_RELEASE_KEY_PASSWORD` through the environment from a password store.
+The default alias is `rout-release`. Set `ROUT_RELEASE_KEY_ALIAS` if the key
+uses a different alias.
 
-Also attach [ROUT-USB-Share.py](docs/downloads/ROUT-USB-Share.py) for
-[browser transfer over USB](docs/projects.html#web-transfer).
+```sh
+./scripts/build.sh thor-release
+```
+
+The release build writes a versioned APK to `build-thor/`. Run
+`apksigner verify --verbose --print-certs` and `zipalign -c -p 4` on that APK
+before uploading it. Publish it as an asset on a GitHub Release tagged with
+the app version. Include its SHA-256 checksum and the two USB helpers.
+
+- [ROUT-USB-MIDI.sh](docs/downloads/ROUT-USB-MIDI.sh) switches USB MIDI from a
+  computer with ADB. See the [offline MIDI guide](docs/midi.html#offline-midi).
+- [ROUT-USB-Share.py](docs/downloads/ROUT-USB-Share.py) opens browser transfer
+  over USB. See [Web transfer](docs/projects.html#web-transfer).
+
+Use the same signed APK for GitHub and itch.io. Android checks the signing
+certificate when updating an installed app. Save a `.routproject` backup
+before replacing a local debug build with the release APK.

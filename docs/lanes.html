@@ -35,6 +35,13 @@
         </ol>
         <p>With capture off, a touch on a free lane sends a live gesture. Tap the recorded lane’s trace to see its editor and the current position.</p>
 
+        <figure class="screen">
+          <a class="figure-link" href="images/live-path-capture.webp">
+            <img src="images/live-path-capture.webp" width="1080" height="1080" alt="A blue stroke is being drawn in Field as the lower screen shows Lane 6 recording and five other lanes playing." loading="lazy" decoding="async">
+          </a>
+          <figcaption>Drawing into Lane 6 while the other five paths play.</figcaption>
+        </figure>
+
         <h2 id="playback">Playback and takeover</h2>
         <figure class="screen">
           <a class="figure-link" href="images/lanes.webp">
@@ -50,7 +57,7 @@
             <tr><td>RETRIGGER / CONTINUOUS</td><td>Retrigger briefly releases the gate at the loop seam. Continuous keeps the gate up and interpolates across the seam.</td></tr>
             <tr><td>Z / NORMALIZE Z</td><td>Set contact-size gain, or map the take’s measured range to the full Z range. RESET BASE restores the lane’s base placement and Z settings.</td></tr>
             <tr><td>TAKEOVER</td><td>Arm the lane, then touch the Field to steer it live. Lift to return to its loop at the current phase. Holding a playing lane’s trace also arms takeover.</td></tr>
-            <tr><td>DELETE LANE</td><td>Erase the path and its automation. Holding its transport button also deletes it. CLEAR ALL on Lanes erases every recorded loop.</td></tr>
+            <tr><td>DELETE LANE</td><td>Erase the path and its automation. Holding its transport button also deletes it. CLEAR BANK on Lanes erases the recorded loops in the active bank.</td></tr>
           </tbody>
         </table></div>
         <p>For hands-on scrubbing, choose <strong>RINGS</strong>. Releasing a held ring resumes a playing lane. A paused lane stays paused at the position you chose.</p>

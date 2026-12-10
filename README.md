@@ -18,7 +18,9 @@ The dual-screen AYN Thor is the tested device. The current APK requires a second
 - Record rotation and XY motion, or blend two paths within a group.
 - Save scenes and projects, and record both screens with animated virtual controls.
 
-Open the APK on the Thor and select MIDI in Android’s USB settings.
-[USB MIDI setup](https://s3g.github.io/s3g-rout/midi.html#usb-mode)
+Open the APK on the Thor and connect it to your USB MIDI host. On AYN Thor
+firmware 1.0.0.377, **MIDI** is missing from Android’s **Use USB for** menu.
+Follow the [Shizuku setup steps](https://s3g.github.io/s3g-rout/midi.html#missing-midi)
+to enable USB MIDI in s3g ROUT.
 
 [BSD 3-Clause License](LICENSE) · [Third-party notices](THIRD_PARTY_NOTICES.md)

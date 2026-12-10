@@ -9,8 +9,7 @@ on a software synth, effect, or hardware instrument.
 The dual-screen AYN Thor is the tested device. The current APK requires a second display for the control panel, so single-screen Android devices are unsupported.
 
 [Download the Thor APK](https://github.com/s3g/s3g-rout/releases/latest) ·
-[Read the manual](https://s3g.github.io/s3g-rout/) ·
-[Watch the performance teaser](https://github.com/s3g/s3g-rout/releases/download/v0.21/s3g-rout-teaser.mp4)
+[Read the manual](https://s3g.github.io/s3g-rout/)
 
 Download the APK and optionally donate to support the project on [itch.io](https://s3g-dsp.itch.io/s3g-rout).
 

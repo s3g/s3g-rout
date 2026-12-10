@@ -12,6 +12,8 @@ The dual-screen AYN Thor is the tested device. The current APK requires a second
 [Read the manual](https://s3g.github.io/s3g-rout/) ·
 [Watch the performance teaser](https://github.com/s3g/s3g-rout/releases/download/v0.21/s3g-rout-teaser.mp4)
 
+Download the APK and optionally donate to support the project on [itch.io](https://s3g-dsp.itch.io/s3g-rout).
+
 <img src="docs/images/field-performance.webp" width="560" alt="Six colored paths in ROUT’s Field above the lower-screen lane controls">
 
 - Draw and scrub six paths at a time across eight MIDI banks. View them in Field, Rings, or Space.

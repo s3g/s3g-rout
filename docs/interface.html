@@ -73,7 +73,10 @@
           </tbody>
         </table></div>
         <p>Tap a lane’s trace to edit it. The button below the trace pauses or resumes its path. On <strong>GROUPS</strong>, tapping a trace assigns or unassigns the lane. On <strong>CREATE</strong>, it chooses the generation target. Returning to <strong>LANES</strong> reopens that bank’s last path editor. The lower footer holds the capture switch and capture mode while you’re on <strong>FIELD</strong>.</p>
-        <p>Choose <strong>BANK</strong> beside the lower tabs to edit another set of six lanes. Paths in other banks keep playing. <strong>CLEAR BANK</strong> clears the paths and group motion in the bank on screen. <a href="midi.html#banks">MIDI channel pairs</a></p>
+        <p>Open <strong>BANK</strong> beside the lower tabs and select a bank. The picker stays open
+        so you can choose <strong>MIDI CC</strong>, <strong>PERC</strong>, or <strong>SYNTH</strong>
+        and open that instrument’s page. Tap <strong>BANK</strong> again or press <strong>B</strong>
+        to close the picker. Paths in other banks keep playing. <strong>CLEAR BANK</strong> clears the paths and group motion in the bank on screen. <a href="midi.html#banks">MIDI channel pairs</a></p>
         <h2 id="synth">Draw a melody</h2>
         <p>Open <strong>BANK</strong>, choose a bank, and choose <strong>SYNTH</strong>. Pitch and rest cells share the entire upper Field. Notes generally rise within each octave from bottom to top. Draw through the darker REST cells to leave space between notes. Set the root, lowest octave, range of two to four octaves, and a scale from s3g TRKR on the lower <strong>SYNTH</strong> page.</p>
         <p>In <strong>SYNTH → SOUND</strong>, tap <strong>DRAW / KEYS</strong> to change how the cells play. In <strong>DRAW</strong>, move between pitch and rest cells to record a gesture. With path capture on, the loop keeps the time you spend in each pitch or rest.</p>
@@ -83,12 +86,12 @@
         <p>Open <strong>SYNTH → BPM</strong> for the shared tempo and each path’s grid and rate. With <strong>AS DRAWN</strong>, playback follows the recorded note and rest timing at the chosen tempo and rate. In <strong>DRAW</strong>, the grid samples the path at each subdivision. For recorded notes, it snaps presses and releases to the selected subdivision. Live touches sound immediately.</p>
         <p>Use <strong>MOVE CELLS</strong> to drag the center of a pitch or rest cell and use <strong>SIZE</strong> to give it more or less area. <strong>RESET</strong> restores the selected cell’s position and size. Saved paths play the pitches under their cursors in the edited field.</p>
         <p>In <strong>SYNTH → SOUND</strong>, tap a path strip and choose <strong>BROWSE SOUNDS</strong>. FM FULL, LOWFORM, NOISE FULL, RESON FULL, and WT FULL each have <strong>BASS</strong> and <strong>PAD</strong> presets. Audition the selected sound and tap <strong>LOAD</strong> to assign it to that path. Use <strong>EDIT P1</strong> (or the selected path’s number) for the amp ADSR, filter ADSR, and engine pages. The path’s note gate holds the envelopes until the cursor leaves the pitch or playback stops. <strong>SAVE</strong> adds the edited sound to the SYNTH user library.</p>
-        <p>Open <strong>SYNTH → MIX</strong> for each path’s fader, pan, mute, and solo. <strong>EQ</strong> gives each path its own tone controls. <strong>SENDS</strong> shows the delay and reverb knobs on the same six strips. Use <strong>SYNTH → FX → OUTPUT</strong> for the bank level, shared master level, and internal or MIDI output choice. The bank level scales the internal sound and its sends. PERC and SYNTH banks share the delay and reverb returns and their effect settings. Each node or path sets its own send level.</p>
+        <p>Open <strong>SYNTH → MIX</strong> for each path’s fader, pan, mute, and solo. <strong>EQ</strong> gives each path its own tone controls. <strong>SENDS</strong> shows the delay and reverb knobs on the same six strips. Use <strong>SYNTH → FX → OUTPUT</strong> for the bank level, shared <strong>MAIN</strong> level, and internal or MIDI output choice. The bank level scales the internal sound and its sends. PERC and SYNTH banks share the delay and reverb returns and their effect settings. Each node or path sets its own send level.</p>
 
         <h2 id="sound-browser">Percussion sound browser</h2>
         <p>Open <strong>PERC → MIX</strong> for the six node strips and <strong>PERC → EQ</strong> for their tone controls. In both instruments, EQ provides a 180 Hz low shelf, a sweepable mid bell, and a 4.5 kHz high shelf, each with up to 12 dB of boost or cut. <strong>MID FREQ</strong> sets the bell between 160 Hz and 8 kHz and defaults to 1 kHz. EQ shapes the internal audio before the effect sends. Scenes save each strip’s EQ settings.</p>
         <p><strong>PERC → SOUND → MOVE CELLS</strong> lets you move the drum cells in the Field. Tap <strong>DONE</strong> to return to playing them.</p>
-        <p>Use <strong>PERC → FX → OUTPUT</strong> for the bank level, shared master level, and <strong>INTERNAL</strong>, <strong>MIDI NOTE</strong>, or <strong>BOTH</strong>.</p>
+        <p>Use <strong>PERC → FX → OUTPUT</strong> for the bank level, shared <strong>MAIN</strong> level, and <strong>INTERNAL</strong>, <strong>MIDI NOTE</strong>, or <strong>BOTH</strong>.</p>
         <p>On a percussion bank, choose a node in <strong>PERC → SOUND</strong> and tap
         <strong>BROWSE SOUNDS</strong>. On the upper screen, open the engine picker and select a
         drum category. FM, NOISE, RESON, and WT each have LITE and FULL versions and
@@ -128,6 +131,13 @@
         <strong>RESET</strong> restores the focused control's factory value.
         <strong>SAVE</strong> adds a named preset, including both envelopes.</p>
 
+        <p><strong>ATTACK CURVE</strong> shapes the beginning of both AMP and FILTER envelopes while
+        <strong>ATTACK</strong> sets the duration. Center is <strong>LINEAR</strong>. Move left for a
+        slow start or right for a fast start. Each envelope saves its curve with the sound.</p>
+        <p>SYNTH paths crossfade between successive notes over 6 ms. AMP and FILTER envelope edits
+        update the held note with a short smoothing period. FILTER ADSR plots the cutoff frequency on a
+        logarithmic scale. An attack can close the filter when PEAK CUTOFF is below CUTOFF. With an active
+        cutoff mapping, a turquoise line shows the incoming modulation on the same scale.</p>
         <p><strong>RANDOM</strong> randomizes the controls on the open sound-editor page. The other
         envelope and engine pages keep their settings. For engines with several pages, RANDOM applies
         to the visible page. One UNDO restores the previous settings.</p>
@@ -136,6 +146,12 @@
         <p><strong>SYNTH → FX</strong> includes a stereo <strong>ENSEMBLE</strong> return with rate,
         depth, and width controls. Raise a path’s ENSEMBLE send to feed it. <strong>DRIVE</strong>
         shapes the bank before its sends and offers soft clipping or folding, plus gain, blend, and trim.</p>
+
+        <p>With an analog cable active, <strong>FX → OUTPUT</strong> shows the jack mode and
+        <strong>OUTPUT TRIM</strong>. <strong>HEADPHONES</strong> starts at 0 dB and
+        <strong>LINE OUT</strong> starts at +12 dB. ROUT remembers each preset’s trim and returns
+        to Headphones when a wired jack reconnects. Trim applies to jack playback before the output
+        limiter. MAIN still controls the full mix, and WAV recordings keep the MAIN level.</p>
 
         <h2 id="controller">THOR controls</h2>
         <div class="table-scroll"><table>

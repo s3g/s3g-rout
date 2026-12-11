@@ -15,6 +15,7 @@ final class RoutModEditor {
     interface Host {
         List<RoutModulation.Mapping> mappings(int bank);
         void save(int bank, List<RoutModulation.Mapping> maps);
+        void setCcOutput(int bank, RoutModulation.Output output);
         GestureEngine[] banks();
         int midiPorts();
         void learn(Learn callback);

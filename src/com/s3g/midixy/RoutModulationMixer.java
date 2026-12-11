@@ -23,17 +23,26 @@ final class RoutModulationMixer {
         frame.clear();
         for (int i = 0; i < banks.length; i++) {
             GestureEngine bank = banks[i];
-            if (!bank.noteMode() && bank.modulation.output.internal() && !bank.modulation.mappings.isEmpty()) {
+            if (bank.noteMode() || bank.modulation.mappings.isEmpty()) {
+                lastSample[i] = 0;
+                continue;
+            }
+            if (bank.modulation.output.internal()) {
                 bank.readModulation(signals, time);
                 smoothVelocity(i, time);
                 for (RoutModulation.Mapping mapping : bank.modulation.mappings) {
+                    frame.awaiting(mapping.target, RoutModulation.Status.WAITING);
                     frame.apply(mapping, signals[mapping.source]);
                 }
             } else {
                 lastSample[i] = 0;
+                for (RoutModulation.Mapping mapping : bank.modulation.mappings) {
+                    frame.awaiting(mapping.target, RoutModulation.Status.USB_ONLY);
+                }
             }
         }
         for (RoutModulation.Mapping mapping : midi) {
+            frame.awaiting(mapping.target, RoutModulation.Status.WAITING);
             int[] values = input.get(mapping.port);
             if (values != null && values[mapping.source] >= 0) {
                 frame.apply(mapping, values[mapping.source] / 127f);
@@ -55,6 +64,10 @@ final class RoutModulationMixer {
     float effective(int bank, boolean synth, int strip, RoutModulation.Parameter parameter, float base) {
         int target = RoutModulation.target(bank, synth, strip, parameter);
         return frame.mapped(target) ? frame.value(target, base) : Float.NaN;
+    }
+
+    RoutModulation.Status cutoffStatus(int bank, int path) {
+        return frame.status(RoutModulation.target(bank, true, path, RoutModulation.Parameter.CUTOFF));
     }
 
     RoutPercussion.Route synthRoute(int bank, int path, RoutPercussion.Route base) {
@@ -87,8 +100,7 @@ final class RoutModulationMixer {
         float delay = frame.value(first + 2, mix[2] * .01f);
         float reverb = frame.value(first + 3, mix[3] * .01f);
         float cutoff = frame.mapped(first + 4)
-                ? frame.value(first + 4, RoutModulation.cutoffPosition(synth.patches[path] == null
-                        ? RoutModulation.MAX_CUTOFF : synth.patches[path].cutoff)) : Float.NaN;
+                ? frame.value(first + 4, RoutModulation.cutoffPosition(synth.baseCutoff(path))) : Float.NaN;
         if (cache.same(synth.routes[path], level, pan, delay, reverb, cutoff)) return;
         cache.clear();
         cache.store(synth.routes[path], synth.mixRoute(path, level, pan, delay, reverb, cutoff),

@@ -30,6 +30,13 @@ final class RoutModulation {
 
     enum Mode { RANGE, OFFSET }
 
+    enum Status {
+        UNMAPPED(""), USB_ONLY("MOD USB ONLY"), WAITING("MOD WAITING FOR SOURCE"), LIVE("MOD CUTOFF");
+
+        final String label;
+        Status(String label) { this.label = label; }
+    }
+
     enum Parameter {
         LEVEL("LEVEL"), PAN("PAN"), DELAY("DELAY SEND"), REVERB("REVERB SEND"), CUTOFF("FILTER CUTOFF");
 
@@ -172,20 +179,22 @@ final class RoutModulation {
         private final float[] ranges = new float[STRIPS * PARAMETERS.length];
         private final float[] offsets = new float[ranges.length];
         private final boolean[] active = new boolean[STRIPS];
-        private final boolean[] mapped = new boolean[ranges.length];
+        private final Status[] status = new Status[ranges.length];
+
+        Frame() { clear(); }
 
         void clear() {
             Arrays.fill(ranges, Float.NaN);
             Arrays.fill(offsets, 0f);
             Arrays.fill(active, false);
-            Arrays.fill(mapped, false);
+            Arrays.fill(status, Status.UNMAPPED);
         }
 
         void apply(Mapping mapping, float value) {
             if (Float.isNaN(value)) return;
             int target = mapping.target;
             active[target / PARAMETERS.length] = true;
-            mapped[target] = true;
+            status[target] = Status.LIVE;
             if (mapping.mode == Mode.RANGE) {
                 ranges[target] = (mapping.low + (mapping.high - mapping.low) * value) * .01f;
             } else {
@@ -194,7 +203,13 @@ final class RoutModulation {
         }
 
         boolean active(int first) { return active[first / PARAMETERS.length]; }
-        boolean mapped(int target) { return mapped[target]; }
+        boolean mapped(int target) { return status[target] == Status.LIVE; }
+
+        Status status(int target) { return status[target]; }
+
+        void awaiting(int target, Status wanted) {
+            if (status[target].ordinal() < wanted.ordinal()) status[target] = wanted;
+        }
 
         float value(int target, float base) {
             float range = ranges[target];

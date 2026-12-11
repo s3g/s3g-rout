@@ -133,7 +133,7 @@ public final class GestureActivity extends Activity implements RoutModEditor.Hos
     private final RoutPercussion.HitSink[] strikeSinks = new RoutPercussion.HitSink[GestureEngine.MIDI_BANKS];
     private GestureMidiMap midiMap;
     private final Handler handler = new Handler(Looper.getMainLooper());
-    private final RoutPercussionAudio percussionAudio = new RoutPercussionAudio(
+    private final RoutPercussionAudio percussionAudio = new RoutPercussionAudio(handler, this::refreshOutputTrim,
             () -> handler.post(() -> { if (this.started) toast("ROUT audio output stopped"); }));
     private final RoutPercussion.Clock tempoClock = new RoutPercussion.Clock();
     private int masterLevel = 100;
@@ -168,6 +168,7 @@ public final class GestureActivity extends Activity implements RoutModEditor.Hos
     }
     private BankView carriedBankView;
     private boolean editingOutput;
+    private MenuTrim outputTrimControls;
     private RoutDrumEditor drumEditor;
     private RoutDrumEditor.Page drumEditPage = RoutDrumEditor.Page.AMP, synthEditPage = RoutDrumEditor.Page.AMP;
     private boolean movingPercussionNodes;
@@ -411,6 +412,10 @@ public final class GestureActivity extends Activity implements RoutModEditor.Hos
                 .getInt("globalBpm", RoutPercussion.DEFAULT_BPM));
         masterLevel = getPreferences(MODE_PRIVATE).getInt("percMaster", 100);
         percussionAudio.setMaster(masterLevel);
+        for (RoutOutputTrim.Preset preset : RoutOutputTrim.Preset.values()) {
+            percussionAudio.outputTrim.setDb(preset, getPreferences(MODE_PRIVATE)
+                    .getInt("outputTrim." + preset.name(), preset.defaultDb));
+        }
         updatePercussionEffects();
         banks = new GestureEngine[thorBuild() ? GestureEngine.MIDI_BANKS : 1];
         for (int i = 0; i < banks.length; i++) banks[i] = new GestureEngine(i, tempoClock);
@@ -977,7 +982,8 @@ public final class GestureActivity extends Activity implements RoutModEditor.Hos
                 if (press && selection >= 0) editLane(selection, false);
                 return true;
             case KeyEvent.KEYCODE_BUTTON_B:
-                if (press && modPatch != null) closeUpperPanel();
+                if (press && bankPickerVisible) setBankPickerVisible(false);
+                else if (press && modPatch != null) closeUpperPanel();
                 else if (press && mixerPanelOpen()) selectNotePage(PercPage.SOUND);
                 else if (press && selection >= 0 && fieldMode() && !grouping
                         && !creatingPath() && activeThorPage != THOR_CREATE) armTakeover(selection);
@@ -1463,7 +1469,7 @@ public final class GestureActivity extends Activity implements RoutModEditor.Hos
             if (modReminderList.getVisibility() == View.VISIBLE) modReminderList.setVisibility(View.GONE);
             else modReminderList.setVisibility(View.VISIBLE);
         });
-        modReminder.addView(modReminderButton, new LinearLayout.LayoutParams(-2, dp(38)));
+        modReminder.addView(modReminderButton, new LinearLayout.LayoutParams(dp(108), dp(38)));
         modReminderList = new ScrollView(this);
         modReminderList.setBackgroundColor(PanelStyle.BACK);
         modReminderList.setVisibility(View.GONE);
@@ -1507,19 +1513,24 @@ public final class GestureActivity extends Activity implements RoutModEditor.Hos
     }
 
     private void chooseCcOutput() {
-        GestureEngine bank = engine;
+        int bank = activeBank;
         RoutModulation.Output[] outputs = RoutModulation.Output.values();
         String[] labels = new String[outputs.length];
         for (int i = 0; i < outputs.length; i++) labels[i] = outputs[i].label;
         menu().setTitle("BANK " + RoutPercussion.bankName(activeBank) + "  /  CC OUTPUT")
-                .setSingleChoiceItems(labels, bank.modulation.output.ordinal(), (dialog, which) -> {
-                    if (bank.modulation.output == outputs[which]) return;
-                    rememberUndo();
-                    setModulation(bank, new RoutModulation.Config(outputs[which], bank.modulation.mappings));
-                    refreshCcPage();
-                    showMidiConnection();
-                    flushMidi(SystemClock.uptimeMillis());
-                }).setNegativeButton("Cancel", null).show();
+                .setSingleChoiceItems(labels, engine.modulation.output.ordinal(),
+                        (dialog, which) -> setCcOutput(bank, outputs[which]))
+                .setNegativeButton("Cancel", null).show();
+    }
+
+    @Override public void setCcOutput(int index, RoutModulation.Output output) {
+        GestureEngine bank = banks[index];
+        if (bank.noteMode() || bank.modulation.output == output) return;
+        rememberUndo();
+        setModulation(bank, new RoutModulation.Config(output, bank.modulation.mappings));
+        refreshCcPage();
+        showMidiConnection();
+        flushMidi(SystemClock.uptimeMillis());
     }
 
     private void setModulation(GestureEngine bank, RoutModulation.Config configuration) {
@@ -1624,7 +1635,7 @@ public final class GestureActivity extends Activity implements RoutModEditor.Hos
         for (int i = THOR_PERC; i <= THOR_MIDI_CC; i++) {
             thorPageButtons[i].setVisibility(i == page ? View.VISIBLE : View.GONE);
         }
-        if (activeThorPage >= THOR_PERC && activeThorPage != page) activateThorPage(page);
+        if (activeThorPage >= THOR_PERC && activeThorPage != page) showThorPage(page);
     }
 
     private void buildBankPicker(FrameLayout content) {
@@ -1761,10 +1772,10 @@ public final class GestureActivity extends Activity implements RoutModEditor.Hos
         addPanelBelow(page, actions, -1);
 
         LinearLayout effects = synthEffectsControls = controlPanel(LinearLayout.HORIZONTAL);
+        synthDrive = action(effects, "Drive", () -> showSynthEffect(SynthEffect.DRIVE));
+        synthEnsemble = action(effects, "Ensemble", () -> showSynthEffect(SynthEffect.ENSEMBLE));
         synthDelay = action(effects, "Delay", () -> showPercussionEffect(RoutPercussionMix.Bus.DELAY));
         synthReverb = action(effects, "Reverb", () -> showPercussionEffect(RoutPercussionMix.Bus.REVERB));
-        synthEnsemble = action(effects, "Ensemble", () -> showSynthEffect(SynthEffect.ENSEMBLE));
-        synthDrive = action(effects, "Drive", () -> showSynthEffect(SynthEffect.DRIVE));
         synthOutput = action(effects, "Output", this::showSynthOutput);
         addPanelBelow(page, effects, -1);
     }
@@ -2025,19 +2036,13 @@ public final class GestureActivity extends Activity implements RoutModEditor.Hos
         percBrowse = action(percSoundControls, "Browse sounds", this::openDrumPresets);
         addPanelBelow(page, percSoundControls, -1);
 
-        percEffectControls = new LinearLayout(this);
-        percEffectControls.setOrientation(LinearLayout.VERTICAL);
-        LinearLayout sharedFx = controlPanel(LinearLayout.HORIZONTAL);
-        addPercussionEffectButton(sharedFx, RoutPercussionMix.Bus.DELAY);
-        addPercussionEffectButton(sharedFx, RoutPercussionMix.Bus.REVERB);
-        percOutput = action(sharedFx, "Output", this::showPercussionOutput);
-        addPanelBelow(percEffectControls, sharedFx, -1);
-
-        LinearLayout drumFx = controlPanel(LinearLayout.HORIZONTAL);
-        addPercussionEffectButton(drumFx, RoutPercussionMix.Bus.DRUM);
-        addPercussionEffectButton(drumFx, RoutPercussionMix.Bus.DUCK);
-        addPanelBelow(percEffectControls, drumFx, -1);
-        page.addView(percEffectControls, new LinearLayout.LayoutParams(-1, -2));
+        LinearLayout effects = percEffectControls = controlPanel(LinearLayout.HORIZONTAL);
+        addPercussionEffectButton(effects, RoutPercussionMix.Bus.DUCK);
+        addPercussionEffectButton(effects, RoutPercussionMix.Bus.DRUM);
+        addPercussionEffectButton(effects, RoutPercussionMix.Bus.DELAY);
+        addPercussionEffectButton(effects, RoutPercussionMix.Bus.REVERB);
+        percOutput = action(effects, "Output", this::showPercussionOutput);
+        addPanelBelow(page, effects, -1);
     }
 
     private void addPercussionEffectButton(LinearLayout row, RoutPercussionMix.Bus bus) {
@@ -2386,11 +2391,75 @@ public final class GestureActivity extends Activity implements RoutModEditor.Hos
 
     private void addOutputLevels(LinearLayout panel, int bankLevel) {
         addUpperSlider(panel, "BANK " + RoutPercussion.bankName(activeBank), 0, 100, bankLevel, this::changeBankLevel);
-        addUpperSlider(panel, "MASTER", 0, 100, masterLevel, value -> {
+        addUpperSlider(panel, "MAIN", 0, 100, masterLevel, value -> {
             masterLevel = value;
             percussionAudio.setMaster(value);
             getPreferences(MODE_PRIVATE).edit().putInt("percMaster", value).apply();
         });
+        outputTrimControls = new MenuTrim(panel);
+        refreshOutputTrim();
+    }
+
+    private void refreshOutputTrim() {
+        if (outputTrimControls != null) outputTrimControls.refresh();
+    }
+
+    private static String trimDb(int db) { return (db > 0 ? "+" : "") + db + " dB"; }
+
+    private final class MenuTrim {
+        private final RoutOutputTrim trim = percussionAudio.outputTrim;
+        private final TextView jackLabel, trimLabel;
+        private final Button[] presets = new Button[RoutOutputTrim.Preset.values().length];
+        private final SeekBar level;
+
+        MenuTrim(LinearLayout panel) {
+            LinearLayout jack = controlPanel(LinearLayout.HORIZONTAL);
+            jack.setGravity(Gravity.CENTER_VERTICAL);
+            jackLabel = label("JACK MODE", 13, MUTED);
+            jack.addView(jackLabel, new LinearLayout.LayoutParams(dp(140), -2));
+            for (RoutOutputTrim.Preset preset : RoutOutputTrim.Preset.values()) {
+                presets[preset.ordinal()] = action(jack, preset.label, () -> {
+                    trim.select(preset);
+                    refresh();
+                });
+            }
+            addPanelBelow(panel, jack, -1);
+
+            LinearLayout row = controlPanel(LinearLayout.HORIZONTAL);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            trimLabel = label("OUTPUT TRIM", 13, INK);
+            row.addView(trimLabel, new LinearLayout.LayoutParams(dp(165), -2));
+            level = slider(RoutOutputTrim.MAX_DB - RoutOutputTrim.MIN_DB, progress -> {
+                if (!trim.available()) return;
+                RoutOutputTrim.Preset preset = trim.preset();
+                int db = progress + RoutOutputTrim.MIN_DB;
+                trim.setDb(preset, db);
+                getPreferences(MODE_PRIVATE).edit().putInt("outputTrim." + preset.name(), db).apply();
+                refreshLabels();
+            }, null, null);
+            level.setContentDescription("Jack output trim in decibels");
+            row.addView(level, new LinearLayout.LayoutParams(0, dp(44), 1));
+            addPanelBelow(panel, row, -1);
+        }
+
+        void refresh() {
+            level.setEnabled(trim.available());
+            level.setProgress(trim.effectiveDb() - RoutOutputTrim.MIN_DB);
+            jackLabel.setText(trim.available() ? "JACK MODE" : "JACK INACTIVE");
+            for (RoutOutputTrim.Preset preset : RoutOutputTrim.Preset.values()) {
+                Button button = presets[preset.ordinal()];
+                button.setEnabled(trim.selectable());
+                PanelStyle.tab(button, trim.available() && trim.preset() == preset, PanelStyle.ACCENT);
+            }
+            refreshLabels();
+        }
+
+        private void refreshLabels() {
+            for (RoutOutputTrim.Preset preset : RoutOutputTrim.Preset.values()) {
+                setText(presets[preset.ordinal()], preset.label + "  " + trimDb(trim.db(preset)));
+            }
+            setText(trimLabel, "OUTPUT TRIM  " + trimDb(trim.effectiveDb()));
+        }
     }
 
     private String nodeAddress(int pad) {
@@ -2441,6 +2510,7 @@ public final class GestureActivity extends Activity implements RoutModEditor.Hos
         editingBus = null;
         editingSynthEffect = null;
         editingTempo = editingOutput = false;
+        outputTrimControls = null;
         refreshPercTabs();
         chainOverlay = false;
         chainEditorVisible = false;
@@ -3027,7 +3097,7 @@ public final class GestureActivity extends Activity implements RoutModEditor.Hos
     private void reopenBankView(BankView view) {
         if (view == null || !engine.noteMode()) return;
         boolean melodic = engine.synthMode();
-        activateThorPage(melodic ? THOR_SYNTH : THOR_PERC);
+        showThorPage(melodic ? THOR_SYNTH : THOR_PERC);
         if (view.overlay == BankOverlay.MIXER) {
             showNotePage(view.page);
             return;
@@ -3065,7 +3135,6 @@ public final class GestureActivity extends Activity implements RoutModEditor.Hos
     }
 
     private void switchBank(int bank) {
-        setBankPickerVisible(false);
         if (bank == activeBank) return;
         long now = SystemClock.uptimeMillis();
         BankView view = currentBankView();
@@ -3120,10 +3189,14 @@ public final class GestureActivity extends Activity implements RoutModEditor.Hos
 
     private void activateThorPage(int page) {
         if (!thorBuild()) return;
+        if (bankPickerVisible) setBankPickerVisible(false);
+        showThorPage(page);
+    }
+
+    private void showThorPage(int page) {
         int previous = activeThorPage;
         carriedBankView = null;
-        if (controller != null && previous != page) controller.clearFocus();
-        if (bankPickerVisible) setBankPickerVisible(false);
+        if (controller != null && previous != page && !bankPickerVisible) controller.clearFocus();
         if (page != previous) {
             if (previous == THOR_LANES) laneEditorSelections[activeBank] = selection;
             if (page == THOR_LANES && laneEditorSelections[activeBank] >= 0) {
@@ -3150,7 +3223,7 @@ public final class GestureActivity extends Activity implements RoutModEditor.Hos
         for (int i = 0; i < thorPages.length; i++) {
             if (thorPages[i] == null) continue;
             boolean selected = i == activeThorPage;
-            thorPages[i].setVisibility(selected ? View.VISIBLE : View.GONE);
+            thorPages[i].setVisibility(selected && !bankPickerVisible ? View.VISIBLE : View.GONE);
             PanelStyle.tab(thorPageButtons[i], selected, PanelStyle.ACCENT);
         }
         boolean wasGrouping = grouping;

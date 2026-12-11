@@ -14,7 +14,7 @@ final class GestureScenes {
     private static final int SYNTH_TIMING_VERSION = 20, SYNTH_CELLS_VERSION = 21, SYNTH_PATCH_VERSION = 22;
     private static final int SYNTH_KEYS_VERSION = 23, TIMED_KEYS_VERSION = 24, FULL_FIELD_VERSION = 25;
     private static final int MIXER_EQ_VERSION = 26, EQ_FREQUENCY_VERSION = 27;
-    private static final int MODULATION_VERSION = 28, SYNTH_EFFECT_VERSION = 29;
+    private static final int MODULATION_VERSION = 28, SYNTH_EFFECT_VERSION = 29, ATTACK_CURVE_VERSION = 30;
     private static final int MAX_SAMPLES = GestureEngine.MAX_CAPTURE_MS / 8 + 2;
 
     static final class Scene {
@@ -154,16 +154,19 @@ final class GestureScenes {
                 || scene.effects != RoutPercussionMix.Settings.DEFAULT;
         boolean noteBanks = false, synthBanks = false, timedKeys = false;
         boolean mixerEq = false, eqFrequency = false, modulation = false, synthEffects = false;
+        boolean attackCurves = false;
         for (Scene bank : banks) {
             percussion |= bank.percussion != null;
             modulation |= !bank.modulation.equals(RoutModulation.Config.DEFAULT);
             synthBanks |= bank.synth != null;
             noteBanks |= bank.percussion != null && bank.percussion.hasMidiSettings();
             if (bank.percussion != null) {
+                attackCurves |= hasAttackCurves(bank.percussion.patches);
                 mixerEq |= hasEq(bank.percussion.equalizers);
                 eqFrequency |= hasEqFrequency(bank.percussion.equalizers);
             }
             if (bank.synth != null) {
+                attackCurves |= hasAttackCurves(bank.synth.patches);
                 synthEffects |= bank.synth.hasBankEffects();
                 mixerEq |= hasEq(bank.synth.equalizers);
                 eqFrequency |= hasEqFrequency(bank.synth.equalizers);
@@ -171,7 +174,8 @@ final class GestureScenes {
             for (GestureEngine.Take take : bank.takes) timedKeys |= take != null && take.keys != null;
         }
         int version;
-        if (synthEffects) version = SYNTH_EFFECT_VERSION;
+        if (attackCurves) version = ATTACK_CURVE_VERSION;
+        else if (synthEffects) version = SYNTH_EFFECT_VERSION;
         else if (modulation) version = MODULATION_VERSION;
         else if (eqFrequency) version = EQ_FREQUENCY_VERSION;
         else if (mixerEq) version = MIXER_EQ_VERSION;
@@ -191,6 +195,11 @@ final class GestureScenes {
             out.writeByte(scene.activeBank);
         }
         for (Scene bank : banks) writeBank(out, bank, version);
+    }
+
+    private static boolean hasAttackCurves(RoutDrumPatch[] patches) {
+        for (RoutDrumPatch patch : patches) if (patch != null && patch.hasAttackCurves()) return true;
+        return false;
     }
 
     private static void writeBank(DataOutputStream out, Scene scene, int version) throws IOException {
@@ -228,8 +237,9 @@ final class GestureScenes {
             out.writeFloat(blend == null ? 0 : blend.amount);
         }
         boolean noteBanks = version >= NOTE_BANK_VERSION;
-        if (version >= LEGACY_PERCUSSION) writePercussion(out, scene.percussion, noteBanks);
-        if (noteBanks) writeSynth(out, scene.synth);
+        boolean attackCurves = version >= ATTACK_CURVE_VERSION;
+        if (version >= LEGACY_PERCUSSION) writePercussion(out, scene.percussion, noteBanks, attackCurves);
+        if (noteBanks) writeSynth(out, scene.synth, attackCurves);
         if (version >= MIXER_EQ_VERSION) {
             boolean eqFrequency = version >= EQ_FREQUENCY_VERSION;
             if (scene.percussion != null) writeEq(out, scene.percussion.equalizers, eqFrequency);
@@ -245,7 +255,7 @@ final class GestureScenes {
     static Scene read(DataInputStream in) throws IOException {
         if (in.readInt() != MAGIC) throw new IOException("Unsupported scene format");
         int version = in.readInt();
-        if (version < 1 || version > SYNTH_EFFECT_VERSION) {
+        if (version < 1 || version > ATTACK_CURVE_VERSION) {
             throw new IOException("Unsupported scene format");
         }
         Scene result;
@@ -402,8 +412,8 @@ final class GestureScenes {
         return bounded(in.readUnsignedShort(), RoutPercussion.MIN_BPM, RoutPercussion.MAX_BPM);
     }
 
-    private static void writePercussion(DataOutputStream out, RoutPercussion kit, boolean noteBanks)
-            throws IOException {
+    private static void writePercussion(DataOutputStream out, RoutPercussion kit, boolean noteBanks,
+                                        boolean attackCurves) throws IOException {
         out.writeBoolean(kit != null);
         if (kit == null) return;
         out.writeBoolean(kit.enabled);
@@ -416,7 +426,7 @@ final class GestureScenes {
             out.writeFloat(kit.y[i]);
             out.writeByte(kit.levels[i]);
             out.writeByte(kit.pans[i]);
-            kit.patches[i].write(out);
+            kit.patches[i].write(out, attackCurves);
             for (int send : kit.sends[i]) out.writeByte(send);
         }
         if (noteBanks) {
@@ -451,7 +461,8 @@ final class GestureScenes {
                 int sound = bounded(in.readUnsignedByte(), 0, RoutPercussion.SOUNDS.length - 1);
                 kit.patches[i] = RoutDrumPatch.preset(sound);
             } else {
-                kit.patches[i] = RoutDrumPatch.read(in, version >= ADSR_VERSION, version >= FULL_DRUM_VERSION);
+                kit.patches[i] = RoutDrumPatch.read(in, version >= ADSR_VERSION, version >= FULL_DRUM_VERSION,
+                        false, version >= ATTACK_CURVE_VERSION);
                 if (version >= EFFECTS_VERSION) {
                     for (int send = 0; send < kit.sends[i].length; send++) {
                         kit.sends[i][send] = bounded(in.readUnsignedByte(), 0, 100);
@@ -501,7 +512,7 @@ final class GestureScenes {
         return keys;
     }
 
-    private static void writeSynth(DataOutputStream out, RoutSynth synth) throws IOException {
+    private static void writeSynth(DataOutputStream out, RoutSynth synth, boolean attackCurves) throws IOException {
         out.writeBoolean(synth != null);
         if (synth == null) return;
         out.writeBoolean(synth.enabled);
@@ -526,7 +537,7 @@ final class GestureScenes {
             out.writeBoolean(patch != null);
             if (patch == null) continue;
             out.writeUTF(synth.soundName(path));
-            patch.write(out);
+            patch.write(out, attackCurves);
         }
         out.writeByte(synth.bankLevel);
         out.writeBoolean(synth.keyboard);
@@ -572,7 +583,7 @@ final class GestureScenes {
             for (int path = 0; path < synth.patches.length; path++) {
                 if (!in.readBoolean()) continue;
                 String name = in.readUTF();
-                RoutDrumPatch patch = RoutDrumPatch.read(in, true, true, true);
+                RoutDrumPatch patch = RoutDrumPatch.read(in, true, true, true, version >= ATTACK_CURVE_VERSION);
                 if (name.trim().isEmpty() || name.length() > RoutDrumPresets.MAX_NAME
                         || patch.engine.pages == null || patch.sound >= RoutSynthPresets.CATEGORIES.length) {
                     throw new IOException("Invalid SYNTH patch");

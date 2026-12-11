@@ -40,10 +40,11 @@ final class RoutDrumPatch {
         }
     }
 
-    static final int AMP_FIELDS = 6, FILTER_FIELDS = 8;
-    static final int GATE = 4, TUNE = 5, FILTER = AMP_FIELDS;
+    static final int GATE = 4, TUNE = 5, FILTER = 6;
     static final int CUTOFF = FILTER + 4, RESONANCE = FILTER + 5;
     static final int PEAK = FILTER + 6, AMOUNT = FILTER + 7;
+    private static final int LEGACY_SHAPE_FIELDS = AMOUNT + 1;
+    static final int AMP_ATTACK_CURVE = LEGACY_SHAPE_FIELDS, FILTER_ATTACK_CURVE = AMP_ATTACK_CURVE + 1;
     static final Parameter[] SHAPE = {
         new Parameter("ATTACK", 1, 500, " MS"), new Parameter("DECAY", 0, 4000, " MS"),
         new Parameter("SUSTAIN", 0, 100, "%"), new Parameter("RELEASE", 1, 4000, " MS"),
@@ -51,7 +52,8 @@ final class RoutDrumPatch {
         new Parameter("ATTACK", 0, 1000, " MS"), new Parameter("DECAY", 0, 4000, " MS"),
         new Parameter("SUSTAIN", 0, 100, "%"), new Parameter("RELEASE", 0, 4000, " MS"),
         new Parameter("CUTOFF", 40, 20000, " HZ"), new Parameter("RESONANCE", 0, 100, "%"),
-        new Parameter("PEAK CUTOFF", 0, 20000, " HZ"), new Parameter("ENV AMOUNT", -100, 100, "%")
+        new Parameter("PEAK CUTOFF", 0, 20000, " HZ"), new Parameter("ENV AMOUNT", -100, 100, "%"),
+        new Parameter("ATTACK CURVE", -100, 100, "%"), new Parameter("ATTACK CURVE", -100, 100, "%")
     };
 
     enum Engine {
@@ -141,7 +143,7 @@ final class RoutDrumPatch {
 
     RoutDrumPatch(int sound, Engine engine, int tune, int attack, int decay, int cutoff, int[] tone) {
         this(sound, engine, tone.clone(), new int[] {
-            attack, decay, 0, 60, attack + decay, tune, 0, 90, 0, 60, cutoff, 0, 0, 0
+            attack, decay, 0, 60, attack + decay, tune, 0, 90, 0, 60, cutoff, 0, 0, 0, 0, 0
         }, false);
     }
 
@@ -157,8 +159,8 @@ final class RoutDrumPatch {
         cutoff = shape[CUTOFF];
         gate = shape[GATE];
         resonance = shape[RESONANCE];
-        amp = new Envelope(shape, 0, gate);
-        filter = new Envelope(shape, FILTER, gate);
+        amp = new Envelope(shape, 0, gate, shape[AMP_ATTACK_CURVE]);
+        filter = new Envelope(shape, FILTER, gate, shape[FILTER_ATTACK_CURVE]);
         filterDepth = shape[PEAK] == 0 ? (float) (Math.log(2) * .04 * shape[AMOUNT])
                 : (float) Math.log(shape[PEAK] / (float) cutoff);
     }
@@ -166,18 +168,25 @@ final class RoutDrumPatch {
     static final class Envelope {
         final int attack, decay, release, gate;
         final float sustain, atGate;
+        private final float attackCurve;
 
-        Envelope(int[] fields, int offset, int gate) {
+        Envelope(int[] fields, int offset, int gate, int attackCurve) {
             attack = fields[offset];
             decay = fields[offset + 1];
             sustain = fields[offset + 2] * .01f;
             release = fields[offset + 3];
             this.gate = gate;
+            this.attackCurve = attackCurve * .01f;
             atGate = held(gate);
         }
 
+        float attackLevel(float progress) {
+            float t = Math.min(1f, progress);
+            return t + attackCurve * t * (1f - t);
+        }
+
         float held(float ms) {
-            if (ms < attack) return ms / attack;
+            if (ms < attack) return attackLevel(ms / attack);
             float elapsed = ms - attack;
             if (elapsed < decay) return 1 + (sustain - 1) * elapsed / decay;
             return sustain;
@@ -189,6 +198,11 @@ final class RoutDrumPatch {
         }
 
         int end() { return gate + release; }
+
+        boolean sameHeldShape(Envelope other) {
+            return attack == other.attack && decay == other.decay && sustain == other.sustain
+                    && attackCurve == other.attackCurve;
+        }
     }
 
     float sweptCutoff(float ms) {
@@ -254,27 +268,33 @@ final class RoutDrumPatch {
         return new RoutDrumPatch(sound, engine, values, shape, ampAdsr);
     }
 
+    boolean sameVoiceSource(RoutDrumPatch other) {
+        return other != null && engine == other.engine && tune == other.tune
+                && (tone == other.tone || java.util.Arrays.equals(tone, other.tone));
+    }
+
     void startFull(RoutNativeDrums nativeDrums, int slot, int seed, float frequency) {
         nativeDrums.strike(slot, engine.ordinal() - Engine.FM_FULL.ordinal(), tone, seed, frequency);
     }
 
-    void write(DataOutputStream out) throws IOException {
+    boolean hasAttackCurves() {
+        return shape[AMP_ATTACK_CURVE] != 0 || shape[FILTER_ATTACK_CURVE] != 0;
+    }
+
+    void write(DataOutputStream out, boolean attackCurves) throws IOException {
         out.writeByte(sound);
         out.writeByte(engine.ordinal());
         out.writeBoolean(ampAdsr);
-        for (int value : shape) out.writeShort(value);
+        int fields = attackCurves ? shape.length : LEGACY_SHAPE_FIELDS;
+        for (int i = 0; i < fields; i++) out.writeShort(shape[i]);
         for (int value : tone) {
             if (engine.pages != null) out.writeInt(value);
             else out.writeShort(value);
         }
     }
 
-    static RoutDrumPatch read(DataInputStream in, boolean adsr, boolean fullEngines) throws IOException {
-        return read(in, adsr, fullEngines, false);
-    }
-
-    static RoutDrumPatch read(DataInputStream in, boolean adsr, boolean fullEngines, boolean melodic)
-            throws IOException {
+    static RoutDrumPatch read(DataInputStream in, boolean adsr, boolean fullEngines, boolean melodic,
+                              boolean attackCurves) throws IOException {
         int sound = check(in.readUnsignedByte(), 0, RoutPercussion.SOUNDS.length - 1);
         int last = melodic ? Engine.LOWFORM.ordinal() : fullEngines ? ENGINES.length - 1 : Engine.WT.ordinal();
         Engine engine = ALL_ENGINES[check(in.readUnsignedByte(), 0, last)];
@@ -286,7 +306,9 @@ final class RoutDrumPatch {
             return new RoutDrumPatch(sound, engine, tune, attack, decay, cutoff, readParams(in, engine.parameters, engine.pages != null));
         }
         boolean ampAdsr = in.readBoolean();
-        int[] shape = readParams(in, SHAPE, false);
+        int[] shape = new int[SHAPE.length];
+        int fields = attackCurves ? SHAPE.length : LEGACY_SHAPE_FIELDS;
+        for (int i = 0; i < fields; i++) shape[i] = check(in.readShort(), SHAPE[i].min, SHAPE[i].max);
         if (shape[PEAK] > 0 && shape[PEAK] < 40) throw new IOException("Invalid peak cutoff");
         return new RoutDrumPatch(sound, engine, readParams(in, engine.parameters, engine.pages != null), shape, ampAdsr);
     }

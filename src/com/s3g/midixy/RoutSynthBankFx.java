@@ -206,11 +206,17 @@ final class RoutSynthBankFx {
     }
 
     private float tap(float[] line, float milliseconds) {
-        float position = head - milliseconds * samplesPerMs;
-        if (position < 0) position += line.length;
-        int index = (int) position;
-        int next = index + 1 == line.length ? 0 : index + 1;
-        return line[index] + (line[next] - line[index]) * (position - index);
+        return readDelay(line, head, milliseconds * samplesPerMs);
+    }
+
+    static float readDelay(float[] line, int head, float delay) {
+        int whole = (int) delay;
+        float fraction = delay - whole;
+        // Wrap the integer indices so rounding at the seam cannot produce line.length.
+        int recent = head - whole;
+        if (recent < 0) recent += line.length;
+        int older = recent == 0 ? line.length - 1 : recent - 1;
+        return line[recent] + (line[older] - line[recent]) * fraction;
     }
 
     private static float wave(float phase) {

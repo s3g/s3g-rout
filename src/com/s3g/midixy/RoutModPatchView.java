@@ -33,7 +33,7 @@ final class RoutModPatchView extends LinearLayout {
     private final WireView wires = new WireView();
     private final LinearLayout graph = row();
     private final LinearLayout dashboard = row();
-    private final Button mapTab, routesTab, edit, remove;
+    private final Button mapTab, routesTab, edit, remove, enableInternal;
     private final TextView detail;
     private final int[] coordinate = new int[2];
     private int fromBank, toBank = -1, source = -1;
@@ -72,8 +72,13 @@ final class RoutModPatchView extends LinearLayout {
         addView(routeList, new LayoutParams(-1, 0, 1));
         edit = button("EDIT", this::editSelected);
         remove = button("REMOVE", () -> remove(selected));
+        enableInternal = button("ENABLE INTERNAL + USB", () -> {
+            host.setCcOutput(fromBank, RoutModulation.Output.BOTH);
+            refresh();
+        });
         dashboard.addView(edit, weighted(1));
         dashboard.addView(remove, weighted(1));
+        dashboard.addView(enableInternal, weighted(1));
         addView(dashboard, new LayoutParams(-1, dp(40)));
 
         for (int i = 0; i < host.banks().length; i++) {
@@ -319,6 +324,11 @@ final class RoutModPatchView extends LinearLayout {
         PanelStyle.tab(mapTab, !listOpen, PanelStyle.ACCENT);
         edit.setEnabled(selected != null);
         remove.setEnabled(selected != null);
+        GestureEngine bank = host.banks()[fromBank];
+        boolean usbOnly = !bank.noteMode() && !bank.modulation.output.internal();
+        enableInternal.setVisibility(usbOnly ? VISIBLE : GONE);
+        sources.title.setText("SOURCE  /  " + RoutPercussion.bankName(fromBank)
+                + (usbOnly ? "  /  USB ONLY" : ""));
         detail.setText(listOpen ? count == 0 ? "No modulation routes yet" : "ALL BANKS" : selected != null ? selected.label() + "  /  " + setting(selected.mapping)
                 : source < 0 ? "Select a source or drag its jack" : RoutPercussion.bankName(fromBank)
                 + ":" + RoutModulation.sourceLabel(source) + "  →  choose a destination");
@@ -508,7 +518,9 @@ final class RoutModPatchView extends LinearLayout {
             }
             Route route = getItem(index);
             TextView label = (TextView) line.getChildAt(0);
-            label.setText(route.label() + "   /   " + setting(route.mapping));
+            GestureEngine bank = host.banks()[route.bank];
+            String status = !bank.noteMode() && !bank.modulation.output.internal() ? "   /   USB ONLY" : "";
+            label.setText(route.label() + "   /   " + setting(route.mapping) + status);
             label.setTextColor(enabled(route) ? PanelStyle.TEXT : PanelStyle.DIM);
             label.setOnClickListener(v -> reveal(route));
             line.getChildAt(1).setOnClickListener(v -> remove(route));
@@ -542,7 +554,8 @@ final class RoutModPatchView extends LinearLayout {
             float from = sources.center(mapping.source), to = targets.center(mapping.target);
             if (!visible(from, to)) return;
             boolean endpointsVisible = onScreen(from) && onScreen(to);
-            int alpha = highlight ? 255 : enabled(fromBank, mapping) ? 185 : 85;
+            boolean on = enabled(fromBank, mapping);
+            int alpha = on ? (highlight ? 255 : 185) : (highlight ? 155 : 85);
             drawLine(canvas, clampY(from), clampY(to), getWidth(), color(mapping.source),
                     endpointsVisible ? alpha : alpha / 2, dp(highlight ? 4 : 2));
         }

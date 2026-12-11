@@ -165,6 +165,11 @@ final class RoutSynth {
                 level * (float) Math.sqrt(.5f + .5f * pan), 0, 0, delay, reverb, equalizers[path], cutoff, .01f * ensembleSends[path]);
     }
 
+    int baseCutoff(int path) {
+        RoutDrumPatch patch = patches[path];
+        return patch == null ? (int) RoutModulation.MAX_CUTOFF : patch.cutoff;
+    }
+
     RoutDrumPatch editPatch(int path) {
         return patches[path] == null ? RoutSynthPresets.DEFAULT : patches[path];
     }

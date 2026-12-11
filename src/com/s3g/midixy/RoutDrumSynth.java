@@ -42,6 +42,7 @@ final class RoutDrumSynth {
     private final RoutPercussion.Channel previewMix = new RoutPercussion.Channel();
     private int strikeSeed = 0x9e3779b9, previewSeed = 0x85ebca6b;
     private float master = 1, currentMaster = 1;
+    private float outputTrim = 1, currentOutputTrim = 1;
 
     RoutDrumSynth(int rate) { this(rate, null); }
 
@@ -68,6 +69,11 @@ final class RoutDrumSynth {
     }
 
     void setMaster(float gain) { master = gain; }
+
+    void setOutputTrim(float gain, boolean routeChanged) {
+        outputTrim = gain;
+        if (routeChanged) currentOutputTrim = 1f;
+    }
 
     void configureEffects(RoutPercussionMix.Settings settings, int bpm) {
         effects.configure(settings, bpm);
@@ -202,12 +208,16 @@ final class RoutDrumSynth {
     }
 
     void render(float[] stereo, int start, int end) {
+        render(stereo, start, end, null);
+    }
+
+    void render(float[] stereo, int start, int end, float[] recording) {
         for (int offset = start; offset < end; offset += RoutPercussionMix.BLOCK) {
-            renderBlock(stereo, offset, Math.min(end, offset + RoutPercussionMix.BLOCK));
+            renderBlock(stereo, offset, Math.min(end, offset + RoutPercussionMix.BLOCK), recording);
         }
     }
 
-    private void renderBlock(float[] stereo, int start, int end) {
+    private void renderBlock(float[] stereo, int start, int end, float[] recording) {
         boolean wet = effects.ringing();
         if (synthVoices != null) wet |= synthVoices.prepare();
         for (Voice v : voices) {
@@ -234,7 +244,7 @@ final class RoutDrumSynth {
                 for (int frame = start; frame < end && v.patch != null; frame++) {
                     RoutDrumPatch patch = v.patch;
                     float ms = v.age * msPerSample;
-                    v.gain = v.level * (patch.ampAdsr ? patch.amp.level(ms) : Math.min(1f, v.age * v.attack));
+                    v.gain = v.level * (patch.ampAdsr ? patch.amp.level(ms) : patch.amp.attackLevel(v.age * v.attack));
                     if (patch.filterDepth != 0 && (v.age & 15) == 0) setCutoff(v, patch.sweptCutoff(ms));
                     float inputL, inputR;
                     if (full) {
@@ -316,8 +326,16 @@ final class RoutDrumSynth {
         if (synthVoices != null) synthVoices.mixEnsemble(stereo, start, end);
         for (int frame = start; frame < end; frame++) {
             currentMaster += mixSlew * (master - currentMaster);
-            stereo[2 * frame] = limit(stereo[2 * frame] * currentMaster);
-            stereo[2 * frame + 1] = limit(stereo[2 * frame + 1] * currentMaster);
+            currentOutputTrim += mixSlew * (outputTrim - currentOutputTrim);
+            int sample = 2 * frame;
+            float left = stereo[sample] * currentMaster;
+            float right = stereo[sample + 1] * currentMaster;
+            stereo[sample] = limit(left * currentOutputTrim);
+            stereo[sample + 1] = limit(right * currentOutputTrim);
+            if (recording != null) {
+                recording[sample] = limit(left);
+                recording[sample + 1] = limit(right);
+            }
         }
     }
 

@@ -11,7 +11,8 @@ import java.util.Collections;
 import java.util.List;
 
 final class RoutDrumPresets {
-    private static final int LEGACY_MAGIC = 0x52445031, ADSR_MAGIC = 0x52445032, MAGIC = 0x52445033;
+    private static final int LEGACY_MAGIC = 0x52445031, ADSR_MAGIC = 0x52445032, FULL_MAGIC = 0x52445033;
+    private static final int ATTACK_CURVE_MAGIC = 0x52445034;
     static final int MAX_NAME = 48;
     private static final int MAX_COUNT = 8192;
     static final class Preset {
@@ -72,11 +73,12 @@ final class RoutDrumPresets {
 
     static void write(DataOutputStream out, List<Preset> items) throws IOException {
         if (items.size() > MAX_COUNT) throw new IOException("Too many drum presets");
-        out.writeInt(MAGIC);
+        boolean attackCurves = items.stream().anyMatch(item -> item.patch.hasAttackCurves());
+        out.writeInt(attackCurves ? ATTACK_CURVE_MAGIC : FULL_MAGIC);
         out.writeInt(items.size());
         for (Preset item : items) {
             out.writeUTF(item.name);
-            item.patch.write(out);
+            item.patch.write(out, attackCurves);
         }
     }
 
@@ -84,14 +86,16 @@ final class RoutDrumPresets {
 
     static List<Preset> read(DataInputStream in, boolean melodic) throws IOException {
         int magic = in.readInt();
-        if (magic != MAGIC && magic != ADSR_MAGIC && magic != LEGACY_MAGIC) throw new IOException("Invalid drum preset library");
+        boolean attackCurves = magic == ATTACK_CURVE_MAGIC;
+        boolean full = attackCurves || magic == FULL_MAGIC;
+        if (!full && magic != ADSR_MAGIC && magic != LEGACY_MAGIC) throw new IOException("Invalid drum preset library");
         int count = in.readInt();
         if (count < 0 || count > MAX_COUNT) throw new IOException("Invalid drum preset count");
         List<Preset> presets = new ArrayList<>(count);
         for (int i = 0; i < count; i++) {
             String name = in.readUTF();
             if (name.trim().isEmpty() || name.length() > MAX_NAME) throw new IOException("Invalid drum preset name");
-            RoutDrumPatch patch = RoutDrumPatch.read(in, magic != LEGACY_MAGIC, magic == MAGIC, melodic);
+            RoutDrumPatch patch = RoutDrumPatch.read(in, magic != LEGACY_MAGIC, full, melodic, attackCurves);
             if (melodic && (patch.engine.pages == null || patch.sound >= RoutSynthPresets.CATEGORIES.length)) {
                 throw new IOException("Invalid SYNTH preset");
             }

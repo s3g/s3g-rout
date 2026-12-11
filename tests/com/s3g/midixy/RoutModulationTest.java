@@ -73,6 +73,7 @@ public final class RoutModulationTest {
         RoutPercussion.Route base = synth.synth.routes[0];
         RoutPercussion.Route live = mixer.synthRoute(1, 0, base);
         near(live.cutoff, .65f, "the cutoff target reaches the held synth route");
+        check(mixer.cutoffStatus(1, 0) == RoutModulation.Status.LIVE, "the cutoff editor shows the active route");
         near(live.delay, .45f, "external offset adds to an internal reversed range");
         check(Float.isNaN(base.cutoff) && base.delay == 0f, "synth patch and mixer bases stay intact");
         check(drum.percussion.mix[0].currentRoute().right > drum.percussion.mix[0].currentRoute().left,
@@ -84,11 +85,16 @@ public final class RoutModulationTest {
         source.lanes[1].gate = false;
         mixer.update(banks, Collections.emptyList(), Collections.emptyMap(), 150);
         check(mixer.synthRoute(1, 0, base) == base, "ending a path returns the dry mixer to its base");
+        check(mixer.cutoffStatus(1, 0) == RoutModulation.Status.WAITING,
+                "the cutoff editor can distinguish a paused source from an unmapped control");
         check(drum.percussion.mix[0].modulation == null, "the final gate clears the spatial modulation");
         source.modulation = new RoutModulation.Config(RoutModulation.Output.USB, assignments);
         source.begin(3, false, 200, .5f, .5f, .5f);
         mixer.update(banks, Collections.emptyList(), Collections.emptyMap(), 210);
         check(mixer.synthRoute(1, 0, base) == base, "USB-only bank sends no internal modulation");
+        check(mixer.cutoffStatus(1, 0) == RoutModulation.Status.USB_ONLY
+                && mixer.cutoffStatus(1, 1) == RoutModulation.Status.UNMAPPED,
+                "the cutoff editor identifies a wire blocked by the USB-only bank");
     }
 
     private static void roundTrip() throws Exception {

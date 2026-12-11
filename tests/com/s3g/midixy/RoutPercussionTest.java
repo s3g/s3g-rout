@@ -29,7 +29,11 @@ final class RoutPercussionTest {
         sustainedAudio();
         synthFactory();
         liveCutoff();
+        liveEnvelopeEdits();
+        monoNoteOverlap();
         synthBankEffects();
+        ensembleDelayWrap();
+        outputTrim();
         randomizePage();
         synthMixer();
         mixerEq();
@@ -38,6 +42,7 @@ final class RoutPercussionTest {
         fullEngines();
         previewVoice();
         adsr();
+        attackCurves();
         presets();
         effects();
         legacyPercussion();
@@ -763,7 +768,7 @@ final class RoutPercussionTest {
                 new java.util.concurrent.atomic.AtomicReferenceArray<>(RoutSynthVoices.SLOTS);
         java.util.concurrent.atomic.AtomicReferenceArray<RoutDrumPatch> patches =
                 new java.util.concurrent.atomic.AtomicReferenceArray<>(RoutSynthVoices.SLOTS);
-        try (RoutNativeDrums pool = new RoutNativeDrums(48000, RoutDrumSynth.VOICES + RoutSynthVoices.SLOTS)) {
+        try (RoutNativeDrums pool = new RoutNativeDrums(48000, RoutDrumSynth.VOICES + RoutSynthVoices.NATIVE_SLOTS)) {
             RoutSynthVoices voices = new RoutSynthVoices(48000, targets, routes, patches, pool);
             float[] block = new float[RoutPercussionMix.BLOCK * 2];
             for (RoutDrumPresets.Preset preset : decoded) {
@@ -814,8 +819,8 @@ final class RoutPercussionTest {
         patches.set(0, patch);
         routes.set(0, RoutPercussion.Route.PREVIEW);
         targets.set(0, RoutSynthVoices.target(0, 69, 105, .55f));
-        try (RoutNativeDrums referencePool = new RoutNativeDrums(rate, RoutDrumSynth.VOICES + count);
-             RoutNativeDrums editedPool = new RoutNativeDrums(rate, RoutDrumSynth.VOICES + count)) {
+        try (RoutNativeDrums referencePool = new RoutNativeDrums(rate, RoutDrumSynth.VOICES + RoutSynthVoices.NATIVE_SLOTS);
+             RoutNativeDrums editedPool = new RoutNativeDrums(rate, RoutDrumSynth.VOICES + RoutSynthVoices.NATIVE_SLOTS)) {
             RoutSynthVoices reference = new RoutSynthVoices(rate, targets, routes, patches, referencePool);
             java.util.concurrent.atomic.AtomicReferenceArray<RoutPercussion.Route> liveRoutes =
                     new java.util.concurrent.atomic.AtomicReferenceArray<>(count);
@@ -854,6 +859,128 @@ final class RoutPercussionTest {
             }
             check(open > .001f && closed < open * .5f, "the filter closes during a held note");
         }
+    }
+
+    private static void liveEnvelopeEdits() {
+        try (SynthTestVoice reference = new SynthTestVoice(); SynthTestVoice live = new SynthTestVoice()) {
+            RoutDrumPatch original = RoutSynthPresets.DEFAULT.editShape(0, 1).editShape(1, 0).editShape(2, 100)
+                    .editShape(RoutDrumPatch.CUTOFF, 12_000).editShape(RoutDrumPatch.PEAK, 0)
+                    .editShape(RoutDrumPatch.AMOUNT, 0).editShape(RoutDrumPatch.RESONANCE, 0);
+            reference.patch(original);
+            live.patch(original);
+            reference.note(61, 1);
+            live.note(61, 1);
+            for (int block = 0; block < 160; block++) {
+                reference.render();
+                live.render();
+            }
+            live.patch(original.editShape(0, 450));
+            reference.render();
+            live.render();
+            check(java.util.Arrays.equals(reference.samples, live.samples),
+                    "held envelope time edits preserve oscillator phase and note age");
+            live.patch(original.editShape(2, 20));
+            reference.render();
+            live.render();
+            near(live.samples[0], reference.samples[0], .000001, "a sustain edit starts at the current amplitude");
+            for (int block = 0; block < 36; block++) {
+                reference.render();
+                live.render();
+            }
+            for (int i = 0; i < live.samples.length; i++) {
+                near(live.samples[i], reference.samples[i] * .2, .00001,
+                        "sustain moves to the edited level without a retrigger");
+            }
+            live.patch(original.editShape(2, 20).editShape(RoutDrumPatch.CUTOFF, 70));
+            reference.render();
+            live.render();
+            near(live.samples[0], reference.samples[0] * .2, .001,
+                    "editing cutoff keeps the held waveform at the start of the transition");
+            for (int block = 0; block < 36; block++) {
+                reference.render();
+                live.render();
+            }
+            check(peak(live.samples) < .12f * peak(reference.samples), "cutoff can close across a held note");
+        }
+        try (SynthTestVoice reference = new SynthTestVoice(); SynthTestVoice live = new SynthTestVoice()) {
+            RoutDrumPatch patch = RoutSynthPresets.DEFAULT.editShape(0, 1).editShape(1, 0)
+                    .editShape(2, 100).editShape(3, 800);
+            reference.patch(patch);
+            live.patch(patch);
+            reference.note(65, 1);
+            live.note(65, 1);
+            for (int block = 0; block < 64; block++) {
+                reference.render();
+                live.render();
+            }
+            reference.note(RoutSynth.REST, 1);
+            live.note(RoutSynth.REST, 1);
+            for (int block = 0; block < 28; block++) {
+                reference.render();
+                live.render();
+            }
+            live.patch(patch.editShape(3, 50));
+            reference.render();
+            live.render();
+            near(live.samples[0], reference.samples[0], .000001, "changing release preserves its current phase");
+            for (int block = 0; block < 15; block++) live.render();
+            near(peak(live.samples), 0, .000001, "the edited release completes");
+        }
+    }
+
+    private static void monoNoteOverlap() {
+        try (SynthTestVoice reference = new SynthTestVoice(); SynthTestVoice live = new SynthTestVoice()) {
+            RoutDrumPatch patch = RoutSynthPresets.DEFAULT.editShape(0, 1).editShape(1, 0).editShape(2, 100);
+            reference.patch(patch);
+            live.patch(patch);
+            reference.note(55, 1);
+            live.note(55, 1);
+            for (int block = 0; block < 60; block++) {
+                reference.render();
+                live.render();
+            }
+            live.note(72, 2);
+            reference.render();
+            live.render();
+            near(live.samples[0], reference.samples[0], .000001,
+                    "overlap starts with the exact outgoing waveform");
+            boolean incomingAudible = false;
+            for (int frame = 24; frame < 130; frame++) {
+                float outgoing = reference.samples[2 * frame] * (1 - frame / 287f);
+                incomingAudible |= Math.abs(live.samples[2 * frame] - outgoing) > .0001;
+            }
+            check(incomingAudible, "the incoming oscillator contributes before the outgoing fade ends");
+            for (int block = 0; block < 80; block++) {
+                live.note(60 + block % 12, block + 3);
+                live.render();
+                check(Float.isFinite(peak(live.samples)) && peak(live.samples) < 1f,
+                        "rapid successive notes remain bounded during slot reuse");
+            }
+        }
+    }
+
+    private static final class SynthTestVoice implements AutoCloseable {
+        final float[] samples = new float[RoutPercussionMix.BLOCK * 2];
+        final java.util.concurrent.atomic.AtomicIntegerArray notes =
+                new java.util.concurrent.atomic.AtomicIntegerArray(RoutSynthVoices.SLOTS);
+        final java.util.concurrent.atomic.AtomicReferenceArray<RoutDrumPatch> patches =
+                new java.util.concurrent.atomic.AtomicReferenceArray<>(RoutSynthVoices.SLOTS);
+        final RoutNativeDrums pool = new RoutNativeDrums(48000, RoutDrumSynth.VOICES + RoutSynthVoices.NATIVE_SLOTS);
+        final RoutSynthVoices voices = new RoutSynthVoices(48000, notes,
+                new java.util.concurrent.atomic.AtomicReferenceArray<>(RoutSynthVoices.SLOTS), patches, pool);
+
+        void note(int note, int articulation) {
+            notes.set(0, RoutSynthVoices.target(notes.get(0), note, 105, .55f, articulation));
+        }
+
+        void patch(RoutDrumPatch patch) { patches.set(0, patch); }
+
+        void render() {
+            java.util.Arrays.fill(samples, 0f);
+            mixDry(voices, samples);
+        }
+
+        @Override public void close() { pool.close(); }
     }
 
     private static void synthBankEffects() throws Exception {
@@ -924,6 +1051,66 @@ final class RoutPercussionTest {
             voices.mixEnsemble(stereo, 0, frames);
         }
         check(peak(stereo) > .001f && peak(stereo) < 1f, "the synth render integrates drive and ensemble");
+    }
+
+    private static void ensembleDelayWrap() {
+        float[] ring = new float[2001];
+        ring[0] = .75f;
+        ring[ring.length - 1] = -.25f;
+        int head = 256;
+        float delay = Math.nextUp((float) head);
+        check(head - delay < 0f && ring.length + (head - delay) == ring.length,
+                "the old fractional address rounds to the invalid ring boundary");
+        near(RoutSynthBankFx.readDelay(ring, head, delay), .75f - (delay - head), .000001,
+                "ensemble interpolates across the end of the ring");
+        near(RoutSynthBankFx.readDelay(ring, head, head), .75f, .000001, "exact first sample");
+        near(RoutSynthBankFx.readDelay(ring, head, head + .5f), .25f, .000001,
+                "halfway between the first and last samples");
+        near(RoutSynthBankFx.readDelay(ring, head, head + 1f), -.25f, .000001, "exact last sample");
+    }
+
+    private static void outputTrim() {
+        RoutOutputTrim trim = new RoutOutputTrim();
+        trim.select(RoutOutputTrim.Preset.LINE_OUT);
+        near(trim.playback().gain, 1, .000001, "speaker and USB routes keep unity gain");
+        trim.setRoute(RoutOutputTrim.Route.JACK, 12);
+        check(trim.selectable() && trim.effectiveDb() == 0, "the wired jack starts in the headphone preset");
+        trim.select(RoutOutputTrim.Preset.LINE_OUT);
+        float lineGain = trim.playback().gain;
+        near(lineGain, Math.pow(10, 12d / 20), .000001, "Line Out defaults to a digital +12 dB boost");
+
+        int voices = RoutSynthVoices.SLOTS;
+        java.util.concurrent.atomic.AtomicIntegerArray notes = new java.util.concurrent.atomic.AtomicIntegerArray(voices);
+        java.util.concurrent.atomic.AtomicReferenceArray<RoutPercussion.Route> routes =
+                new java.util.concurrent.atomic.AtomicReferenceArray<>(voices);
+        notes.set(0, RoutSynthVoices.target(0, 57, 110, .45f));
+        RoutDrumSynth baseline = new RoutDrumSynth(48_000, null, new RoutSynthVoices(48_000, notes, routes));
+        RoutDrumSynth boosted = new RoutDrumSynth(48_000, null, new RoutSynthVoices(48_000, notes, routes));
+        boosted.setOutputTrim(lineGain, false);
+        int frames = RoutPercussionMix.BLOCK;
+        float[] flat = new float[2 * frames], playback = new float[flat.length], recording = new float[flat.length];
+        for (int block = 0; block < 30; block++) {
+            baseline.render(flat, 0, frames);
+            boosted.render(playback, 0, frames, recording);
+            check(java.util.Arrays.equals(flat, recording), "output trim leaves the WAV signal unchanged");
+        }
+        check(peak(playback) > peak(flat) * 2.5f && peak(playback) < 1f, "positive trim feeds the limiter");
+
+        trim.setDb(RoutOutputTrim.Preset.LINE_OUT, 8);
+        int revision = trim.playback().revision;
+        trim.setRoute(RoutOutputTrim.Route.OTHER, 3);
+        check(revision != trim.playback().revision && trim.effectiveDb() == 0, "unplugging resets the playback trim");
+        boosted.setOutputTrim(trim.playback().gain, true);
+        baseline.render(flat, 0, frames);
+        boosted.render(playback, 0, frames);
+        check(java.util.Arrays.equals(flat, playback), "the previous boost cannot carry over at a route change");
+
+        trim.setRoute(RoutOutputTrim.Route.JACK, 15);
+        check(trim.effectiveDb() == 0, "a newly connected headphone cable starts at the headphone setting");
+        trim.select(RoutOutputTrim.Preset.LINE_OUT);
+        check(trim.effectiveDb() == 8, "Line Out remembers its own adjustment");
+        trim.setRoute(RoutOutputTrim.Route.LINE, 19);
+        check(trim.preset() == RoutOutputTrim.Preset.LINE_OUT && !trim.selectable(), "a dedicated line route uses Line Out");
     }
 
     private static void randomizePage() {
@@ -1288,6 +1475,57 @@ final class RoutPercussionTest {
         int[] tone = new int[patch.engine.parameters.length];
         for (int i = 0; i < tone.length; i++) tone[i] = patch.tone(i);
         return new RoutDrumPatch(sound, patch.engine, patch.tune, patch.attack, decay, patch.cutoff, tone);
+    }
+
+    private static void attackCurves() throws Exception {
+        RoutDrumPatch base = RoutDrumPatch.preset(0).editShape(0, 100)
+                .editShape(RoutDrumPatch.GATE, 600).editShape(RoutDrumPatch.FILTER, 100)
+                .editShape(RoutDrumPatch.CUTOFF, 200).editShape(RoutDrumPatch.PEAK, 3200);
+        RoutDrumPatch shaped = base.editShape(RoutDrumPatch.AMP_ATTACK_CURVE, -100)
+                .editShape(RoutDrumPatch.FILTER_ATTACK_CURVE, 100);
+        near(base.amp.held(50), .5, .000001, "zero curve keeps the old linear envelope");
+        near(shaped.amp.held(50), .25, .000001, "slow attack starts gently");
+        near(shaped.filter.held(50), .75, .000001, "fast attack gets to peak sooner");
+        near(shaped.amp.held(0), 0, .000001, "curved amp attack starts at zero");
+        near(shaped.amp.held(100), 1, .000001, "curved attack keeps the selected attack time");
+        near(shaped.sweptCutoff(50), 1600, .003, "filter cutoff uses the curved envelope");
+        check(!base.amp.sameHeldShape(shaped.amp) && !base.filter.sameHeldShape(shaped.filter),
+                "changing the curve retargets a held note");
+
+        GestureEngine percussion = new GestureEngine();
+        percussion.setPercussion(true, 0);
+        percussion.percussion.patches[1] = shaped;
+        RoutDrumPatch drum = roundTrip(snapshot(percussion)).percussion.patches[1];
+        check(drum.shape(RoutDrumPatch.AMP_ATTACK_CURVE) == -100
+                && drum.shape(RoutDrumPatch.FILTER_ATTACK_CURVE) == 100, "PERC scenes save both curves");
+
+        GestureEngine synth = new GestureEngine();
+        synth.setSynth(true, 0);
+        RoutDrumPatch pad = RoutSynthPresets.DEFAULT.editShape(RoutDrumPatch.AMP_ATTACK_CURVE, 27)
+                .editShape(RoutDrumPatch.FILTER_ATTACK_CURVE, -65);
+        synth.synth.patches[3] = pad;
+        RoutDrumPatch saved = roundTrip(snapshot(synth)).synth.patches[3];
+        check(saved.shape(RoutDrumPatch.AMP_ATTACK_CURVE) == 27
+                && saved.shape(RoutDrumPatch.FILTER_ATTACK_CURVE) == -65, "SYNTH scenes save both curves");
+
+        List<RoutDrumPresets.Preset> presets = java.util.Arrays.asList(
+                new RoutDrumPresets.Preset("Linear", base), new RoutDrumPresets.Preset("Curved", shaped));
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        RoutDrumPresets.write(new DataOutputStream(bytes), presets);
+        List<RoutDrumPresets.Preset> restored = RoutDrumPresets.read(new DataInputStream(
+                new ByteArrayInputStream(bytes.toByteArray())));
+        check(!restored.get(0).patch.hasAttackCurves()
+                && restored.get(1).patch.shape(RoutDrumPatch.AMP_ATTACK_CURVE) == -100
+                && restored.get(1).patch.shape(RoutDrumPatch.FILTER_ATTACK_CURVE) == 100,
+                "a preset library saves the curves independently for each sound");
+
+        bytes.reset();
+        RoutDrumPresets.write(new DataOutputStream(bytes), java.util.Collections.singletonList(presets.get(0)));
+        DataInputStream legacy = new DataInputStream(new ByteArrayInputStream(bytes.toByteArray()));
+        check(legacy.readInt() == 0x52445033, "linear presets keep the existing file format");
+        RoutDrumPatch old = RoutDrumPresets.read(new DataInputStream(
+                new ByteArrayInputStream(bytes.toByteArray()))).get(0).patch;
+        near(old.amp.held(50), .5, .000001, "pre-curve presets open with linear attack");
     }
 
     private static void writeLegacyPatch(DataOutputStream out, RoutDrumPatch patch) throws Exception {

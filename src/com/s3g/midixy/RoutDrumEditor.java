@@ -31,7 +31,18 @@ final class RoutDrumEditor extends LinearLayout {
         Page(String label) { this.label = label; }
     }
 
-    private static final int COLUMNS = 4, TRAVEL = 1000;
+    private static final int TRAVEL = 1000;
+    private static final int[] PERC_AMP_SHAPE = {
+        0, RoutDrumPatch.AMP_ATTACK_CURVE, 1, 2, 3, RoutDrumPatch.GATE, RoutDrumPatch.TUNE
+    };
+    private static final int[] SYNTH_AMP_SHAPE = {
+        0, RoutDrumPatch.AMP_ATTACK_CURVE, 1, 2, 3, RoutDrumPatch.TUNE
+    };
+    private static final int[] FILTER_SHAPE = {
+        RoutDrumPatch.FILTER, RoutDrumPatch.FILTER_ATTACK_CURVE, RoutDrumPatch.FILTER + 1,
+        RoutDrumPatch.FILTER + 2, RoutDrumPatch.FILTER + 3,
+        RoutDrumPatch.CUTOFF, RoutDrumPatch.RESONANCE, RoutDrumPatch.PEAK, RoutDrumPatch.AMOUNT
+    };
     private final GestureActivity owner;
     private final RoutPercussion kit;
     private final RoutSynth synth;
@@ -47,11 +58,13 @@ final class RoutDrumEditor extends LinearLayout {
     private Button previousTonePage, nextTonePage;
     private TextView tonePageName;
     private Field[] fields;
+    private Field cutoffField;
     private EnvelopePlot plot;
     private int focus;
     private boolean adjusting, adjusted;
     private long auditionTime;
     private float cutoffModulation = Float.NaN;
+    private RoutModulation.Status cutoffStatus = RoutModulation.Status.UNMAPPED;
 
     RoutDrumEditor(GestureActivity owner, RoutPercussion kit, RoutSynth synth, int pad, String address, Page page) {
         super(owner);
@@ -101,11 +114,14 @@ final class RoutDrumEditor extends LinearLayout {
 
     void showModulation(int bank, RoutModulationMixer mixer) {
         if (!melodic() || page != Page.FILTER) return;
-        float base = RoutModulation.cutoffPosition(patch().cutoff);
+        float base = RoutModulation.cutoffPosition(synth.baseCutoff(pad));
         float effective = mixer.effective(bank, true, pad, RoutModulation.Parameter.CUTOFF, base);
-        if (Float.compare(effective, cutoffModulation) == 0) return;
+        RoutModulation.Status status = mixer.cutoffStatus(bank, pad);
+        if (status == cutoffStatus && Float.compare(effective, cutoffModulation) == 0) return;
         cutoffModulation = effective;
-        fields[RoutDrumPatch.CUTOFF - RoutDrumPatch.FILTER].refreshValue();
+        cutoffStatus = status;
+        cutoffField.refreshValue();
+        if (plot != null) plot.invalidate();
     }
     private RoutDrumPatch patch() { return synth == null ? kit.patches[pad] : synth.editPatch(pad); }
     private double lastStrike() { return synth == null ? kit.flash[pad] : synth.noteStart[pad]; }
@@ -126,6 +142,7 @@ final class RoutDrumEditor extends LinearLayout {
             PanelStyle.tab(tabs[option.ordinal()], page == option, ACCENT);
         }
         content.removeAllViews();
+        cutoffField = null;
         plot = null;
         if (page != Page.HIT) {
             plot = new EnvelopePlot();
@@ -147,17 +164,18 @@ final class RoutDrumEditor extends LinearLayout {
             for (int i = 0; i < visibleTone.length; i++) if (visibleTone[i] == preferredField) focus = i;
         }
         int count = fullTone() ? visibleTone.length : page == Page.HIT ? patch().engine.parameters.length
-                : page == Page.AMP ? RoutDrumPatch.AMP_FIELDS - (synth == null ? 0 : 1)
-                : RoutDrumPatch.FILTER_FIELDS;
+                : shapeFields().length;
+        int columns = columns();
         fields = new Field[count];
-        for (int first = 0; first < count; first += COLUMNS) {
+        for (int first = 0; first < count; first += columns) {
             LinearLayout row = row(content, dp(page == Page.HIT ? 94 : 68));
             row.setPadding(0, dp(5), 0, 0);
-            for (int col = 0; col < COLUMNS; col++) {
+            for (int col = 0; col < columns; col++) {
                 int index = first + col;
                 View item;
                 if (index < count) {
                     fields[index] = new Field(index);
+                    if (page == Page.FILTER && shapeIndex(index) == RoutDrumPatch.CUTOFF) cutoffField = fields[index];
                     item = fields[index];
                 } else item = new View(owner);
                 LayoutParams params = new LayoutParams(0, -1, 1);
@@ -168,10 +186,14 @@ final class RoutDrumEditor extends LinearLayout {
         refreshFocus();
     }
 
-    private int shapeIndex(int index) {
-        if (page == Page.FILTER) return RoutDrumPatch.FILTER + index;
-        return synth != null && index == RoutDrumPatch.GATE ? RoutDrumPatch.TUNE : index;
+    private int columns() { return page == Page.HIT ? 4 : 5; }
+
+    private int[] shapeFields() {
+        if (page == Page.FILTER) return FILTER_SHAPE;
+        return synth == null ? PERC_AMP_SHAPE : SYNTH_AMP_SHAPE;
     }
+
+    private int shapeIndex(int index) { return shapeFields()[index]; }
 
     private int toneField(int index) {
         return fullTone() ? visibleTone[index] - patch().engine.pages.first : index;
@@ -286,8 +308,9 @@ final class RoutDrumEditor extends LinearLayout {
             if (change(focus, value, !adjusted)) adjusted = true;
             return;
         }
-        int next = focus + dx + dy * COLUMNS;
-        if (dx != 0 && next / COLUMNS != focus / COLUMNS) return;
+        int columns = columns();
+        int next = focus + dx + dy * columns;
+        if (dx != 0 && next / columns != focus / columns) return;
         if (next >= 0 && next < fields.length) focus(next);
     }
 
@@ -339,7 +362,7 @@ final class RoutDrumEditor extends LinearLayout {
         final RoutDrumPatch.Parameter param;
         final TextView readout;
         final RoutSlider slider;
-        final boolean peak, curved;
+        final boolean peak, curved, attackCurve;
         private final int slop;
         private boolean dirty;
         private float downX, downY;
@@ -348,7 +371,9 @@ final class RoutDrumEditor extends LinearLayout {
         Field(int index) {
             super(owner);
             this.index = index;
-            peak = page == Page.FILTER && shapeIndex(index) == RoutDrumPatch.PEAK;
+            int shape = page == Page.HIT ? -1 : shapeIndex(index);
+            peak = shape == RoutDrumPatch.PEAK;
+            attackCurve = shape == RoutDrumPatch.AMP_ATTACK_CURVE || shape == RoutDrumPatch.FILTER_ATTACK_CURVE;
             param = page == Page.HIT ? patch().engine.parameters[toneField(index)]
                     : RoutDrumPatch.SHAPE[shapeIndex(index)];
             curved = param.max >= 500 && (" MS".equals(param.unit) || " HZ".equals(param.unit));
@@ -432,6 +457,7 @@ final class RoutDrumEditor extends LinearLayout {
         void refreshValue() {
             int value = value(patch(), index);
             String display = param.value(value);
+            if (attackCurve) display = value == 0 ? "LINEAR" : (value > 0 ? "FAST " : "SLOW ") + Math.abs(value) + "%";
             if (page == Page.HIT && patch().engine == RoutDrumPatch.Engine.FM_FULL) {
                 display = FullFmPatch.display(visibleTone[index], value).toUpperCase(java.util.Locale.ROOT);
             }
@@ -516,6 +542,17 @@ final class RoutDrumEditor extends LinearLayout {
             paint.setTextSize(dp(12));
             String title = filter ? "FILTER CUTOFF" : "AMPLITUDE";
             canvas.drawText(title, left, dp(17), paint);
+            if (filter && cutoffStatus != RoutModulation.Status.UNMAPPED) {
+                String readout = cutoffStatus.label;
+                if (cutoffStatus == RoutModulation.Status.LIVE) {
+                    paint.setColor(PanelStyle.MODULATION);
+                    float y = bottom - cutoffModulation * (bottom - top);
+                    canvas.drawLine(left, y, right, y, paint);
+                    readout += "  " + Math.round(RoutModulation.cutoffHz(cutoffModulation)) + " HZ";
+                }
+                canvas.drawText(readout, right - paint.measureText(readout), dp(17), paint);
+                paint.setColor(DIM);
+            }
             String duration = Math.round(end) + " ms";
             canvas.drawText(duration, right - paint.measureText(duration), getHeight() - dp(4), paint);
 
@@ -542,7 +579,7 @@ final class RoutDrumEditor extends LinearLayout {
             float level;
             if (filter) level = (float) (Math.log(patch.sweptCutoff(ms) / 40f) / Math.log(500));
             else if (patch.ampAdsr) level = patch.amp.level(ms);
-            else level = (float) (Math.min(1, ms / patch.attack) * Math.exp(-4.60517 * ms / patch.decay));
+            else level = (float) (patch.amp.attackLevel(ms / patch.attack) * Math.exp(-4.60517 * ms / patch.decay));
             return bottom - level * (bottom - top);
         }
     }

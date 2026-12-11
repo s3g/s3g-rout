@@ -32,7 +32,7 @@ final class RoutSceneLibrary {
     private static final String SCENE_EXTENSION = ".routscene";
     private static final String CHAIN_EXTENSION = ".routchain";
     private static final int PROJECT_MAGIC = 0x5254504a; // RTPJ
-    private static final int PROJECT_VERSION = 2;
+    private static final int PROJECT_VERSION = 3;
     private final File files, library;
     private boolean initialized;
 
@@ -52,9 +52,12 @@ final class RoutSceneLibrary {
         final GestureScenes.Scene working;
         final GestureMidiMap midi;
         final boolean spatialMidi;
+        final List<RoutModulation.Mapping> midiLearn;
         final int scenes, chains;
 
-        Project(GestureScenes.Scene working, GestureMidiMap midi, boolean spatialMidi, int scenes, int chains) {
+        Project(GestureScenes.Scene working, GestureMidiMap midi, boolean spatialMidi,
+                List<RoutModulation.Mapping> midiLearn, int scenes, int chains) {
+            this.midiLearn = midiLearn;
             this.working = working;
             this.midi = midi;
             this.spatialMidi = spatialMidi;
@@ -151,10 +154,10 @@ final class RoutSceneLibrary {
     }
 
     void exportProject(File target, GestureScenes.Scene working, GestureMidiMap midi,
-                       boolean spatialMidi) throws IOException {
+                       boolean spatialMidi, List<RoutModulation.Mapping> midiLearn) throws IOException {
         List<Entry> entries = list();
         List<Entry> chains = listChains();
-        int version = chains.isEmpty() ? 1 : PROJECT_VERSION;
+        int version = !midiLearn.isEmpty() ? PROJECT_VERSION : chains.isEmpty() ? 1 : 2;
         try (ZipOutputStream zip = new ZipOutputStream(new BufferedOutputStream(new FileOutputStream(target)))) {
             DataOutputStream out = new DataOutputStream(zip);
             zip.putNextEntry(new ZipEntry("project.bin"));
@@ -165,6 +168,7 @@ final class RoutSceneLibrary {
             out.writeBoolean(midi.paired);
             out.writeBoolean(spatialMidi);
             for (int cc : midi.standardCopy()) out.writeByte(cc);
+            if (version >= 3) RoutModulation.writeMappings(out, midiLearn, true);
             zip.closeEntry();
             zip.putNextEntry(new ZipEntry("working.rout"));
             GestureScenes.write(out, working);
@@ -209,6 +213,8 @@ final class RoutSceneLibrary {
                 boolean spatialMidi = in.readBoolean();
                 int[] ccs = new int[GestureEngine.LANES * GestureMidiMap.SIGNALS];
                 for (int i = 0; i < ccs.length; i++) ccs[i] = in.readByte();
+                List<RoutModulation.Mapping> midiLearn = version >= 3 ? RoutModulation.readMappings(in, true)
+                        : java.util.Collections.emptyList();
                 if (in.read() != -1 || GestureMidiMap.validate(ccs) != null) {
                     throw new IOException("Invalid project MIDI settings");
                 }
@@ -233,7 +239,7 @@ final class RoutSceneLibrary {
                     writeChain(new Entry(new File(staging, UUID.randomUUID() + CHAIN_EXTENSION), name), chain);
                 }
                 if (zip.getNextEntry() != null) throw new IOException("Unexpected project entry");
-                project = new Project(working, new GestureMidiMap(paired, ccs), spatialMidi, count, chainCount);
+                project = new Project(working, new GestureMidiMap(paired, ccs), spatialMidi, midiLearn, count, chainCount);
             }
 
             // All entries and their ZIP checksums are read before exposing the imported library.

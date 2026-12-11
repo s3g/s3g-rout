@@ -44,6 +44,8 @@ final class RoutSynth {
     final int[] cellSize = new int[FIELD_CELLS];
     int geometryRevision;
     final int[][] mix = new int[GestureEngine.LANES][MIX.length];
+    final int[] ensembleSends = new int[GestureEngine.LANES];
+    RoutSynthBankFx.Settings effects = RoutSynthBankFx.Settings.DEFAULT;
     final RoutPercussion.Route[] routes = new RoutPercussion.Route[GestureEngine.LANES];
     final RoutMixerEq.Settings[] equalizers = new RoutMixerEq.Settings[GestureEngine.LANES];
     final RoutDrumPatch[] patches = new RoutDrumPatch[GestureEngine.LANES];
@@ -81,6 +83,7 @@ final class RoutSynth {
                 && soloMask == other.soloMask && Arrays.equals(grids, other.grids)
                 && Arrays.equals(cellX, other.cellX) && Arrays.equals(cellY, other.cellY)
                 && Arrays.equals(cellSize, other.cellSize) && Arrays.deepEquals(mix, other.mix)
+                && effects.equals(other.effects) && Arrays.equals(ensembleSends, other.ensembleSends)
                 && Arrays.equals(equalizers, other.equalizers) && Arrays.equals(patches, other.patches)
                 && Arrays.equals(soundNames, other.soundNames);
     }
@@ -90,6 +93,8 @@ final class RoutSynth {
         enabled = source.enabled;
         keyboard = source.keyboard;
         bankLevel = source.bankLevel;
+        effects = source.effects;
+        System.arraycopy(source.ensembleSends, 0, ensembleSends, 0, ensembleSends.length);
         System.arraycopy(source.grids, 0, grids, 0, grids.length);
         root = source.root;
         scale = source.scale;
@@ -118,6 +123,17 @@ final class RoutSynth {
         updateMix(path);
     }
 
+    void setEnsembleSend(int path, int value) {
+        ensembleSends[path] = value;
+        updateMix(path);
+    }
+
+    boolean hasBankEffects() {
+        if (!effects.equals(RoutSynthBankFx.Settings.DEFAULT)) return true;
+        for (int send : ensembleSends) if (send != 0) return true;
+        return false;
+    }
+
     void setEq(int path, RoutMixerEq.Settings settings) {
         equalizers[path] = settings;
         updateMix(path);
@@ -139,11 +155,14 @@ final class RoutSynth {
 
     private void updateMix(int path) {
         int[] strip = mix[path];
-        float level = audible(path) ? strip[Mix.LEVEL.ordinal()] * bankLevel * .0001f : 0;
-        float pan = strip[Mix.PAN.ordinal()] * .01f;
-        routes[path] = new RoutPercussion.Route(level * (float) Math.sqrt(.5f - .5f * pan),
-                level * (float) Math.sqrt(.5f + .5f * pan), 0, 0,
-                strip[Mix.DELAY.ordinal()] * .01f, strip[Mix.REVERB.ordinal()] * .01f, equalizers[path]);
+        routes[path] = mixRoute(path, strip[Mix.LEVEL.ordinal()] * .01f, strip[Mix.PAN.ordinal()] * .01f,
+                strip[Mix.DELAY.ordinal()] * .01f, strip[Mix.REVERB.ordinal()] * .01f, Float.NaN);
+    }
+
+    RoutPercussion.Route mixRoute(int path, float level, float pan, float delay, float reverb, float cutoff) {
+        level = audible(path) ? level * bankLevel * .01f : 0f;
+        return new RoutPercussion.Route(level * (float) Math.sqrt(.5f - .5f * pan),
+                level * (float) Math.sqrt(.5f + .5f * pan), 0, 0, delay, reverb, equalizers[path], cutoff, .01f * ensembleSends[path]);
     }
 
     RoutDrumPatch editPatch(int path) {

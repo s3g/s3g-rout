@@ -27,7 +27,7 @@ final class RoutMixerControl extends View {
     private final IntConsumer change;
     private final int max;
     private int value, downValue;
-    private float downX, downY;
+    private float downX, downY, live = Float.NaN;
     private boolean changing;
 
     RoutMixerControl(Context context, String label, String description, boolean fader, boolean bipolar,
@@ -58,8 +58,10 @@ final class RoutMixerControl extends View {
         paint.setColor(PanelStyle.DIM);
         paint.setTextSize(dp(11));
         canvas.drawText(label, center, dp(15), paint);
-        paint.setColor(PanelStyle.TEXT);
-        canvas.drawText(format.apply(value), center, getHeight() - dp(8), paint);
+        boolean modulated = !Float.isNaN(live);
+        paint.setColor(modulated ? PanelStyle.MODULATION : PanelStyle.TEXT);
+        canvas.drawText(format.apply(modulated ? Math.round(live * max) : value),
+                center, getHeight() - dp(8), paint);
         if (fader) {
             float top = railTop(), bottom = railBottom(), y = bottom - (bottom - top) * fraction;
             for (int tick = 0; tick <= 10; tick++) {
@@ -76,6 +78,11 @@ final class RoutMixerControl extends View {
             canvas.drawRect(center - dp(2), y, center + dp(2), bottom, paint);
             paint.setColor(isPressed() || isFocused() ? PanelStyle.ACCENT : PanelStyle.TEXT);
             canvas.drawRect(center - dp(12), y - dp(4), center + dp(12), y + dp(4), paint);
+            if (modulated) {
+                float mark = bottom - (bottom - top) * live;
+                paint.setColor(PanelStyle.MODULATION);
+                canvas.drawRect(center + dp(15), mark - dp(2), center + dp(26), mark + dp(2), paint);
+            }
         } else {
             float radius = Math.max(dp(6), Math.min(getWidth() * .30f, (getHeight() - dp(44)) * .44f));
             float y = (getHeight() + dp(3)) * .5f;
@@ -97,7 +104,19 @@ final class RoutMixerControl extends View {
             paint.setStrokeWidth(dp(2));
             canvas.drawLine(center + dx * radius * .32f, y + dy * radius * .32f,
                     center + dx * radius * .68f, y + dy * radius * .68f, paint);
+            if (modulated) {
+                paint.setColor(PanelStyle.MODULATION);
+                canvas.drawArc(dial, ARC_START + live * ARC_SWEEP - 4f, 8f, false, paint);
+            }
         }
+    }
+
+    float basePosition() { return value / (float) max; }
+
+    void showModulation(float fraction) {
+        if (Float.compare(live, fraction) == 0) return;
+        live = fraction;
+        invalidate();
     }
 
     @Override public boolean onTouchEvent(MotionEvent event) {

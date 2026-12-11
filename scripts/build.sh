@@ -64,8 +64,8 @@ case "$VARIANT" in
                  "$APP_DIR/src/com/s3g/midixy/GestureActivity.java")
         APK_NAME=s3g-rout-thor.apk
         INCLUDE_ROUT_ICON=true
-        VERSION_CODE=34
-        VERSION_NAME=0.34
+        VERSION_CODE=36
+        VERSION_NAME=0.36
         ;;
     nout)
         NOUT_REPO="${NOUT_REPO_DIR:-$APP_DIR/../s3g-nout}"
@@ -83,9 +83,15 @@ esac
 
 if $INCLUDE_ROUT_ICON; then
     SOURCES+=("$APP_DIR/src/com/s3g/midixy/RoutMidiNotes.java"
+              "$APP_DIR/src/com/s3g/midixy/RoutModulation.java"
+              "$APP_DIR/src/com/s3g/midixy/RoutModulationMixer.java"
+              "$APP_DIR/src/com/s3g/midixy/RoutModEditor.java"
+              "$APP_DIR/src/com/s3g/midixy/RoutModPatchView.java"
+              "$APP_DIR/src/com/s3g/midixy/RoutMidiInput.java"
               "$APP_DIR/src/com/s3g/midixy/LowformPatch.java"
               "$APP_DIR/src/com/s3g/midixy/RoutSynthPresets.java"
               "$APP_DIR/src/com/s3g/midixy/RoutSynth.java"
+              "$APP_DIR/src/com/s3g/midixy/RoutSynthBankFx.java"
               "$APP_DIR/src/com/s3g/midixy/RoutSynthVoices.java" \
               "$APP_DIR/src/com/s3g/midixy/RoutSynthField.java"
               "$APP_DIR/src/com/s3g/midixy/RoutSynthGeometry.java"

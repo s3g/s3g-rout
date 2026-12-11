@@ -201,6 +201,13 @@ final class RoutPercussionMix {
         sum(mix[3], sample, left, right, sends[REVERB]);
     }
 
+    void addSynthBank(int frame, float left, float right, float delayL, float delayR, float reverbL, float reverbR) {
+        int sample = 2 * frame;
+        sum(targetMix[0], sample, left, right, 1);
+        sum(targetMix[2], sample, delayL, delayR, 1);
+        sum(targetMix[3], sample, reverbL, reverbR, 1);
+    }
+
     private static void sum(float[] bus, int sample, float left, float right, float gain) {
         bus[sample] += left * gain;
         bus[sample + 1] += right * gain;

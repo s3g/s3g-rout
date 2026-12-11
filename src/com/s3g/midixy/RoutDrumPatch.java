@@ -320,6 +320,40 @@ final class RoutDrumPatch {
         return withTone(edited);
     }
 
+    RoutDrumPatch randomizePage(boolean enginePage, int[] visible, java.util.Random random) {
+        RoutDrumPatch next = this;
+        boolean[] editable = new boolean[enginePage ? tone.length : shape.length];
+        for (int index : visible) editable[index] = true;
+        for (int index : visible) {
+            Parameter parameter = enginePage ? engine.parameters[index] : SHAPE[index];
+            double position = random.nextDouble();
+            boolean curved = parameter.max >= 500 && (" MS".equals(parameter.unit) || " HZ".equals(parameter.unit));
+            if (curved) position *= position;
+            int value = parameter.min + (int) Math.round((parameter.max - parameter.min) * position);
+            if (enginePage) {
+                if (value == next.tone[index]) continue;
+                RoutDrumPatch candidate = next.editTone(index, value);
+                if (next.sameHiddenTone(candidate, editable)) next = candidate;
+            } else if (value != next.shape[index]) {
+                next = next.editShape(index, value);
+            }
+        }
+        return next;
+    }
+
+    private boolean sameHiddenTone(RoutDrumPatch next, boolean[] visible) {
+        for (int i = 0; i < tone.length; i++) {
+            if (visible[i]) continue;
+            if (tone[i] != next.tone[i]) return false;
+            if (engine == Engine.NOISE_FULL) {
+                int first = FullNoisePatch.FIRST, style = FullNoisePatch.STYLE - first;
+                if (FullNoisePatch.resolved(i + first, tone[i], tone[style])
+                        != FullNoisePatch.resolved(i + first, next.tone[i], next.tone[style])) return false;
+            }
+        }
+        return true;
+    }
+
     RoutDrumPatch editShape(int field, int value) {
         int[] edited = shape.clone();
         edited[field] = field == PEAK && value > 0 ? Math.max(40, value) : value;

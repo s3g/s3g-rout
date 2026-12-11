@@ -21,6 +21,8 @@ final class RoutSynthVoices {
     private final AtomicReferenceArray<RoutPercussion.Route> routes;
     private final Voice[] voices;
     private final RoutNativeDrums nativePool;
+    private final AtomicReferenceArray<RoutSynthBankFx.Settings> effectSettings;
+    private final RoutSynthBankFx[] bankEffects = new RoutSynthBankFx[GestureEngine.MIDI_BANKS];
     private final AtomicReferenceArray<RoutDrumPatch> patches;
     private final float[] nativeSamples = new float[2 * RoutPercussionMix.BLOCK];
     private final int rate, replacementFade;
@@ -34,7 +36,19 @@ final class RoutSynthVoices {
 
     RoutSynthVoices(int rate, AtomicIntegerArray targets, AtomicReferenceArray<RoutPercussion.Route> routes,
                     AtomicReferenceArray<RoutDrumPatch> patches, RoutNativeDrums nativePool) {
+        this(rate, targets, routes, patches, nativePool, null);
+    }
+
+    RoutSynthVoices(int rate, AtomicIntegerArray targets, AtomicReferenceArray<RoutPercussion.Route> routes,
+                    AtomicReferenceArray<RoutDrumPatch> patches, RoutNativeDrums nativePool,
+                    AtomicReferenceArray<RoutSynthBankFx.Settings> effectSettings) {
         this.rate = rate;
+        this.effectSettings = effectSettings;
+        if (effectSettings != null) {
+            for (int i = 0; i < bankEffects.length; i++) {
+                bankEffects[i] = new RoutSynthBankFx(rate, RoutPercussionMix.BLOCK);
+            }
+        }
         this.targets = targets;
         this.routes = routes;
         this.nativePool = nativePool;
@@ -75,6 +89,7 @@ final class RoutSynthVoices {
         boolean wet = false;
         for (int slot = 0; slot < voices.length; slot++) {
             Voice voice = voices[slot];
+            voice.effects = slot == PREVIEW ? null : bankEffects[slot / GestureEngine.LANES];
             voice.state = targets.get(slot);
             voice.nextPatch = patches == null ? null : patches.get(slot);
             if (voice.state == 0 && voice.level == 0) continue;
@@ -89,6 +104,12 @@ final class RoutSynthVoices {
     }
 
     void mix(float[] stereo, int start, int end, RoutPercussionMix effects) {
+        if (effectSettings != null) {
+            for (int bank = 0; bank < bankEffects.length; bank++) {
+                RoutSynthBankFx.Settings settings = effectSettings.get(bank);
+                bankEffects[bank].begin(settings == null ? RoutSynthBankFx.Settings.DEFAULT : settings, end - start);
+            }
+        }
         for (int slot = 0; slot < voices.length; slot++) {
             Voice voice = voices[slot];
             if (voice.state == 0 && voice.level == 0) continue;
@@ -100,6 +121,15 @@ final class RoutSynthVoices {
             } else {
                 mixPatched(slot, voice, stereo, start, end, pitch, strike, size, effects);
             }
+        }
+        if (effectSettings != null) {
+            for (RoutSynthBankFx bank : bankEffects) bank.mixDrive(stereo, start, end, effects);
+        }
+    }
+
+    void mixEnsemble(float[] stereo, int start, int end) {
+        if (effectSettings != null) {
+            for (RoutSynthBankFx bank : bankEffects) bank.mixEnsemble(stereo, start, end);
         }
     }
 
@@ -121,7 +151,12 @@ final class RoutSynthVoices {
             if (voice.level == 0) break;
             voice.tone += toneSlew * (tone - voice.tone);
             voice.bite *= biteDecay;
-            add(voice, stereo, start, frame, basic(voice) * voice.level, effects);
+            float sample = basic(voice);
+            if (!Float.isNaN(voice.route.cutoff) || voice.cutoffPosition < .999f) {
+                if ((voice.filterTick++ & 15) == 0) tuneFilter(voice, RoutModulation.MAX_CUTOFF, 0, 1f);
+                sample = voice.lowPass.tick(sample);
+            }
+            add(voice, stereo, start, frame, sample * voice.level, effects);
         }
     }
 
@@ -189,8 +224,8 @@ final class RoutSynthVoices {
             }
             voice.contact += (size - voice.contact) * toneSlew;
             if ((voice.filterTick++ & 15) == 0) {
-                float hz = (float) (patch.cutoff * Math.exp(patch.filterDepth * voice.filterEnvelope));
-                voice.lowPass.tune(hz * (.64f + 1.12f * voice.contact), patch.resonance, rate);
+                float sweep = (float) Math.exp(patch.filterDepth * voice.filterEnvelope);
+                tuneFilter(voice, patch.cutoff, patch.resonance, sweep * (.64f + 1.12f * voice.contact));
             }
             float signal = voice.lowPass.tick(nativeSample(frame - nativeStart));
             add(voice, stereo, start, frame, signal * voice.level, effects);
@@ -201,6 +236,18 @@ final class RoutSynthVoices {
                 break;
             }
         }
+    }
+
+    private void tuneFilter(Voice voice, float base, int resonance, float scale) {
+        float cutoff = voice.route.cutoff;
+        if (Float.isNaN(cutoff) && !voice.cutoffMoving) {
+            voice.lowPass.tune(base * scale, resonance, rate);
+            return;
+        }
+        float target = Float.isNaN(cutoff) ? RoutModulation.cutoffPosition(base) : cutoff;
+        voice.cutoffPosition += Math.min(1f, 16f * toneSlew) * (target - voice.cutoffPosition);
+        voice.cutoffMoving = !Float.isNaN(cutoff) || Math.abs(target - voice.cutoffPosition) > .0001f;
+        voice.lowPass.tune(RoutModulation.cutoffHz(voice.cutoffPosition) * scale, resonance, rate);
     }
 
     private void startVoice(int slot, Voice voice, int pitch, float strike, float size) {
@@ -214,6 +261,9 @@ final class RoutSynthVoices {
         voice.levelScale = .23f * strike;
         voice.attackScale = .76f + .48f * strike;
         voice.lowPass.reset();
+        float base = voice.patch == null ? RoutModulation.MAX_CUTOFF : voice.patch.cutoff;
+        voice.cutoffMoving = !Float.isNaN(voice.route.cutoff);
+        voice.cutoffPosition = voice.cutoffMoving ? voice.route.cutoff : RoutModulation.cutoffPosition(base);
         if (voice.patch == null) {
             voice.increment = increments[pitch];
             voice.attack = strike * HEADROOM / (rate * (.015f - .010f * strike));
@@ -236,6 +286,17 @@ final class RoutSynthVoices {
         voice.right += mixSlew * (voice.route.right - voice.right);
         float shaped = voice.eq.mono(sample);
         float left = shaped * voice.left, right = shaped * voice.right;
+        RoutSynthBankFx bank = voice.effects;
+        if (bank != null) {
+            voice.ensemble += mixSlew * (voice.route.ensemble - voice.ensemble);
+            bank.feedEnsemble(2 * (frame - start), left, right, voice.ensemble);
+            if (bank.driving()) {
+                voice.route.smoothSends(voice.sends, mixSlew);
+                bank.feedDrive(2 * (frame - start), left, right,
+                        voice.sends[RoutPercussionMix.DELAY], voice.sends[RoutPercussionMix.REVERB]);
+                return;
+            }
+        }
         if (effects == null) {
             stereo[2 * frame] += left;
             stereo[2 * frame + 1] += right;
@@ -256,10 +317,14 @@ final class RoutSynthVoices {
         int pitch = RoutSynth.REST, articulation, state, age, filterTick, releaseAge = -1, fadeLeft;
         float level, phase, increment, tone, bite, attack, left, right, fadeStep;
         float contact, filterEnvelope, releaseLevel, filterRelease, levelScale, attackScale;
+        float cutoffPosition = 1f;
+        boolean cutoffMoving;
         RoutDrumPatch patch, nextPatch;
         final LowPass lowPass = new LowPass();
         final RoutMixerEq.Filter eq;
         RoutPercussion.Route route;
+        RoutSynthBankFx effects;
+        float ensemble;
         final float[] sends = new float[RoutPercussionMix.BUSES.length];
 
         Voice(RoutMixerEq.Table table) {

@@ -51,6 +51,7 @@ final class RoutDrumEditor extends LinearLayout {
     private int focus;
     private boolean adjusting, adjusted;
     private long auditionTime;
+    private float cutoffModulation = Float.NaN;
 
     RoutDrumEditor(GestureActivity owner, RoutPercussion kit, RoutSynth synth, int pad, String address, Page page) {
         super(owner);
@@ -90,12 +91,22 @@ final class RoutDrumEditor extends LinearLayout {
         button(footer, "Play / Pause", owner::toggleControllerTransport);
         button(footer, "Audition", this::audition);
         button(footer, "Reset", this::reset);
+        button(footer, "Random", this::randomizePage);
         PanelStyle.menuButton(button(footer, "Save", () -> owner.nameSoundPreset(patch(), synth != null)), true, true);
         show(page);
     }
 
     Page page() { return page; }
     boolean melodic() { return synth != null; }
+
+    void showModulation(int bank, RoutModulationMixer mixer) {
+        if (!melodic() || page != Page.FILTER) return;
+        float base = RoutModulation.cutoffPosition(patch().cutoff);
+        float effective = mixer.effective(bank, true, pad, RoutModulation.Parameter.CUTOFF, base);
+        if (Float.compare(effective, cutoffModulation) == 0) return;
+        cutoffModulation = effective;
+        fields[RoutDrumPatch.CUTOFF - RoutDrumPatch.FILTER].refreshValue();
+    }
     private RoutDrumPatch patch() { return synth == null ? kit.patches[pad] : synth.editPatch(pad); }
     private double lastStrike() { return synth == null ? kit.flash[pad] : synth.noteStart[pad]; }
 
@@ -103,6 +114,7 @@ final class RoutDrumEditor extends LinearLayout {
         if (page == next) return;
         page = next;
         rebuild(-1);
+        owner.refreshSoundModulation(this);
     }
 
     private boolean fullTone() { return page == Page.HIT && patch().engine.pages != null; }
@@ -187,11 +199,7 @@ final class RoutDrumEditor extends LinearLayout {
                 : current.editShape(shapeIndex(index), value);
         if (value(current, index) == value(next, index)) return false;
         if (undo) owner.rememberUndo();
-        if (synth == null) kit.patches[pad] = next;
-        else {
-            if (synth.patches[pad] == null) synth.soundNames[pad] = next.engine.label;
-            synth.patches[pad] = next;
-        }
+        applyPatch(next);
         fields[index].refresh();
         if (plot != null) plot.invalidate();
         return true;
@@ -220,6 +228,27 @@ final class RoutDrumEditor extends LinearLayout {
         if (next == tonePage) return;
         tonePage = next;
         rebuild(-1);
+    }
+
+    private void applyPatch(RoutDrumPatch next) {
+        if (synth == null) kit.patches[pad] = next;
+        else {
+            if (synth.patches[pad] == null) synth.soundNames[pad] = next.engine.label;
+            synth.patches[pad] = next;
+        }
+    }
+
+    private void randomizePage() {
+        RoutDrumPatch before = patch();
+        int[] indices = new int[fields.length];
+        for (int i = 0; i < indices.length; i++) indices[i] = page == Page.HIT ? toneField(i) : shapeIndex(i);
+        RoutDrumPatch next = before.randomizePage(page == Page.HIT, indices, java.util.concurrent.ThreadLocalRandom.current());
+        if (next == before) return;
+        owner.rememberUndo();
+        applyPatch(next);
+        if (fullTone()) refreshTonePage();
+        else refreshFocus();
+        if (plot != null) plot.invalidate();
     }
 
     private void reset() {
@@ -395,15 +424,27 @@ final class RoutDrumEditor extends LinearLayout {
         }
 
         void refresh() {
+            refreshValue();
+            setBackground(PanelStyle.menuSurface(owner, index == focus && adjusting ? ACTIVE_PANEL : PANEL,
+                    index == focus ? ACCENT : LINE));
+        }
+
+        void refreshValue() {
             int value = value(patch(), index);
             String display = param.value(value);
             if (page == Page.HIT && patch().engine == RoutDrumPatch.Engine.FM_FULL) {
                 display = FullFmPatch.display(visibleTone[index], value).toUpperCase(java.util.Locale.ROOT);
             }
+            boolean live = page == Page.FILTER && shapeIndex(index) == RoutDrumPatch.CUTOFF
+                    && !Float.isNaN(cutoffModulation);
+            int effective = live ? Math.round(RoutModulation.cutoffHz(cutoffModulation)) : value;
+            if (live) display = param.value(effective);
             readout.setText(peak && value == 0 ? "OFF" : display + (slider == null ? "  ▾" : ""));
-            setBackground(PanelStyle.menuSurface(owner, index == focus && adjusting ? ACTIVE_PANEL : PANEL,
-                    index == focus ? ACCENT : LINE));
-            if (slider != null) slider.setProgress(position(value));
+            readout.setTextColor(live ? PanelStyle.MODULATION : TEXT);
+            if (slider != null) {
+                slider.setProgress(position(value));
+                slider.showModulation(live ? position(effective) / (float) TRAVEL : Float.NaN);
+            }
         }
 
         private int position(int value) {

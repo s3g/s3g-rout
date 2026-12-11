@@ -45,6 +45,23 @@ final class RoutMixerNavigation {
 
     Position position() { return position; }
 
+    void showModulation(int bank, boolean synth, RoutModulationMixer mixer) {
+        for (int i = 0; i < Math.min(GestureEngine.LANES, strips.size()); i++) {
+            Map<String, View> strip = strips.get(i);
+            showModulation(strip.get("LEVEL"), bank, synth, i, RoutModulation.Parameter.LEVEL, mixer);
+            showModulation(strip.get("PAN"), bank, synth, i, RoutModulation.Parameter.PAN, mixer);
+            showModulation(strip.get("DELAY"), bank, synth, i, RoutModulation.Parameter.DELAY, mixer);
+            showModulation(strip.get("REVERB"), bank, synth, i, RoutModulation.Parameter.REVERB, mixer);
+        }
+    }
+
+    private void showModulation(View view, int bank, boolean synth, int strip,
+                                RoutModulation.Parameter parameter, RoutModulationMixer mixer) {
+        if (!(view instanceof RoutMixerControl)) return;
+        RoutMixerControl control = (RoutMixerControl) view;
+        control.showModulation(mixer.effective(bank, synth, strip, parameter, control.basePosition()));
+    }
+
     void move(int horizontal, int vertical) {
         if (position == null) return;
         if (adjusting && horizontal != 0) {

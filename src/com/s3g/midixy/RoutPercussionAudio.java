@@ -24,6 +24,8 @@ final class RoutPercussionAudio {
             new AtomicReferenceArray<>(RoutSynthVoices.SLOTS);
     private final AtomicReferenceArray<RoutDrumPatch> synthPatches =
             new AtomicReferenceArray<>(RoutSynthVoices.SLOTS);
+    private final AtomicReferenceArray<RoutSynthBankFx.Settings> synthEffects =
+            new AtomicReferenceArray<>(GestureEngine.MIDI_BANKS);
     private Worker worker;
     private volatile float master = 1;
     private int auditionPress;
@@ -43,6 +45,10 @@ final class RoutPercussionAudio {
 
     void configureEffects(RoutPercussionMix.Settings settings, int bpm) {
         effectState = new EffectState(settings, bpm);
+    }
+
+    void configureSynthEffects(int bank, RoutSynthBankFx.Settings settings) {
+        if (synthEffects.get(bank) != settings) synthEffects.set(bank, settings);
     }
 
     void setMaster(int level) { master = level * .01f; }
@@ -188,7 +194,7 @@ final class RoutPercussionAudio {
                         AudioFormat.ENCODING_PCM_16BIT);
                 int initial = fast ? burst * 2 : Math.min(Math.max(BLOCK, minimumBytes / 4), burst * 5);
                 int queue = resize(track, Math.min(capacity, initial));
-                RoutDrumSynth synth = new RoutDrumSynth(rate, full, new RoutSynthVoices(rate, synthTargets, synthRoutes, synthPatches, full));
+                RoutDrumSynth synth = new RoutDrumSynth(rate, full, new RoutSynthVoices(rate, synthTargets, synthRoutes, synthPatches, full, synthEffects));
                 short[] wire = new short[BLOCK * CHANNELS];
                 float[] samples = new float[wire.length];
                 long submitted = 0;

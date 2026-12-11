@@ -14,6 +14,7 @@ final class GestureScenes {
     private static final int SYNTH_TIMING_VERSION = 20, SYNTH_CELLS_VERSION = 21, SYNTH_PATCH_VERSION = 22;
     private static final int SYNTH_KEYS_VERSION = 23, TIMED_KEYS_VERSION = 24, FULL_FIELD_VERSION = 25;
     private static final int MIXER_EQ_VERSION = 26, EQ_FREQUENCY_VERSION = 27;
+    private static final int MODULATION_VERSION = 28, SYNTH_EFFECT_VERSION = 29;
     private static final int MAX_SAMPLES = GestureEngine.MAX_CAPTURE_MS / 8 + 2;
 
     static final class Scene {
@@ -25,6 +26,7 @@ final class GestureScenes {
         final RoutPercussion percussion;
         final RoutSynth synth;
         final RoutPercussionMix.Settings effects;
+        final RoutModulation.Config modulation;
         private final Scene[] banks;
 
         Scene(GestureEngine.Take[] takes, int zRange, GestureGroupMotion.State[] groupMotions,
@@ -39,14 +41,21 @@ final class GestureScenes {
 
         Scene(GestureEngine.Take[] takes, int zRange, GestureGroupMotion.State[] groupMotions,
               GestureEngine.GroupBlend[] groupBlends, RoutPercussion percussion, RoutSynth synth) {
+            this(takes, zRange, groupMotions, groupBlends, percussion, synth, RoutModulation.Config.DEFAULT);
+        }
+
+        Scene(GestureEngine.Take[] takes, int zRange, GestureGroupMotion.State[] groupMotions,
+              GestureEngine.GroupBlend[] groupBlends, RoutPercussion percussion, RoutSynth synth,
+              RoutModulation.Config modulation) {
             this(takes, zRange, groupMotions, groupBlends, percussion, synth,
-                    RoutPercussion.DEFAULT_BPM, 100, RoutPercussionMix.Settings.DEFAULT);
+                    RoutPercussion.DEFAULT_BPM, 100, RoutPercussionMix.Settings.DEFAULT, modulation);
         }
 
         private Scene(GestureEngine.Take[] takes, int zRange, GestureGroupMotion.State[] groupMotions,
                       GestureEngine.GroupBlend[] groupBlends, RoutPercussion percussion, RoutSynth synth,
                       int bpm, int master,
-                      RoutPercussionMix.Settings effects) {
+                      RoutPercussionMix.Settings effects, RoutModulation.Config modulation) {
+            this.modulation = modulation;
             this.takes = takes;
             this.percussion = percussion == null ? null : percussion.copy();
             this.synth = synth == null ? null : synth.copy();
@@ -68,6 +77,7 @@ final class GestureScenes {
             this.takes = first.takes;
             this.percussion = first.percussion;
             this.synth = first.synth;
+            this.modulation = first.modulation;
             this.zRange = first.zRange;
             this.groupMotions = first.groupMotions;
             this.groupBlends = first.groupBlends;
@@ -91,7 +101,7 @@ final class GestureScenes {
                 if (single) {
                     Scene first = banks[0];
                     return new Scene(first.takes, first.zRange, first.groupMotions,
-                            first.groupBlends, first.percussion, first.synth, bpm, master, effects);
+                            first.groupBlends, first.percussion, first.synth, bpm, master, effects, first.modulation);
                 }
             }
             return new Scene(banks, activeBank, bpm, master, effects);
@@ -107,6 +117,7 @@ final class GestureScenes {
             if (a.percussion != b.percussion && (a.percussion == null || !a.percussion.sameSettings(b.percussion))) {
                 return false;
             }
+            if (!a.modulation.equals(b.modulation)) return false;
             if (a.synth != b.synth && (a.synth == null || !a.synth.sameSettings(b.synth))) return false;
             for (int i = 0; i < a.takes.length; i++) {
                 if (!GestureEngine.Take.sameEdit(a.takes[i], b.takes[i])) return false;
@@ -129,7 +140,7 @@ final class GestureScenes {
         }
 
         private boolean hasState() {
-            if (percussion != null || synth != null) return true;
+            if (percussion != null || synth != null || !modulation.equals(RoutModulation.Config.DEFAULT)) return true;
             for (GestureEngine.Take take : takes) if (take != null) return true;
             for (GestureGroupMotion.State motion : groupMotions) if (motion != null) return true;
             return false;
@@ -142,9 +153,10 @@ final class GestureScenes {
         boolean percussion = scene.bpm != RoutPercussion.DEFAULT_BPM || scene.master != 100
                 || scene.effects != RoutPercussionMix.Settings.DEFAULT;
         boolean noteBanks = false, synthBanks = false, timedKeys = false;
-        boolean mixerEq = false, eqFrequency = false;
+        boolean mixerEq = false, eqFrequency = false, modulation = false, synthEffects = false;
         for (Scene bank : banks) {
             percussion |= bank.percussion != null;
+            modulation |= !bank.modulation.equals(RoutModulation.Config.DEFAULT);
             synthBanks |= bank.synth != null;
             noteBanks |= bank.percussion != null && bank.percussion.hasMidiSettings();
             if (bank.percussion != null) {
@@ -152,13 +164,16 @@ final class GestureScenes {
                 eqFrequency |= hasEqFrequency(bank.percussion.equalizers);
             }
             if (bank.synth != null) {
+                synthEffects |= bank.synth.hasBankEffects();
                 mixerEq |= hasEq(bank.synth.equalizers);
                 eqFrequency |= hasEqFrequency(bank.synth.equalizers);
             }
             for (GestureEngine.Take take : bank.takes) timedKeys |= take != null && take.keys != null;
         }
         int version;
-        if (eqFrequency) version = EQ_FREQUENCY_VERSION;
+        if (synthEffects) version = SYNTH_EFFECT_VERSION;
+        else if (modulation) version = MODULATION_VERSION;
+        else if (eqFrequency) version = EQ_FREQUENCY_VERSION;
         else if (mixerEq) version = MIXER_EQ_VERSION;
         else if (synthBanks || timedKeys) version = FULL_FIELD_VERSION;
         else if (noteBanks) version = NOTE_BANK_VERSION;
@@ -220,12 +235,17 @@ final class GestureScenes {
             if (scene.percussion != null) writeEq(out, scene.percussion.equalizers, eqFrequency);
             if (scene.synth != null) writeEq(out, scene.synth.equalizers, eqFrequency);
         }
+        if (version >= MODULATION_VERSION) scene.modulation.write(out);
+        if (version >= SYNTH_EFFECT_VERSION && scene.synth != null) {
+            scene.synth.effects.write(out);
+            for (int send : scene.synth.ensembleSends) out.writeByte(send);
+        }
     }
 
     static Scene read(DataInputStream in) throws IOException {
         if (in.readInt() != MAGIC) throw new IOException("Unsupported scene format");
         int version = in.readInt();
-        if (version < 1 || version > EQ_FREQUENCY_VERSION) {
+        if (version < 1 || version > SYNTH_EFFECT_VERSION) {
             throw new IOException("Unsupported scene format");
         }
         Scene result;
@@ -336,7 +356,16 @@ final class GestureScenes {
                 synth.updateMix();
             }
         }
-        return new Scene(takes, zRange, groupMotions, groupBlends, percussion, synth);
+        RoutModulation.Config modulation = version >= MODULATION_VERSION
+                ? RoutModulation.Config.read(in) : RoutModulation.Config.DEFAULT;
+        if (version >= SYNTH_EFFECT_VERSION && synth != null) {
+            synth.effects = RoutSynthBankFx.Settings.read(in);
+            for (int i = 0; i < synth.ensembleSends.length; i++) {
+                synth.ensembleSends[i] = bounded(in.readUnsignedByte(), 0, 100);
+            }
+            synth.updateMix();
+        }
+        return new Scene(takes, zRange, groupMotions, groupBlends, percussion, synth, modulation);
     }
 
     private static boolean hasEq(RoutMixerEq.Settings[] equalizers) {

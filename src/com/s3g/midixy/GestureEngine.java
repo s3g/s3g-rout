@@ -309,7 +309,8 @@ final class GestureEngine {
         int next = Math.floorMod(from + direction, banks.length);
         if (!skipEmpty) return next;
         while (next != from) {
-            if (banks[next].noteMode() || banks[next].hasRecordedPaths()) return next;
+            if (banks[next].noteMode() || banks[next].hasRecordedPaths()
+                    || !banks[next].modulation.mappings.isEmpty()) return next;
             next = Math.floorMod(next + direction, banks.length);
         }
         return from;
@@ -1626,6 +1627,35 @@ final class GestureEngine {
         Arrays.fill(sentAnalysis, -1);
     }
 
+    RoutModulation.Config modulation = RoutModulation.Config.DEFAULT;
+    private final float[] midiSpatial = new float[RoutModulation.SPATIAL_SIGNALS.length];
+
+    void readModulation(float[] values, long time) {
+        for (Lane lane : lanes) {
+            int first = lane.index * RoutModulation.PATH_SIZE;
+            Sample s = lane.current;
+            if (!lane.gate) {
+                Arrays.fill(values, first, first + RoutModulation.PATH_SIZE, Float.NaN);
+                continue;
+            }
+            boolean moving = lane.pointer < 0 || time - lane.lastContact < 45;
+            values[first] = s.x;
+            values[first + 1] = s.y;
+            values[first + 2] = s.z;
+            values[first + 3] = velocityModulation(moving ? s.vx : 0f);
+            values[first + 4] = velocityModulation(moving ? s.vy : 0f);
+        }
+        if (measureSpatial(values, RoutModulation.SPATIAL_START, time, true) == 0) {
+            Arrays.fill(values, RoutModulation.SPATIAL_START, values.length, Float.NaN);
+        }
+    }
+
+    private static float velocityModulation(float velocity) {
+        float signed = 2f * clamp(.5f + .5f * velocity / VELOCITY_FULL_SCALE) - 1f;
+        float magnitude = Math.max(0f, (Math.abs(signed) - .035f) / .965f);
+        return .5f + .5f * Math.copySign(magnitude, signed);
+    }
+
     int encodeMidi(byte[] buffer, long time) {
         if (noteMode()) return 0;
         int size = 0;
@@ -1655,9 +1685,22 @@ final class GestureEngine {
     }
 
     private int encodeAnalysis(byte[] buffer, int size, long time) {
+        int count = measureSpatial(midiSpatial, 0, time, analysisEnabled);
+        for (int axis = 0; axis < midiSpatial.length; axis++) {
+            size = analysisAxis(buffer, size, axis, to14(midiSpatial[axis]));
+        }
+        if (sentAnalysis[5] != count) {
+            size = cc(buffer, size, spatialStatus, 80, count);
+            sentAnalysis[5] = count;
+        }
+        muteAnalysis = false;
+        return size;
+    }
+
+    private int measureSpatial(float[] values, int start, long time, boolean enabled) {
         float x = 0, y = 0, squares = 0, energy = 0, peakZ = 0;
         int count = 0;
-        if (analysisEnabled) {
+        if (enabled) {
             for (Lane lane : lanes) {
                 if (!lane.gate) continue;
                 Sample s = lane.current;
@@ -1675,17 +1718,12 @@ final class GestureEngine {
         float cy = count == 0 ? .5f : y / count;
         float spread = count < 2 ? 0 : (float) Math.sqrt(
                 2 * Math.max(0f, squares / count - cx * cx - cy * cy));
-        size = analysisAxis(buffer, size, 0, to14(cx));
-        size = analysisAxis(buffer, size, 1, to14(cy));
-        size = analysisAxis(buffer, size, 2, to14(spread));
-        size = analysisAxis(buffer, size, 3, to14(count == 0 ? 0 : energy / count));
-        size = analysisAxis(buffer, size, 4, to14(peakZ));
-        if (sentAnalysis[5] != count) {
-            size = cc(buffer, size, spatialStatus, 80, count);
-            sentAnalysis[5] = count;
-        }
-        muteAnalysis = false;
-        return size;
+        values[start] = cx;
+        values[start + 1] = cy;
+        values[start + 2] = spread;
+        values[start + 3] = clamp(count == 0 ? 0 : energy / count);
+        values[start + 4] = peakZ;
+        return count;
     }
 
     private int analysisAxis(byte[] buffer, int size, int axis, int value) {

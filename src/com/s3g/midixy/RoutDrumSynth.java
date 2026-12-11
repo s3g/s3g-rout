@@ -76,7 +76,8 @@ final class RoutDrumSynth {
 
     void strike(RoutPercussion.Hit hit) {
         RoutPercussion.Route route = hit.mix.route;
-        if (route.left == 0 && route.right == 0) return;
+        RoutPercussion.Route modulated = hit.mix.currentRoute();
+        if (route.left == 0 && route.right == 0 && modulated.left == 0 && modulated.right == 0) return;
         strike(hit.patch, hit.velocity, hit.size, hit.mix);
     }
 
@@ -115,7 +116,7 @@ final class RoutDrumSynth {
         fadeVoice(v);
         v.patch = patch;
         v.mix = mix;
-        RoutPercussion.Route route = mix.route;
+        RoutPercussion.Route route = mix.currentRoute();
         v.left = route.left;
         v.right = route.right;
         v.eq.reset(route.eq);
@@ -211,7 +212,7 @@ final class RoutDrumSynth {
         if (synthVoices != null) wet |= synthVoices.prepare();
         for (Voice v : voices) {
             if (v.patch != null) {
-                v.route = v.mix.route;
+                v.route = v.mix.currentRoute();
                 wet |= v.route.hasSends() || hasSends(v.sends);
             }
             wet |= v.tailFrames > 0 && hasSends(v.tailSends);
@@ -312,6 +313,7 @@ final class RoutDrumSynth {
         renderResonGroups(stereo, start, end, wet);
         if (synthVoices != null) synthVoices.mix(stereo, start, end, wet ? effects : null);
         if (wet) effects.render(stereo, start, end - start);
+        if (synthVoices != null) synthVoices.mixEnsemble(stereo, start, end);
         for (int frame = start; frame < end; frame++) {
             currentMaster += mixSlew * (master - currentMaster);
             stereo[2 * frame] = limit(stereo[2 * frame] * currentMaster);

@@ -22,7 +22,7 @@ import android.widget.TextView;
 final class PanelStyle {
     static final int BACK = 0xff131614, PANEL = 0xff1d231e, LINE = 0xff3a453b;
     static final int TEXT = 0xffeaf0e5, DIM = 0xffa4b1a5, ACCENT = 0xffd8f1a6;
-    static final int ACTIVE_PANEL = 0xff2f3d2f;
+    static final int ACTIVE_PANEL = 0xff2f3d2f, MODULATION = 0xff8ee6ce;
     private static Typeface regular, medium;
 
     private PanelStyle() {}

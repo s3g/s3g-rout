@@ -2,6 +2,8 @@ package com.s3g.midixy;
 
 import android.content.Context;
 import android.content.res.ColorStateList;
+import android.graphics.Canvas;
+import android.graphics.Paint;
 import android.graphics.drawable.ClipDrawable;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
@@ -12,6 +14,8 @@ import android.widget.SeekBar;
 /** ROUT slider styled to match the narrow vertical handles used by s3g NOUT. */
 final class RoutSlider extends SeekBar {
     private static final int ACTIVE = 0xff8ee6ce;
+    private final Paint modPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private float modulation = Float.NaN;
 
     RoutSlider(Context context) {
         super(context);
@@ -37,6 +41,22 @@ final class RoutSlider extends SeekBar {
         setThumbTintList(null);
         setThumb(rectangle(pixels(thor ? 4 : 3), pixels(thor ? 19 : 20), value));
         setSplitTrack(false);
+    }
+
+    void showModulation(float fraction) {
+        if (Float.compare(modulation, fraction) == 0) return;
+        modulation = fraction;
+        invalidate();
+    }
+
+    @Override protected synchronized void onDraw(Canvas canvas) {
+        super.onDraw(canvas);
+        if (Float.isNaN(modulation)) return;
+        int width = getWidth() - getPaddingLeft() - getPaddingRight();
+        float x = getPaddingLeft() + modulation * width;
+        modPaint.setColor(PanelStyle.MODULATION);
+        canvas.drawRect(x - pixels(2), getHeight() - pixels(5), x + pixels(2),
+                getHeight() - pixels(2), modPaint);
     }
 
     private int pixels(int dp) {

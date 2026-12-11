@@ -28,6 +28,9 @@ final class RoutPercussionTest {
         synthTiming();
         sustainedAudio();
         synthFactory();
+        liveCutoff();
+        synthBankEffects();
+        randomizePage();
         synthMixer();
         mixerEq();
         synthesis();
@@ -796,6 +799,152 @@ final class RoutPercussionTest {
                 && restored.muteMask == 1 && restored.soloMask == 4 && !restored.audible(0)
                 && restored.routes[0].left == 0 && restored.routes[2].left > 0,
                 "path patches and independent mixer switches survive scene recall");
+    }
+
+    private static void liveCutoff() throws Exception {
+        int count = RoutSynthVoices.SLOTS, rate = 48_000;
+        java.util.concurrent.atomic.AtomicIntegerArray targets =
+                new java.util.concurrent.atomic.AtomicIntegerArray(count);
+        java.util.concurrent.atomic.AtomicReferenceArray<RoutPercussion.Route> routes =
+                new java.util.concurrent.atomic.AtomicReferenceArray<>(count);
+        java.util.concurrent.atomic.AtomicReferenceArray<RoutDrumPatch> patches =
+                new java.util.concurrent.atomic.AtomicReferenceArray<>(count);
+        RoutDrumPatch patch = RoutSynthPresets.DEFAULT.editShape(RoutDrumPatch.CUTOFF, 12_000)
+                .editShape(0, 500);
+        patches.set(0, patch);
+        routes.set(0, RoutPercussion.Route.PREVIEW);
+        targets.set(0, RoutSynthVoices.target(0, 69, 105, .55f));
+        try (RoutNativeDrums referencePool = new RoutNativeDrums(rate, RoutDrumSynth.VOICES + count);
+             RoutNativeDrums editedPool = new RoutNativeDrums(rate, RoutDrumSynth.VOICES + count)) {
+            RoutSynthVoices reference = new RoutSynthVoices(rate, targets, routes, patches, referencePool);
+            java.util.concurrent.atomic.AtomicReferenceArray<RoutPercussion.Route> liveRoutes =
+                    new java.util.concurrent.atomic.AtomicReferenceArray<>(count);
+            liveRoutes.set(0, RoutPercussion.Route.PREVIEW);
+            RoutSynthVoices edited = new RoutSynthVoices(rate, targets, liveRoutes, patches, editedPool);
+            float[] baseline = new float[RoutPercussionMix.BLOCK * 2], live = new float[baseline.length];
+            for (int i = 0; i < 300; i++) {
+                java.util.Arrays.fill(baseline, 0);
+                java.util.Arrays.fill(live, 0);
+                mixDry(reference, baseline);
+                mixDry(edited, live);
+            }
+            liveRoutes.set(0, new RoutPercussion.Route(.70710677f, .70710677f, 0, 0, 0, 0,
+                    RoutMixerEq.Settings.FLAT, RoutModulation.cutoffPosition(patch.cutoff)));
+            for (int i = 0; i < 3; i++) {
+                java.util.Arrays.fill(baseline, 0);
+                java.util.Arrays.fill(live, 0);
+                mixDry(reference, baseline);
+                mixDry(edited, live);
+                for (int sample = 0; sample < live.length; sample++) {
+                    near(live[sample], baseline[sample], .00001, "cutoff target update preserves the held voice");
+                }
+            }
+            liveRoutes.set(0, new RoutPercussion.Route(.70710677f, .70710677f, 0, 0, 0, 0,
+                    RoutMixerEq.Settings.FLAT, 0f));
+            float open = 0, closed = 0;
+            for (int i = 0; i < 110; i++) {
+                java.util.Arrays.fill(baseline, 0);
+                java.util.Arrays.fill(live, 0);
+                mixDry(reference, baseline);
+                mixDry(edited, live);
+                if (i >= 95) {
+                    open = Math.max(open, peak(baseline));
+                    closed = Math.max(closed, peak(live));
+                }
+            }
+            check(open > .001f && closed < open * .5f, "the filter closes during a held note");
+        }
+    }
+
+    private static void synthBankEffects() throws Exception {
+        int rate = 48_000, frames = RoutPercussionMix.BLOCK;
+        float[] stereo = new float[2 * frames];
+        RoutSynthBankFx ensemble = new RoutSynthBankFx(rate, frames);
+        RoutSynthBankFx.Settings state = RoutSynthBankFx.Settings.DEFAULT
+                .edit(RoutSynthBankFx.Control.DRIVE_BLEND, 100)
+                .edit(RoutSynthBankFx.Control.DRIVE_GAIN, 12);
+        ensemble.begin(state, frames);
+        check(ensemble.driving(), "the drive insert is active when blend is raised");
+        for (int block = 0; block < 35; block++) {
+            java.util.Arrays.fill(stereo, 0);
+            ensemble.begin(state, frames);
+            for (int frame = 0; frame < frames; frame++) ensemble.feedDrive(2 * frame, .4f, -.4f, .5f, .3f);
+            ensemble.mixDrive(stereo, 0, frames, null);
+        }
+        double amplified = .4 * Math.pow(10, 12d / 20);
+        near(stereo[2 * frames - 2], amplified / (1 + amplified), .0001, "soft clip applies to the bank sum");
+        check(stereo[2 * frames - 1] < 0, "drive preserves channel polarity");
+
+        state = state.edit(RoutSynthBankFx.Control.DRIVE_CURVE, 1);
+        for (int block = 0; block < 35; block++) {
+            java.util.Arrays.fill(stereo, 0);
+            ensemble.begin(state, frames);
+            for (int frame = 0; frame < frames; frame++) ensemble.feedDrive(2 * frame, .4f, 0f, 0f, 0f);
+            ensemble.mixDrive(stereo, 0, frames, null);
+        }
+        near(stereo[2 * frames - 2], 2 - amplified, .0001, "the fold circuit changes the transfer curve");
+
+        RoutSynthBankFx chorus = new RoutSynthBankFx(rate, frames);
+        boolean wet = false, wide = false;
+        for (int block = 0; block < 20; block++) {
+            java.util.Arrays.fill(stereo, 0);
+            chorus.begin(RoutSynthBankFx.Settings.DEFAULT, frames);
+            if (block == 0) chorus.feedEnsemble(0, 1f, .3f, .5f);
+            chorus.mixEnsemble(stereo, 0, frames);
+            if (block == 0) near(peak(stereo), 0, .000001, "ensemble is a wet return with no dry leakage");
+            wet |= peak(stereo) > .001f;
+            for (int sample = 0; sample < stereo.length; sample += 2) {
+                wide |= Math.abs(stereo[sample] - stereo[sample + 1]) > .001f;
+            }
+        }
+        check(wet && wide, "ensemble produces a delayed stereo return");
+
+        GestureEngine bank = new GestureEngine();
+        bank.setSynth(true, 0);
+        bank.synth.effects = state;
+        bank.synth.setEnsembleSend(3, 72);
+        RoutSynth restored = roundTrip(snapshot(bank)).synth;
+        check(restored.effects.equals(state) && restored.ensembleSends[3] == 72
+                && restored.ensembleSends[2] == 0, "scene persistence keeps both bank effects and per-path sends");
+
+        java.util.concurrent.atomic.AtomicIntegerArray notes =
+                new java.util.concurrent.atomic.AtomicIntegerArray(RoutSynthVoices.SLOTS);
+        java.util.concurrent.atomic.AtomicReferenceArray<RoutPercussion.Route> routes =
+                new java.util.concurrent.atomic.AtomicReferenceArray<>(RoutSynthVoices.SLOTS);
+        java.util.concurrent.atomic.AtomicReferenceArray<RoutSynthBankFx.Settings> control =
+                new java.util.concurrent.atomic.AtomicReferenceArray<>(GestureEngine.MIDI_BANKS);
+        notes.set(3, RoutSynthVoices.target(0, 70, 105, .5f));
+        routes.set(3, restored.routes[3]);
+        control.set(0, state);
+        RoutSynthVoices voices = new RoutSynthVoices(rate, notes, routes, null, null, control);
+        for (int i = 0; i < 12; i++) {
+            java.util.Arrays.fill(stereo, 0f);
+            voices.prepare();
+            voices.mix(stereo, 0, frames, null);
+            voices.mixEnsemble(stereo, 0, frames);
+        }
+        check(peak(stereo) > .001f && peak(stereo) < 1f, "the synth render integrates drive and ensemble");
+    }
+
+    private static void randomizePage() {
+        RoutDrumPatch patch = RoutSynthPresets.DEFAULT;
+        java.util.Random random = new java.util.Random(7);
+        RoutDrumPatch filter = patch.randomizePage(false,
+                new int[] {RoutDrumPatch.CUTOFF, RoutDrumPatch.RESONANCE}, random);
+        check(filter.cutoff != patch.cutoff && filter.resonance != patch.resonance, "visible filter values randomize");
+        for (int i = 0; i < RoutDrumPatch.SHAPE.length; i++) {
+            if (i != RoutDrumPatch.CUTOFF && i != RoutDrumPatch.RESONANCE) {
+                check(filter.shape(i) == patch.shape(i), "randomizing the filter leaves other shape values intact");
+            }
+        }
+        for (int i = 0; i < patch.engine.parameters.length; i++) {
+            check(filter.tone(i) == patch.tone(i), "randomizing the filter preserves the engine values");
+        }
+        int page = FullTablePatch.ART - FullTablePatch.FIRST;
+        RoutDrumPatch tone = patch.randomizePage(true, new int[] {page}, random);
+        for (int i = 0; i < patch.engine.parameters.length; i++) {
+            if (i != page) check(tone.tone(i) == patch.tone(i), "randomizing a tone page leaves hidden tone fields intact");
+        }
     }
 
     private static float peak(float[] signal) {

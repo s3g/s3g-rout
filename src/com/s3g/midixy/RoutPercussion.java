@@ -64,7 +64,7 @@ final class RoutPercussion {
 
     // The mixer publishes fader and send settings together for the audio thread.
     static final class Route {
-        final float left, right, drum, key, delay, reverb;
+        final float left, right, drum, key, delay, reverb, cutoff, ensemble;
         final RoutMixerEq.Settings eq;
 
         Route(float left, float right, float drum, float key, float delay, float reverb) {
@@ -72,7 +72,19 @@ final class RoutPercussion {
         }
 
         Route(float left, float right, float drum, float key, float delay, float reverb, RoutMixerEq.Settings eq) {
+            this(left, right, drum, key, delay, reverb, eq, Float.NaN);
+        }
+
+        Route(float left, float right, float drum, float key, float delay, float reverb,
+              RoutMixerEq.Settings eq, float cutoff) {
+            this(left, right, drum, key, delay, reverb, eq, cutoff, 0);
+        }
+
+        Route(float left, float right, float drum, float key, float delay, float reverb,
+              RoutMixerEq.Settings eq, float cutoff, float ensemble) {
             this.eq = eq;
+            this.ensemble = ensemble;
+            this.cutoff = cutoff;
             this.left = left;
             this.right = right;
             this.drum = drum;
@@ -96,6 +108,12 @@ final class RoutPercussion {
 
     static final class Channel {
         volatile Route route = Route.SILENT;
+        volatile Route modulation;
+
+        Route currentRoute() {
+            Route modulated = modulation;
+            return modulated == null ? route : modulated;
+        }
     }
 
     void updateMix() {
@@ -103,13 +121,16 @@ final class RoutPercussion {
     }
 
     void updateMix(int node) {
-        float level = audible(node) ? levels[node] * bankLevel / 10000f : 0f;
-        float pan = pans[node] / 100f;
+        mix[node].route = mixRoute(node, levels[node] * .01f, pans[node] * .01f,
+                sends[node][RoutPercussionMix.DELAY] * .01f, sends[node][RoutPercussionMix.REVERB] * .01f);
+    }
+
+    Route mixRoute(int node, float level, float pan, float delay, float reverb) {
+        level = audible(node) ? level * bankLevel * .01f : 0f;
         float left = level * (float) Math.sqrt(.5f - pan * .5f);
         float right = level * (float) Math.sqrt(.5f + pan * .5f);
         int[] send = sends[node];
-        mix[node].route = new Route(left, right, send[0] * .01f, send[1] * .01f,
-                send[2] * .01f, send[3] * .01f, equalizers[node]);
+        return new Route(left, right, send[0] * .01f, send[1] * .01f, delay, reverb, equalizers[node]);
     }
 
     void setEq(int node, RoutMixerEq.Settings settings) {

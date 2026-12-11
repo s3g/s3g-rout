@@ -8,6 +8,7 @@ import java.io.DataOutputStream;
 final class GestureBankTest {
     public static void main(String[] args) throws Exception {
         bankNavigation();
+        bankMuteRoundTrip();
         byte[] midi = new byte[GestureEngine.MIDI_BUFFER_BYTES];
         GestureScenes.Scene[] banks = new GestureScenes.Scene[GestureEngine.MIDI_BANKS];
         GestureEngine[] engines = new GestureEngine[banks.length];
@@ -54,8 +55,24 @@ final class GestureBankTest {
         for (int bank = 1; bank < firstBankOnly.length; bank++) firstBankOnly[bank] = snapshot(new GestureEngine(bank));
         GestureScenes.Scene legacy = roundTrip(GestureScenes.Scene.withBanks(firstBankOnly, 0), 11);
         check(legacy.activeBank == 0 && legacy.bank(1) == null, "single-bank format still opens in bank 1");
-        check(legacy.bank(0).takes[5] != null, "single-bank lanes survived");
+        check(legacy.bank(0).takes[5] != null && !legacy.bank(0).muted, "legacy lanes survived with mute off");
         System.out.println("Gesture banks passed: all 16 MIDI channels, 48 lanes, independent clocks, and scene compatibility");
+    }
+
+    private static void bankMuteRoundTrip() throws Exception {
+        GestureScenes.Scene[] banks = new GestureScenes.Scene[GestureEngine.MIDI_BANKS];
+        for (int i = 0; i < banks.length; i++) banks[i] = snapshot(new GestureEngine(i));
+        GestureEngine bank = new GestureEngine(7);
+        bank.setSynth(true, 0);
+        bank.synth.setBankLevel(43);
+        bank.setBankMuted(true);
+        banks[7] = new GestureScenes.Scene(bank.snapshot(), 40, bank.snapshotGroupMotions(),
+                bank.snapshotGroupBlends(), bank.percussion, bank.synth, bank.modulation, bank.bankMuted);
+
+        GestureScenes.Scene restored = roundTrip(GestureScenes.Scene.withBanks(banks, 0), 31);
+        check(restored.bank(7).muted && !restored.bank(0).muted, "mute belongs to one bank");
+        check(restored.bank(7).synth.bankLevel == 43, "mute saves the fader value separately");
+        check(!GestureScenes.Scene.sameBankEdit(snapshot(bank), restored.bank(7)), "history detects a bank mute");
     }
 
     private static void bankNavigation() {

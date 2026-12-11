@@ -42,13 +42,7 @@
 
         <p>With capture off, a touch on a free lane sends a live gesture. Tap a recorded lane’s trace to see its editor and current position.</p>
 
-        <h2 id="playback">Playback and takeover</h2>
-        <figure class="screen screen-native">
-          <a class="figure-link" href="images/lanes.webp">
-            <img src="images/lanes.webp" width="578" height="504" alt="Lane 6 Path editor with playback position, rate, contact-size gain, and retrigger controls." loading="lazy" decoding="async">
-          </a>
-          <figcaption>Lane 6 is selected. The PATH tab shows its playhead and playback controls.</figcaption>
-        </figure>
+        <h2 id="playback">Playback</h2>
         <div class="table-scroll"><table>
           <thead><tr><th scope="col">Control</th><th scope="col">Behavior</th></tr></thead>
           <tbody>
@@ -56,10 +50,11 @@
             <tr><td>FORWARD / REVERSE / PING-PONG</td><td>Cycle the direction of the path.</td></tr>
             <tr><td>RETRIGGER / CONTINUOUS</td><td>Retrigger briefly releases the gate at the loop seam. Continuous keeps the gate up and interpolates across the seam.</td></tr>
             <tr><td>Z / NORMALIZE Z</td><td>Set contact-size gain, or map the take’s measured range to the full Z range. RESET BASE restores the lane’s base placement and Z settings.</td></tr>
-            <tr><td>TAKEOVER</td><td>Arm the lane, then touch the Field to steer it live. Lift to return to its loop at the current phase. Holding a playing lane’s trace also arms takeover.</td></tr>
             <tr><td>DELETE LANE</td><td>Erase the path and its automation. Holding its transport button also deletes it. CLEAR BANK on Lanes erases the recorded loops in the active bank.</td></tr>
           </tbody>
         </table></div>
+        <p>To steer a playing lane temporarily, hold its lane tile or select it and press
+        <strong>B</strong> in Field view, then drag on the Field. Lift to return to the loop at its current phase.</p>
         <p>For hands-on scrubbing, choose <strong>RINGS</strong>. Releasing a held ring resumes a playing lane. A paused lane stays paused at the position you chose.</p>
 
         <h2 id="automation">Record automation</h2>
@@ -102,7 +97,7 @@
         <h2>On this page</h2>
         <ul>
           <li><a href="#capture">Capture a path</a></li>
-          <li><a href="#playback">Playback and takeover</a></li>
+          <li><a href="#playback">Playback</a></li>
           <li><a href="#automation">Record automation</a></li>
           <li><a href="#generate">Generate paths</a></li>
           <li><a href="#clipboard">Undo and clipboard</a></li>

@@ -804,7 +804,10 @@ final class GestureEngine {
     boolean noteMode() { return percussionMode() || synthMode(); }
 
     void setSynth(boolean enabled, long now) {
-        if (synth == null) synth = new RoutSynth();
+        if (synth == null) {
+            synth = new RoutSynth();
+            synth.setBankMuted(bankMuted);
+        }
         if (synth.enabled == enabled) return;
         capturePlaybackPhases(now);
         synth.enabled = enabled;
@@ -849,20 +852,81 @@ final class GestureEngine {
             lane.entryVelocity = pitch < 0 ? 0 : synth.velocity(lane.current);
         }
         int divisions = RoutPercussion.divisions(synth.grids[lane.index]);
-        long pulse = (long) Math.floor(percussionClock.beat(time) * divisions + 1e-9);
+        long pulse = synthPulseAt(percussionClock.beat(time) * divisions);
         if (pulse == lane.synthPulse) return;
         double boundary = percussionClock.time(pulse / (double) divisions);
         if (boundary < lane.playStart - 1e-6) return;
         lane.synthPulse = pulse;
-        double elapsed = Math.max(0, boundary - lane.playStart);
-        double phase = (lane.startPhase + elapsed * playbackSpeed(lane)) % motionLength(lane);
-        double position = lane.direction == Direction.REVERSE ? lane.duration - phase
-                : phase > lane.duration ? 2 * lane.duration - phase : phase;
+        float rate = playbackSpeed(lane);
         // Read the recorded path at the beat, even when the UI frame arrives after it.
-        Sample point = withLiveOffset(lane, loopSample(lane, (float) position,
-                playbackSpeed(lane) * (backward(lane, (int) phase) ? -1 : 1)));
+        Sample point = synthPhaseSample(lane, synthPhaseAt(lane, Math.max(lane.playStart, boundary), rate), rate);
         lane.gridNote = synth.noteAt(point.x, point.y);
         lane.gridVelocity = lane.gridNote == lane.entryNote ? lane.entryVelocity : synth.velocity(point);
+    }
+
+    private static long synthPulseAt(double pulse) { return (long) Math.floor(pulse + 1e-9); }
+
+    private static double synthPhaseAt(Lane lane, double time, float rate) {
+        int length = motionLength(lane);
+        double phase = (lane.startPhase + (time - lane.playStart) * rate) % length;
+        return phase < 0 ? phase + length : phase;
+    }
+
+    private Sample synthPhaseSample(Lane lane, double phase, float rate) {
+        double position = lane.direction == Direction.REVERSE ? lane.duration - phase
+                : phase > lane.duration ? 2 * lane.duration - phase : phase;
+        return withLiveOffset(lane, loopSample(lane, (float) position,
+                backward(lane, (int) phase) ? -rate : rate));
+    }
+
+    /** Read-only traversal of a DRAW loop, with the same clock and sample lookup as the sequencer. */
+    final class SynthCycle {
+        final int length, divisions;
+        final double firstPulse, pulsesPerPhase;
+        private final Lane lane;
+        private final float rate;
+        private long lastPulse = Long.MIN_VALUE;
+        private int pitch = RoutSynth.REST, velocity;
+
+        SynthCycle(Lane lane, long now) {
+            this.lane = lane;
+            length = motionLength(lane);
+            rate = playbackSpeed(lane);
+            divisions = RoutPercussion.divisions(synth.grids[lane.index]);
+            long cycle = lane.playing ? elapsedPosition(lane, now) / length : 0;
+            double start = lane.playStart + (cycle * length - (double) lane.startPhase) / rate;
+            firstPulse = percussionClock.beat(start) * divisions;
+            pulsesPerPhase = divisions * percussionClock.bpm / (60000d * rate);
+        }
+
+        Sample point(double phase) {
+            Sample point = synthPhaseSample(lane, phase, rate);
+            if (divisions == 0) {
+                int next = synth.noteAt(point.x, point.y);
+                if (next != pitch) velocity = synth.velocity(point);
+                pitch = next;
+            } else {
+                long pulse = synthPulseAt(firstPulse + phase * pulsesPerPhase);
+                if (lastPulse != pulse) {
+                    double boundary = percussionClock.time(pulse / (double) divisions);
+                    Sample strike = synthPhaseSample(lane, synthPhaseAt(lane, boundary, rate), rate);
+                    pitch = synth.noteAt(strike.x, strike.y);
+                    velocity = synth.velocity(strike);
+                    lastPulse = pulse;
+                }
+            }
+            return point;
+        }
+
+        int note() { return pitch; }
+        int velocity() { return velocity; }
+
+        double nextBoundary(double phase, int stride) {
+            if (divisions == 0) return Double.POSITIVE_INFINITY;
+            long pulse = synthPulseAt(firstPulse + phase * pulsesPerPhase);
+            long next = (Math.floorDiv(pulse, stride) + 1) * stride;
+            return (next - firstPulse) / pulsesPerPhase;
+        }
     }
 
     int laneGrid(Lane lane) {
@@ -876,7 +940,10 @@ final class GestureEngine {
     }
 
     void setPercussion(boolean enabled, long now) {
-        if (percussion == null) percussion = new RoutPercussion();
+        if (percussion == null) {
+            percussion = new RoutPercussion();
+            percussion.setBankMuted(bankMuted);
+        }
         if (percussion.enabled == enabled) return;
         capturePlaybackPhases(now);
         percussion.enabled = enabled;
@@ -1188,8 +1255,7 @@ final class GestureEngine {
     }
 
     private void renderKeyLoop(Lane lane, int position, long cycle) {
-        int divisions = RoutPercussion.divisions(synth.grids[lane.index]);
-        double step = divisions == 0 ? 0 : 60000d / lane.recordedBpm / divisions;
+        double step = synthKeyStep(lane);
         List<RoutSynth.Key> keys = lane.keys;
         int low = 0, high = keys.size();
         while (low < high) {
@@ -1202,12 +1268,7 @@ final class GestureEngine {
             return;
         }
         RoutSynth.Key key = keys.get(low - 1);
-        int end = key.end;
-        if (step != 0) {
-            int start = keyStart(key, step, lane.duration);
-            end = (int) Math.round(Math.max(start + step, Math.round(end / step) * step));
-        }
-        if (position >= end) {
+        if (position >= keyEnd(key, step, lane.duration)) {
             release(lane);
             return;
         }
@@ -1218,7 +1279,18 @@ final class GestureEngine {
         lane.gate = true;
     }
 
-    private static int keyStart(RoutSynth.Key key, double step, int duration) {
+    double synthKeyStep(Lane lane) {
+        int divisions = RoutPercussion.divisions(synth.grids[lane.index]);
+        return divisions == 0 ? 0 : 60000d / lane.recordedBpm / divisions;
+    }
+
+    static int keyEnd(RoutSynth.Key key, double step, int duration) {
+        if (step == 0) return key.end;
+        int start = keyStart(key, step, duration);
+        return (int) Math.round(Math.max(start + step, Math.round(key.end / step) * step));
+    }
+
+    static int keyStart(RoutSynth.Key key, double step, int duration) {
         if (step == 0) return key.strike.time;
         long subdivision = Math.min(Math.round(key.strike.time / step), (long) Math.floor((duration - 1) / step));
         return (int) Math.round(subdivision * step);
@@ -1628,6 +1700,13 @@ final class GestureEngine {
     }
 
     RoutModulation.Config modulation = RoutModulation.Config.DEFAULT;
+    boolean bankMuted;
+
+    void setBankMuted(boolean muted) {
+        bankMuted = muted;
+        if (synth != null) synth.setBankMuted(muted);
+        if (percussion != null) percussion.setBankMuted(muted);
+    }
     private final float[] midiSpatial = new float[RoutModulation.SPATIAL_SIGNALS.length];
 
     void readModulation(float[] values, long time) {

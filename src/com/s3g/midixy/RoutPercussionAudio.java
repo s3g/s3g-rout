@@ -31,7 +31,27 @@ final class RoutPercussionAudio {
             new AtomicReferenceArray<>(RoutSynthVoices.SLOTS);
     private final AtomicReferenceArray<RoutSynthBankFx.Settings> synthEffects =
             new AtomicReferenceArray<>(GestureEngine.MIDI_BANKS);
+    private enum State { INACTIVE, STARTING, LIVE, STOPPED }
+    private State state = State.INACTIVE;
     private Worker worker;
+    private boolean requested;
+    private int requestedBurst, sampleRate;
+    private volatile boolean metersEnabled;
+    private final AtomicIntegerArray bankPeaks = new AtomicIntegerArray(2 * GestureEngine.MIDI_BANKS);
+
+    void enableBankMeters(boolean enabled) {
+        metersEnabled = enabled;
+        if (!enabled) clearPeaks();
+    }
+
+    float peak(int bank, int channel) {
+        return metersEnabled ? Float.intBitsToFloat(bankPeaks.get(2 * bank + channel)) : 0;
+    }
+
+    private void clearPeaks() {
+        for (int i = 0; i < bankPeaks.length(); i++) bankPeaks.set(i, 0);
+    }
+
     private volatile float master = 1;
     private int auditionPress;
 
@@ -111,16 +131,68 @@ final class RoutPercussionAudio {
         if (outputTrim.setRoute(RoutOutputTrim.Route.OTHER, -1)) outputChanged.run();
     }
 
+    String status() {
+        switch (state) {
+            case STARTING: return "AUDIO STARTING";
+            case LIVE: return "AUDIO LIVE  " + sampleRate + " HZ";
+            case STOPPED: return "AUDIO STOPPED";
+            default: return "AUDIO INACTIVE";
+        }
+    }
+
+    boolean canRestart() { return requested && state != State.STARTING; }
+
+    private void status(State next) {
+        state = next;
+        outputChanged.run();
+    }
+
     void open(AudioManager manager) {
-        if (worker != null && worker.running) return;
-        worker = new Worker(burst(manager));
-        new Thread(worker, "ROUT PERC audio").start();
+        if (requested) return;
+        requestedBurst = burst(manager);
+        requested = true;
+        if (worker == null) startWorker();
+        else {
+            worker.restartRequested = true;
+            status(State.STARTING);
+        }
+    }
+
+    private void startWorker() {
+        worker = new Worker(requestedBurst);
+        status(State.STARTING);
+        new Thread(worker, "ROUT audio").start();
+    }
+
+    void restart() {
+        if (!canRestart()) return;
+        if (worker == null) startWorker();
+        else {
+            worker.restartRequested = true;
+            worker.running = false;
+            status(State.STARTING);
+        }
     }
 
     void close() {
+        requested = false;
         if (worker != null) worker.running = false;
-        worker = null;
         clearOutputRoute();
+        if (state != State.INACTIVE) status(State.INACTIVE);
+    }
+
+    private void workerFinished(Worker source, boolean failed) {
+        if (worker != source) return;
+        worker = null;
+        clearPeaks();
+        clearOutputRoute();
+        if (!requested) return;
+        if (failed && !source.restartRequested) {
+            status(State.STOPPED);
+            reportFailure.run();
+        } else {
+            startWorker();
+        }
     }
 
     RoutWaveCapture record(File file, RoutWaveCapture.Result finished) {
@@ -173,27 +245,33 @@ final class RoutPercussionAudio {
         final PriorityQueue<RoutPercussion.Hit> hits =
                 new PriorityQueue<>(Comparator.comparingDouble(hit -> hit.at));
         volatile boolean running = true;
+        boolean restartRequested;
         volatile AudioTrack activeTrack, confirmedOutputTrack;
         volatile RoutWaveCapture recording;
         volatile Preview preview;
         private Preview lastPreview;
 
         @Override public void run() {
+            boolean failed = false;
             try {
                 Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_AUDIO);
-                if (stream() && running && stream()) {
-                    throw new IllegalStateException("Audio output route disconnected twice");
+                if (stream() && running) {
+                    ui.post(() -> {
+                        if (worker == this && running) status(State.STARTING);
+                    });
+                    if (stream() && running) throw new IllegalStateException("Audio output route disconnected twice");
                 }
             } catch (RuntimeException | LinkageError error) {
                 if (running) {
-                    running = false;
-                    Log.e(TAG, "Percussion output stopped", error);
-                    reportFailure.run();
+                    failed = true;
+                    Log.e(TAG, "ROUT output stopped", error);
                 }
             } finally {
                 running = false;
                 RoutWaveCapture take = recording;
                 if (take != null) take.stop();
+                boolean stoppedWithError = failed;
+                ui.post(() -> workerFinished(this, stoppedWithError));
             }
         }
 
@@ -236,6 +314,8 @@ final class RoutPercussionAudio {
                 int initial = fast ? burst * 2 : Math.min(Math.max(BLOCK, minimumBytes / 4), burst * 5);
                 int queue = resize(track, Math.min(capacity, initial));
                 RoutDrumSynth synth = new RoutDrumSynth(rate, full, new RoutSynthVoices(rate, synthTargets, synthRoutes, synthPatches, full, synthEffects));
+                RoutDrumSynth.BankPeaks meters = new RoutDrumSynth.BankPeaks(rate);
+                boolean wasMetering = false;
                 short[] wire = new short[BLOCK * CHANNELS], recordWire = new short[wire.length];
                 float[] samples = new float[wire.length], recordSamples = new float[wire.length];
                 long submitted = 0;
@@ -248,7 +328,12 @@ final class RoutPercussionAudio {
                 }
                 if (!running) return false;
                 track.play();
-                ui.post(() -> updateOutputRoute(this, playingTrack));
+                ui.post(() -> {
+                    if (worker != this || activeTrack != playingTrack || !running) return;
+                    sampleRate = rate;
+                    updateOutputRoute(this, playingTrack);
+                    status(State.LIVE);
+                });
                 Log.i(TAG, "PCM16 " + rate + " Hz, " + BLOCK + " frame blocks, FAST=" + fast
                         + ", queue=" + queue + ", capacity=" + capacity + ", prime=" + submitted);
                 AudioTimestamp stamp = new AudioTimestamp();
@@ -265,6 +350,13 @@ final class RoutPercussionAudio {
                         if (Math.abs(estimated - start) < 35) start = estimated;
                     }
                     int cursor = 0;
+                    boolean meterBlock = metersEnabled;
+                    if (meterBlock) {
+                        if (!wasMetering) meters.clear();
+                        meters.begin();
+                    }
+                    synth.meter(meterBlock ? meters : null);
+                    wasMetering = meterBlock;
                     synth.setMaster(master);
                     RoutOutputTrim.Playback trim = confirmedOutputTrack == playingTrack
                             ? outputTrim.playback() : RoutOutputTrim.Playback.UNITY;
@@ -288,6 +380,10 @@ final class RoutPercussionAudio {
                         cursor = offset;
                     }
                     synth.render(samples, cursor, BLOCK, capture);
+                    if (meterBlock && metersEnabled) {
+                        float[] peaks = meters.measure();
+                        for (int i = 0; i < peaks.length; i++) bankPeaks.set(i, Float.floatToRawIntBits(peaks[i]));
+                    }
                     for (int i = 0; i < wire.length; i++) wire[i] = (short) (samples[i] * 32767);
                     if (capture != null) {
                         for (int i = 0; i < recordWire.length; i++) recordWire[i] = (short) (capture[i] * 32767);

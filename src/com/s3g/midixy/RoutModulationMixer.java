@@ -9,7 +9,7 @@ import static com.s3g.midixy.RoutModulation.Parameter.LEVEL;
 /** Resolves control-rate modulation while keeping the saved mixer and patch values intact. */
 final class RoutModulationMixer {
     private final RoutModulation.Frame frame = new RoutModulation.Frame();
-    private final float[] signals = new float[RoutModulation.SOURCES];
+    private final float[][] sources = new float[GestureEngine.MIDI_BANKS][RoutModulation.SOURCES];
     private final float[][] motion = new float[GestureEngine.MIDI_BANKS][GestureEngine.LANES * 2];
     private final long[] lastSample = new long[GestureEngine.MIDI_BANKS];
     private final Strip[][] strips = new Strip[GestureEngine.MIDI_BANKS][GestureEngine.LANES];
@@ -28,8 +28,9 @@ final class RoutModulationMixer {
                 continue;
             }
             if (bank.modulation.output.internal()) {
+                float[] signals = sources[i];
                 bank.readModulation(signals, time);
-                smoothVelocity(i, time);
+                smoothVelocity(i, time, signals);
                 for (RoutModulation.Mapping mapping : bank.modulation.mappings) {
                     frame.awaiting(mapping.target, RoutModulation.Status.WAITING);
                     frame.apply(mapping, signals[mapping.source]);
@@ -75,7 +76,11 @@ final class RoutModulationMixer {
         return strip.base == base && strip.channel == null ? strip.route : base;
     }
 
-    private void smoothVelocity(int bank, long now) {
+    float source(int bank, int source) {
+        return lastSample[bank] == 0 ? Float.NaN : sources[bank][source];
+    }
+
+    private void smoothVelocity(int bank, long now, float[] signals) {
         long previous = lastSample[bank];
         long elapsed = Math.max(0, now - previous);
         float blend = previous == 0 ? 1f : (float) -Math.expm1(-elapsed / 24f);

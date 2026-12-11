@@ -33,14 +33,14 @@ final class RoutModPatchView extends LinearLayout {
     private final WireView wires = new WireView();
     private final LinearLayout graph = row();
     private final LinearLayout dashboard = row();
-    private final Button mapTab, routesTab, edit, remove, enableInternal;
+    private final Button mapTab, routesTab, edit, remove, goTo, enableInternal;
     private final TextView detail;
     private final int[] coordinate = new int[2];
     private int fromBank, toBank = -1, source = -1;
     private Route selected;
     private boolean listOpen;
     private boolean dragging;
-    private float dragX, dragY;
+    private float dragX, dragY, activity = Float.NaN;
 
     RoutModPatchView(Activity owner, RoutModEditor.Host host, int bank) {
         super(owner);
@@ -72,12 +72,16 @@ final class RoutModPatchView extends LinearLayout {
         addView(routeList, new LayoutParams(-1, 0, 1));
         edit = button("EDIT", this::editSelected);
         remove = button("REMOVE", () -> remove(selected));
+        goTo = button("GO TO TARGET", () -> {
+            if (selected != null) host.goToModTarget(selected.mapping.target);
+        });
         enableInternal = button("ENABLE INTERNAL + USB", () -> {
             host.setCcOutput(fromBank, RoutModulation.Output.BOTH);
             refresh();
         });
         dashboard.addView(edit, weighted(1));
         dashboard.addView(remove, weighted(1));
+        dashboard.addView(goTo, weighted(1));
         dashboard.addView(enableInternal, weighted(1));
         addView(dashboard, new LayoutParams(-1, dp(40)));
 
@@ -228,6 +232,7 @@ final class RoutModPatchView extends LinearLayout {
 
     private void select(Route route) {
         selected = route;
+        activity = Float.NaN;
         source = route.mapping.source;
         refresh();
     }
@@ -324,6 +329,8 @@ final class RoutModPatchView extends LinearLayout {
         PanelStyle.tab(mapTab, !listOpen, PanelStyle.ACCENT);
         edit.setEnabled(selected != null);
         remove.setEnabled(selected != null);
+        goTo.setEnabled(selected != null && destinationAvailable(
+                RoutModulation.targetBank(selected.mapping.target), RoutModulation.targetSynth(selected.mapping.target)));
         GestureEngine bank = host.banks()[fromBank];
         boolean usbOnly = !bank.noteMode() && !bank.modulation.output.internal();
         enableInternal.setVisibility(usbOnly ? VISIBLE : GONE);
@@ -334,6 +341,14 @@ final class RoutModPatchView extends LinearLayout {
                 + ":" + RoutModulation.sourceLabel(source) + "  →  choose a destination");
         sources.highlight(source);
         targets.highlight(selected == null ? -1 : selected.mapping.target);
+        wires.invalidate();
+    }
+
+    void showActivity(RoutModulationMixer mixer) {
+        float value = selected != null && enabled(selected)
+                ? mixer.source(selected.bank, selected.mapping.source) : Float.NaN;
+        if (Float.compare(value, activity) == 0) return;
+        activity = value;
         wires.invalidate();
     }
 
@@ -558,6 +573,15 @@ final class RoutModPatchView extends LinearLayout {
             int alpha = on ? (highlight ? 255 : 185) : (highlight ? 155 : 85);
             drawLine(canvas, clampY(from), clampY(to), getWidth(), color(mapping.source),
                     endpointsVisible ? alpha : alpha / 2, dp(highlight ? 4 : 2));
+            if (highlight && on && !Float.isNaN(activity)) {
+                float fraction = .07f + .86f * activity;
+                float weight = fraction * fraction * (3 - 2 * fraction);
+                paint.setColor(PanelStyle.TEXT);
+                paint.setStyle(Paint.Style.FILL);
+                canvas.drawCircle(getWidth() * fraction, clampY(from) + weight * (clampY(to) - clampY(from)),
+                        dp(4), paint);
+                paint.setStyle(Paint.Style.STROKE);
+            }
         }
 
         private void drawLine(Canvas canvas, float from, float to, float end, int color, int alpha, float width) {

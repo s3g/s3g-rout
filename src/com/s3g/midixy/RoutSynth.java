@@ -54,6 +54,13 @@ final class RoutSynth {
     final int[] lastArticulation = new int[GestureEngine.LANES];
     final double[] noteStart = new double[GestureEngine.LANES];
     int bankLevel = 100, muteMask, soloMask;
+    private boolean bankMuted;
+
+    void setBankMuted(boolean mute) {
+        if (bankMuted == mute) return;
+        bankMuted = mute;
+        updateMix();
+    }
 
     boolean enabled, keyboard;
     int nextKeyPath = -1;
@@ -160,7 +167,7 @@ final class RoutSynth {
     }
 
     RoutPercussion.Route mixRoute(int path, float level, float pan, float delay, float reverb, float cutoff) {
-        level = audible(path) ? level * bankLevel * .01f : 0f;
+        level = !bankMuted && audible(path) ? level * bankLevel * .01f : 0f;
         return new RoutPercussion.Route(level * (float) Math.sqrt(.5f - .5f * pan),
                 level * (float) Math.sqrt(.5f + .5f * pan), 0, 0, delay, reverb, equalizers[path], cutoff, .01f * ensembleSends[path]);
     }

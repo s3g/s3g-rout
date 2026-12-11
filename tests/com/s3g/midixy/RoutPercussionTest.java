@@ -32,6 +32,7 @@ final class RoutPercussionTest {
         liveEnvelopeEdits();
         monoNoteOverlap();
         synthBankEffects();
+        bankMixer();
         ensembleDelayWrap();
         outputTrim();
         randomizePage();
@@ -478,6 +479,10 @@ final class RoutPercussionTest {
 
         GestureEngine.Lane lane = restored.lanes[0];
         restored.setLaneGrid(lane, 3, 3060); // Sixteenths at 120 BPM are 125 ms.
+        double step = restored.synthKeyStep(lane);
+        check(GestureEngine.keyEnd(lane.keys.get(0), step, lane.duration) == 125
+                && GestureEngine.keyStart(lane.keys.get(1), step, lane.duration) == 250,
+                "SPACE uses the quantized note length and leaves the rest between bars");
         restored.rewind(lane, 3100);
         restored.tick(3224);
         check(restored.synthNote(lane) == low, "the grid snaps the first release to the sixteenth");
@@ -700,6 +705,14 @@ final class RoutPercussionTest {
         engine.tick(1880);
         check(engine.synthNote(lane) == 48, "first grid line starts the low note");
         engine.tick(1990);
+        GestureEngine.SynthCycle trace = engine.new SynthCycle(lane, 1990);
+        GestureEngine.Sample cursor = trace.point(lane.phase);
+        check(trace.note() == 48 && engine.synth.noteAt(cursor.x, cursor.y) == RoutSynth.REST,
+                "SPACE holds the sounding pitch even when the path has reached a rest cell");
+        double edge = trace.nextBoundary(lane.phase, 1);
+        check(edge > lane.phase, "the next quantization boundary advances the trace");
+        trace.point(edge);
+        check(trace.note() == RoutSynth.REST, "SPACE breaks the trail at the quantized rest boundary");
         check(engine.synth.noteAt(lane.current.x, lane.current.y) == RoutSynth.REST
                 && engine.synthNote(lane) == 48, "the cursor can reach a rest before the gate snaps");
         engine.tick(2003);
@@ -709,6 +722,8 @@ final class RoutPercussionTest {
                 "the cursor reaches the right-hand pitch between grid boundaries");
         int entryVelocity = engine.synth.velocity(lane.current);
         engine.tick(2380);
+        trace.point(lane.phase);
+        check(trace.note() == 60, "SPACE starts the next pitch at its quantized onset");
         check(engine.synthNote(lane) == 60 && engine.synthVelocity(lane) == entryVelocity,
                 "quantization delays the note but keeps the strike velocity at entry");
 
@@ -722,6 +737,22 @@ final class RoutPercussionTest {
         near(lane.phase - phase, 32, 1, "fractional rate scales playback against the shared BPM");
         engine.toggle(lane, 2420);
         check(engine.synthNote(lane) == RoutSynth.REST, "pause leaves no grid note sounding");
+
+        engine.setTransport(lane, 1, GestureEngine.Direction.PING_PONG, true, 2600);
+        engine.rewind(lane, 2600);
+        engine.toggle(lane, 2600);
+        for (int time : new int[] {2717, 2817, 3117, 3217, 3417, 3717}) {
+            engine.tick(time);
+            trace = engine.new SynthCycle(lane, time);
+            trace.point(lane.phase + .8);
+            check(trace.note() == engine.synthNote(lane), "SPACE follows the grid through ping-pong and wrap");
+        }
+        engine.setLaneGrid(lane, 0, 3800);
+        engine.setTransport(lane, 1, GestureEngine.Direction.REVERSE, false, 3800);
+        engine.rewind(lane, 3800);
+        trace = engine.new SynthCycle(lane, 3800);
+        trace.point(0);
+        check(trace.note() == 60, "the as-drawn reverse trace starts at the end of the path");
     }
 
     private static void sustainedAudio() {
@@ -996,7 +1027,7 @@ final class RoutPercussionTest {
             java.util.Arrays.fill(stereo, 0);
             ensemble.begin(state, frames);
             for (int frame = 0; frame < frames; frame++) ensemble.feedDrive(2 * frame, .4f, -.4f, .5f, .3f);
-            ensemble.mixDrive(stereo, 0, frames, null);
+            ensemble.mixDrive(stereo, 0, frames, null, null, 0);
         }
         double amplified = .4 * Math.pow(10, 12d / 20);
         near(stereo[2 * frames - 2], amplified / (1 + amplified), .0001, "soft clip applies to the bank sum");
@@ -1007,7 +1038,7 @@ final class RoutPercussionTest {
             java.util.Arrays.fill(stereo, 0);
             ensemble.begin(state, frames);
             for (int frame = 0; frame < frames; frame++) ensemble.feedDrive(2 * frame, .4f, 0f, 0f, 0f);
-            ensemble.mixDrive(stereo, 0, frames, null);
+            ensemble.mixDrive(stereo, 0, frames, null, null, 0);
         }
         near(stereo[2 * frames - 2], 2 - amplified, .0001, "the fold circuit changes the transfer curve");
 
@@ -1017,7 +1048,7 @@ final class RoutPercussionTest {
             java.util.Arrays.fill(stereo, 0);
             chorus.begin(RoutSynthBankFx.Settings.DEFAULT, frames);
             if (block == 0) chorus.feedEnsemble(0, 1f, .3f, .5f);
-            chorus.mixEnsemble(stereo, 0, frames);
+            chorus.mixEnsemble(stereo, 0, frames, null, 0);
             if (block == 0) near(peak(stereo), 0, .000001, "ensemble is a wet return with no dry leakage");
             wet |= peak(stereo) > .001f;
             for (int sample = 0; sample < stereo.length; sample += 2) {
@@ -1051,6 +1082,62 @@ final class RoutPercussionTest {
             voices.mixEnsemble(stereo, 0, frames);
         }
         check(peak(stereo) > .001f && peak(stereo) < 1f, "the synth render integrates drive and ensemble");
+    }
+
+    private static void bankMixer() {
+        int rate = 48_000, frames = RoutPercussionMix.BLOCK;
+        RoutSynth synth = new RoutSynth();
+        synth.setBankLevel(80);
+        synth.setMix(0, RoutSynth.Mix.PAN, 100);
+        RoutPercussion kit = new RoutPercussion();
+        kit.pans[0] = -100;
+        kit.updateMix(0);
+        kit.mix[0].bank = 6;
+
+        java.util.concurrent.atomic.AtomicIntegerArray notes =
+                new java.util.concurrent.atomic.AtomicIntegerArray(RoutSynthVoices.SLOTS);
+        java.util.concurrent.atomic.AtomicReferenceArray<RoutPercussion.Route> routes =
+                new java.util.concurrent.atomic.AtomicReferenceArray<>(RoutSynthVoices.SLOTS);
+        int path = GestureEngine.LANES;
+        notes.set(path, RoutSynthVoices.target(0, 70, 105, .5f));
+        routes.set(path, synth.routes[0]);
+        RoutSynthVoices voices = new RoutSynthVoices(rate, notes, routes, null, null);
+        RoutDrumSynth drums = new RoutDrumSynth(rate, null, voices);
+        RoutDrumSynth.BankPeaks meters = new RoutDrumSynth.BankPeaks(rate);
+        drums.meter(meters);
+        float[] stereo = new float[2 * frames];
+        drums.strike(new RoutPercussion.Hit(0, kit.patches[0], .9f, .6f, kit.mix[0], 0,
+                kit.kitGeneration, new RoutPercussion.Generation()));
+        float[] peaks = null;
+        for (int i = 0; i < 16; i++) {
+            meters.begin();
+            drums.render(stereo, 0, frames / 2);
+            drums.render(stereo, frames / 2, frames);
+            peaks = meters.measure();
+        }
+        near(peaks[2], 0, .000001, "bank B is panned right");
+        check(peaks[3] > .005f, "bank B reports the synth level");
+        check(peaks[12] > .005f, "bank G reports the percussion level");
+        near(peaks[13], 0, .000001, "bank G is panned left");
+        near(peaks[0], 0, .000001, "bank A stays silent");
+
+        synth.setBankMuted(true);
+        kit.setBankMuted(true);
+        routes.set(path, synth.routes[0]);
+        check(synth.audible(0) && kit.audible(0), "bank audio mute leaves MIDI note eligibility intact");
+        check(synth.bankLevel == 80 && kit.bankLevel == 100, "bank mute keeps the faders set");
+        for (int i = 0; i < 100; i++) {
+            meters.begin();
+            drums.render(stereo, 0, frames);
+            peaks = meters.measure();
+        }
+        near(peak(stereo), 0, .0001, "muting both banks fades out the internal signal");
+        check(peaks[3] < .05f && peaks[12] < .05f, "peak hold decays after the banks are muted");
+        synth.setBankMuted(false);
+        routes.set(path, synth.routes[0]);
+        drums.meter(null);
+        for (int i = 0; i < 16; i++) drums.render(stereo, 0, frames);
+        check(peak(stereo) > .005f, "unmute restores the held synth without retriggering it");
     }
 
     private static void ensembleDelayWrap() {

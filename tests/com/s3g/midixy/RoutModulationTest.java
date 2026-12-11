@@ -70,6 +70,9 @@ public final class RoutModulationTest {
         Arrays.fill(values, -1);
         values[64] = 127;
         mixer.update(banks, midi, Collections.singletonMap("port", values), 16);
+        near(mixer.source(0, 0), .75f, "wire activity follows the internal X source");
+        near(mixer.source(0, 34), .8f, "wire activity supports spatial sources");
+        check(Float.isNaN(mixer.source(1, 0)), "a different bank has no source activity");
         RoutPercussion.Route base = synth.synth.routes[0];
         RoutPercussion.Route live = mixer.synthRoute(1, 0, base);
         near(live.cutoff, .65f, "the cutoff target reaches the held synth route");
@@ -88,10 +91,12 @@ public final class RoutModulationTest {
         check(mixer.cutoffStatus(1, 0) == RoutModulation.Status.WAITING,
                 "the cutoff editor can distinguish a paused source from an unmapped control");
         check(drum.percussion.mix[0].modulation == null, "the final gate clears the spatial modulation");
+        check(Float.isNaN(mixer.source(0, 0)), "a released gate clears the wire activity");
         source.modulation = new RoutModulation.Config(RoutModulation.Output.USB, assignments);
         source.begin(3, false, 200, .5f, .5f, .5f);
         mixer.update(banks, Collections.emptyList(), Collections.emptyMap(), 210);
         check(mixer.synthRoute(1, 0, base) == base, "USB-only bank sends no internal modulation");
+        check(Float.isNaN(mixer.source(0, 0)), "USB-only paths show no internal activity");
         check(mixer.cutoffStatus(1, 0) == RoutModulation.Status.USB_ONLY
                 && mixer.cutoffStatus(1, 1) == RoutModulation.Status.UNMAPPED,
                 "the cutoff editor identifies a wire blocked by the USB-only bank");

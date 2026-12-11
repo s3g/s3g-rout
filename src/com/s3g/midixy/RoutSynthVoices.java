@@ -119,6 +119,10 @@ final class RoutSynthVoices {
                 || voice.sends[RoutPercussionMix.REVERB] > .0001f;
     }
 
+    private RoutDrumSynth.BankPeaks meters;
+
+    void meter(RoutDrumSynth.BankPeaks peaks) { meters = peaks; }
+
     void mix(float[] stereo, int start, int end, RoutPercussionMix effects) {
         if (effectSettings != null) {
             for (int bank = 0; bank < bankEffects.length; bank++) {
@@ -132,7 +136,9 @@ final class RoutSynthVoices {
             }
         }
         if (effectSettings != null) {
-            for (RoutSynthBankFx bank : bankEffects) bank.mixDrive(stereo, start, end, effects);
+            for (int bank = 0; bank < bankEffects.length; bank++) {
+                bankEffects[bank].mixDrive(stereo, start, end, effects, meters, bank);
+            }
         }
     }
 
@@ -203,7 +209,9 @@ final class RoutSynthVoices {
 
     void mixEnsemble(float[] stereo, int start, int end) {
         if (effectSettings != null) {
-            for (RoutSynthBankFx bank : bankEffects) bank.mixEnsemble(stereo, start, end);
+            for (int bank = 0; bank < bankEffects.length; bank++) {
+                bankEffects[bank].mixEnsemble(stereo, start, end, meters, bank);
+            }
         }
     }
 
@@ -378,6 +386,7 @@ final class RoutSynthVoices {
                 return;
             }
         }
+        if (meters != null) meters.add(voice.bank, frame, left, right);
         if (effects == null) {
             stereo[2 * frame] += left;
             stereo[2 * frame + 1] += right;
@@ -400,8 +409,8 @@ final class RoutSynthVoices {
         RoutDrumPatch patch;
 
         VoicePair(RoutMixerEq.Table table, int path, RoutSynthBankFx effects) {
-            current = new Voice(table, RoutDrumSynth.VOICES + path, effects);
-            outgoing = new Voice(table, RoutDrumSynth.VOICES + SLOTS + path, effects);
+            current = new Voice(table, RoutDrumSynth.VOICES + path, effects, path);
+            outgoing = new Voice(table, RoutDrumSynth.VOICES + SLOTS + path, effects, path);
         }
     }
 
@@ -423,7 +432,10 @@ final class RoutSynthVoices {
         float ensemble;
         final float[] sends = new float[RoutPercussionMix.BUSES.length];
 
-        Voice(RoutMixerEq.Table table, int nativeSlot, RoutSynthBankFx effects) {
+        final int bank;
+
+        Voice(RoutMixerEq.Table table, int nativeSlot, RoutSynthBankFx effects, int path) {
+            bank = path == PREVIEW ? -1 : path / GestureEngine.LANES;
             this.nativeSlot = nativeSlot;
             this.effects = effects;
             eq = new RoutMixerEq.Filter(table);

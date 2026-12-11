@@ -49,6 +49,13 @@ final class RoutPercussion {
     RoutMidiNotes.Output output = RoutMidiNotes.Output.INTERNAL;
     final int[] midiNotes = new int[PADS];
     int bankLevel = 100, muteMask, soloMask;
+    private boolean bankMuted;
+
+    void setBankMuted(boolean mute) {
+        if (bankMuted == mute) return;
+        bankMuted = mute;
+        updateMix();
+    }
     float aspect = 16f / 9;
 
     RoutPercussion() {
@@ -107,6 +114,7 @@ final class RoutPercussion {
     }
 
     static final class Channel {
+        volatile int bank = -1;
         volatile Route route = Route.SILENT;
         volatile Route modulation;
 
@@ -126,7 +134,7 @@ final class RoutPercussion {
     }
 
     Route mixRoute(int node, float level, float pan, float delay, float reverb) {
-        level = audible(node) ? level * bankLevel * .01f : 0f;
+        level = !bankMuted && audible(node) ? level * bankLevel * .01f : 0f;
         float left = level * (float) Math.sqrt(.5f - pan * .5f);
         float right = level * (float) Math.sqrt(.5f + pan * .5f);
         int[] send = sends[node];

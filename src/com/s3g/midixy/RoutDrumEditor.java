@@ -109,6 +109,13 @@ final class RoutDrumEditor extends LinearLayout {
         show(page);
     }
 
+    void focusCutoff() {
+        show(Page.FILTER);
+        for (int i = 0; i < FILTER_SHAPE.length; i++) {
+            if (FILTER_SHAPE[i] == RoutDrumPatch.CUTOFF) focus(i);
+        }
+    }
+
     Page page() { return page; }
     boolean melodic() { return synth != null; }
 
@@ -253,6 +260,7 @@ final class RoutDrumEditor extends LinearLayout {
     }
 
     private void applyPatch(RoutDrumPatch next) {
+        owner.scheduleWorkingSession();
         if (synth == null) kit.patches[pad] = next;
         else {
             if (synth.patches[pad] == null) synth.soundNames[pad] = next.engine.label;

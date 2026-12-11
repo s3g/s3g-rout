@@ -64,8 +64,8 @@ case "$VARIANT" in
                  "$APP_DIR/src/com/s3g/midixy/GestureActivity.java")
         APK_NAME=s3g-rout-thor.apk
         INCLUDE_ROUT_ICON=true
-        VERSION_CODE=44
-        VERSION_NAME=0.44
+        VERSION_CODE=47
+        VERSION_NAME=0.47
         ;;
     nout)
         NOUT_REPO="${NOUT_REPO_DIR:-$APP_DIR/../s3g-nout}"

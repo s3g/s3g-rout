@@ -42,9 +42,14 @@
           <tbody>
             <tr><td>FIELD</td><td>Draw and record paths, take over a lane, or record transforms. Numbered dots show the current positions. Contact size changes the width of the trace.</td></tr>
             <tr><td>RINGS</td><td>Tap a ring to cue. Hold to stop its playhead, then drag around the ring to scrub. Lane 1 is outermost and the top of each ring is the loop start.</td></tr>
-            <tr><td>SPACE</td><td>Inspect X and Y position with contact size as Z. Drag to orbit and pinch to zoom. At the top of the orbit, the overhead view aligns with FIELD. X increases to the right and Y increases toward the top.</td></tr>
+            <tr><td>SPACE</td><td>Drag to orbit and pinch to zoom. In PERC and MIDI CC, height shows contact size. SYNTH opens with a pitch view and offers PRESSURE for contact height. From overhead the floor aligns with FIELD.</td></tr>
           </tbody>
         </table></div>
+        <p>In <strong>SYNTH → SPACE → PITCH</strong>, the Voronoi floor shows the bank’s note and
+        rest cells. Each path keeps its color. Height shows pitch, width shows contact size, and larger
+        onset dots indicate stronger strikes. Rests leave gaps, and quantized DRAW trails hold pitch
+        between grid lines. KEYS notes appear as short bars whose lengths reflect their held time.
+        Switch to <strong>PRESSURE</strong> to see contact size as height.</p>
         <figure class="screen">
           <a class="figure-link" href="images/rings.webp">
             <img src="images/rings.webp" width="1884" height="1044" alt="Six concentric rings with colored markers for each lane." loading="lazy" decoding="async">
@@ -141,8 +146,16 @@
         <p><strong>RANDOM</strong> randomizes the controls on the open sound-editor page. The other
         envelope and engine pages keep their settings. For engines with several pages, RANDOM applies
         to the visible page. One UNDO restores the previous settings.</p>
-        <p>In PERC and SYNTH, the <strong>BANK</strong> fader on MIX controls the same level as
-        <strong>BANK</strong> on OUTPUT. The two panels share the saved bank level.</p>
+        <h2 id="bank-mix">Mix across banks</h2>
+        <p>On the lower screen, open <strong>BANK → MIX ALL</strong>. The upper screen shows all eight
+        banks. PERC and SYNTH strips have a stereo peak meter, a bank fader, and a mute. The fader is
+        the same control as <strong>BANK</strong> in the instrument’s <strong>MIX</strong> and
+        <strong>OUTPUT</strong> panels.</p>
+        <p>The meters read each bank after its fader and any SYNTH bank effects, ahead of the shared
+        effects and <strong>MAIN</strong>. Muting fades the bank’s internal audio and lets the shared
+        effects ring out. MIDI notes and CCs keep running. Scenes store bank mutes with the mixer
+        settings.</p>
+        <h2 id="output">Effects and audio output</h2>
         <p><strong>SYNTH → FX</strong> includes a stereo <strong>ENSEMBLE</strong> return with rate,
         depth, and width controls. Raise a path’s ENSEMBLE send to feed it. <strong>DRIVE</strong>
         shapes the bank before its sends and offers soft clipping or folding, plus gain, blend, and trim.</p>
@@ -153,11 +166,15 @@
         to Headphones when a wired jack reconnects. Trim applies to jack playback before the output
         limiter. MAIN still controls the full mix, and WAV recordings keep the MAIN level.</p>
 
+        <p><strong>FX → OUTPUT</strong> shows whether the shared audio stream is live and its sample
+        rate. If the stream stops, use <strong>RESTART AUDIO</strong> to reopen it. Paths keep their
+        transport state. Restarting clears voice and effect tails and ends any active WAV capture.</p>
+
         <h2 id="controller">THOR controls</h2>
         <div class="table-scroll"><table>
           <thead><tr><th scope="col">Control</th><th scope="col">Action</th></tr></thead>
           <tbody>
-            <tr><td>D-pad and SELECT</td><td>Move the filled highlight around the lower panel and press SELECT to activate the control. In MIX, EQ, and SENDS, the highlight moves across strips and their controls. On a slider or knob, SELECT enters adjustment and left/right changes the value.</td></tr>
+            <tr><td>D-pad and SELECT</td><td>Move the filled highlight around the lower panel and press SELECT to activate the control. In MIX, EQ, SENDS, and MIX ALL, the highlight moves across strips and their controls. On a slider or knob, SELECT enters adjustment and left/right changes the value.</td></tr>
             <tr><td>L1 / R1</td><td>Select the previous or next path. On PERC → SOUND, select a neighboring node. In MIX, EQ, and SENDS, move to the same control in a neighboring strip. On SCENES, recall a neighboring scene.</td></tr>
             <tr><td>L2 / R2</td><td>Tap to step one bank. Hold to jump to the next recorded or configured instrument bank. MIX, EQ, and SENDS keep the focused strip and parameter. A MIDI CC bank shows its CC page when you arrive from an instrument page.</td></tr>
             <tr><td>Left stick</td><td>Scrub the selected path. Release the stick to resume a running path from that position or leave a paused path there. Press the stick to rewind.</td></tr>

@@ -33,6 +33,7 @@ final class RoutSceneLibrary {
     private static final String CHAIN_EXTENSION = ".routchain";
     private static final int PROJECT_MAGIC = 0x5254504a; // RTPJ
     private static final int PROJECT_VERSION = 3;
+    private static final int WORKING_MAGIC = 0x52545731; // RTW1
     private final File files, library;
     private boolean initialized;
 
@@ -69,6 +70,59 @@ final class RoutSceneLibrary {
     RoutSceneLibrary(File files) {
         this.files = files;
         library = new File(files, "scenes");
+    }
+
+    static final class Working {
+        final GestureScenes.Scene scene;
+        final Entry entry;
+        final int path, node;
+
+        Working(GestureScenes.Scene scene, Entry entry, int path, int node) {
+            this.scene = scene;
+            this.entry = entry;
+            this.path = path;
+            this.node = node;
+        }
+    }
+
+    Working readWorking() throws IOException {
+        try (DataInputStream in = open(new File(files, "working-session.rout"))) {
+            if (in.readInt() != WORKING_MAGIC) throw new IOException("Unsupported working session");
+            String name = in.readUTF();
+            int path = in.readByte(), node = in.readByte();
+            Entry entry = null;
+            if (!name.isEmpty() && new File(name).getName().equals(name) && name.endsWith(SCENE_EXTENSION)) {
+                File file = new File(library, name);
+                try (DataInputStream header = open(file)) {
+                    entry = new Entry(file, validateName(header.readUTF()));
+                } catch (IOException ignored) {
+                    // The source scene may have been removed since this checkpoint.
+                }
+            }
+            return new Working(GestureScenes.read(in), entry,
+                    path >= 0 && path < GestureEngine.LANES ? path : -1,
+                    node >= 0 && node < RoutPercussion.PADS ? node : -1);
+        } catch (java.io.FileNotFoundException missing) {
+            return null;
+        }
+    }
+
+    void writeWorking(Working working) throws IOException {
+        AtomicFile atomic = new AtomicFile(new File(files, "working-session.rout"));
+        FileOutputStream stream = atomic.startWrite();
+        try {
+            DataOutputStream out = new DataOutputStream(new BufferedOutputStream(stream));
+            out.writeInt(WORKING_MAGIC);
+            out.writeUTF(working.entry == null ? "" : working.entry.file.getName());
+            out.writeByte(working.path);
+            out.writeByte(working.node);
+            GestureScenes.write(out, working.scene);
+            out.flush();
+            atomic.finishWrite(stream);
+        } catch (IOException | RuntimeException error) {
+            atomic.failWrite(stream);
+            throw error;
+        }
     }
 
     List<Entry> list() throws IOException {

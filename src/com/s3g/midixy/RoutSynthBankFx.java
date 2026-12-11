@@ -145,7 +145,8 @@ final class RoutSynthBankFx {
         bus[index + 1] += right;
     }
 
-    void mixDrive(float[] stereo, int start, int end, RoutPercussionMix effects) {
+    void mixDrive(float[] stereo, int start, int end, RoutPercussionMix effects,
+                  RoutDrumSynth.BankPeaks meters, int bank) {
         if (!driving) return;
         if (!hasDriveSignal) {
             gain = gainTarget;
@@ -164,6 +165,7 @@ final class RoutSynthBankFx {
             float left = dry[index] * leftGain, right = dry[index + 1] * rightGain;
             ensemble[index] *= leftGain;
             ensemble[index + 1] *= rightGain;
+            if (meters != null) meters.add(bank, frame, left, right);
             if (effects == null) add(stereo, 2 * frame, left, right);
             else effects.addSynthBank(frame - start, left, right, delay[index] * leftGain,
                     delay[index + 1] * rightGain, reverb[index] * leftGain, reverb[index + 1] * rightGain);
@@ -181,7 +183,7 @@ final class RoutSynthBankFx {
         return 1f + blend * (trim * shaped / input - 1f);
     }
 
-    void mixEnsemble(float[] stereo, int start, int end) {
+    void mixEnsemble(float[] stereo, int start, int end, RoutDrumSynth.BankPeaks meters, int bank) {
         if (hasEnsemble) tail = lineL.length + end - start;
         if (tail == 0) return;
         for (int frame = start; frame < end && tail > 0; frame++, tail--) {
@@ -198,7 +200,9 @@ final class RoutSynthBankFx {
             float right = (tap(lineR, 11 + depth * b) + tap(lineL, 17 + depth * c)
                     + tap(lineR, 24 + depth * a)) / 3f;
             float mid = .5f * (left + right), side = .5f * width * (left - right);
-            add(stereo, 2 * frame, (mid + side) * level, (mid - side) * level);
+            float outL = (mid + side) * level, outR = (mid - side) * level;
+            if (meters != null) meters.add(bank, frame, outL, outR);
+            add(stereo, 2 * frame, outL, outR);
             if (++head == lineL.length) head = 0;
             phase += rate;
             if (phase >= TABLE) phase -= TABLE;

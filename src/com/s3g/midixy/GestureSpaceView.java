@@ -8,7 +8,7 @@ import android.graphics.Typeface;
 import android.view.MotionEvent;
 import android.view.View;
 
-/** Read-only XYZ view: screen position is XY and contact pressure is Z. */
+/** Read-only 3D view of gesture pressure or a SYNTH bank’s pitches. */
 final class GestureSpaceView extends View {
     private static final int TRACE_STEPS = 128;
     private static final int FIELD = 0xff171f23;
@@ -22,7 +22,11 @@ final class GestureSpaceView extends View {
     private final Path shadow = new Path();
     private final Path region = new Path();
     private final Path strike = new Path();
-    private boolean help = true;
+    private final Path[] pitchWidths = {new Path(), new Path(), new Path(), new Path(), new Path()};
+    private final Path pitchOnsets = new Path();
+    private boolean help = true, pitchView = true;
+    private int lowNote, highNote;
+    private final boolean[] sounding = new boolean[128];
     private final float[] traceX = new float[TRACE_STEPS + 1];
     private final float[] traceY = new float[TRACE_STEPS + 1];
     private final float[] traceDepth = new float[TRACE_STEPS + 1];
@@ -64,6 +68,14 @@ final class GestureSpaceView extends View {
 
     void setHelp(boolean enabled) { help = enabled; invalidate(); }
 
+    void setPitchView(boolean enabled) {
+        pitchView = enabled;
+        setContentDescription(enabled && engine.synthMode()
+                ? "3D pitch trajectories; drag to orbit and pinch to zoom"
+                : "3D pressure trajectories; drag to orbit and pinch to zoom");
+        invalidate();
+    }
+
     void select(int lane) {
         selected = lane;
         invalidate();
@@ -71,22 +83,36 @@ final class GestureSpaceView extends View {
 
     @Override protected void onDraw(Canvas canvas) {
         canvas.drawColor(FIELD);
-        boolean perc = engine.percussionMode();
+        boolean perc = engine.percussionMode(), synth = engine.synthMode();
+        boolean pitches = synth && pitchView;
         camera.prepare();
-        viewScale = Math.min(getWidth(), getHeight()) * (perc ? .54f : .62f) * zoom;
-        viewCenterY = getHeight() * (perc ? .5f : .54f);
+        viewScale = Math.min(getWidth(), getHeight()) * (perc || synth ? .54f : .62f) * zoom;
+        viewCenterY = getHeight() * (perc || synth ? .5f : .54f);
         if (perc) drawPercussion(canvas);
+        else if (synth) drawSynthFloor(canvas);
         else drawGrid(canvas);
+        if (pitches) setPitchRange();
         boolean hasPath = false;
-        for (int i = 0; i < engine.lanes.length; i++) {
-            GestureEngine.Lane lane = engine.lanes[i];
-            if (lane.path.size() > 1) {
+        long now = android.os.SystemClock.uptimeMillis();
+        for (GestureEngine.Lane lane : engine.lanes) {
+            if (pitches) {
+                if (lane.keys != null) {
+                    hasPath = true;
+                    drawKeyPhrase(canvas, lane);
+                } else if (lane.duration > 0) {
+                    hasPath = true;
+                    drawPitchTrace(canvas, lane, now);
+                }
+            } else if (lane.path.size() > 1) {
                 hasPath = true;
-                drawLane(canvas, lane, i);
+                drawLane(canvas, lane, lane.index);
             }
         }
         drawCube(canvas);
-        drawLabels(canvas, hasPath);
+        if (pitches) {
+            for (GestureEngine.Lane lane : engine.lanes) drawPitchCursor(canvas, lane);
+        }
+        drawLabels(canvas, hasPath, pitches);
         paint.setStyle(Paint.Style.STROKE);
         paint.setStrokeWidth(dp(1));
         paint.setColor(GRID);
@@ -155,6 +181,159 @@ final class GestureSpaceView extends View {
             paint.setColor(0xffe6eceb);
             project(kit.x[pad], kit.y[pad], .04f, point);
             canvas.drawText(RoutPercussion.nodeName(pad), point[0], point[1], paint);
+        }
+    }
+
+    private void drawSynthFloor(Canvas canvas) {
+        RoutSynth synth = engine.synth;
+        RoutSynthGeometry geometry = synth.geometry;
+        geometry.update(synth);
+        java.util.Arrays.fill(sounding, false);
+        for (GestureEngine.Lane lane : engine.lanes) {
+            int note = engine.synthNote(lane);
+            if (note != RoutSynth.REST) sounding[note] = true;
+        }
+        paint.setTextAlign(Paint.Align.CENTER);
+        paint.setTextSize(dp(10));
+        for (int i = 0; i < geometry.size; i++) {
+            int cell = geometry.cells[i];
+            if (!geometry.contains(cell)) continue;
+            int note = synth.note(cell);
+            boolean rest = note == RoutSynth.REST;
+            boolean active = !rest && sounding[note];
+            region.rewind();
+            for (int v = 0; v < geometry.count[cell]; v++) {
+                addPoint(region, v, geometry.x[cell][v], geometry.y[cell][v], 0);
+            }
+            region.close();
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(active ? 0xff435548 : rest ? 0xff1a2226
+                    : (cell / 12 & 1) == 0 ? 0xff24312d : 0xff293935);
+            canvas.drawPath(region, paint);
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(dp(active ? 1.2f : .75f));
+            paint.setColor(active ? 0xffa5b985 : 0xff465755);
+            canvas.drawPath(region, paint);
+            if (rest && viewScale < dp(240)) continue;
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(active ? INK : rest ? 0xff70817e : 0xff98aca4);
+            project(geometry.siteX[cell], geometry.siteY[cell], 0, point);
+            canvas.drawText(synth.cellLabel(cell), point[0], point[1] + dp(3), paint);
+        }
+    }
+
+    private void setPitchRange() {
+        lowNote = engine.synth.note(0);
+        highNote = lowNote + 12 * engine.synth.octaves - 1;
+        for (GestureEngine.Lane lane : engine.lanes) {
+            int active = engine.synthNote(lane);
+            if (active != RoutSynth.REST) {
+                lowNote = Math.min(lowNote, active);
+                highNote = Math.max(highNote, active);
+            }
+            if (lane.keys == null) continue;
+            for (RoutSynth.Key key : lane.keys) {
+                lowNote = Math.min(lowNote, key.note);
+                highNote = Math.max(highNote, key.note);
+            }
+        }
+    }
+
+    private float pitchHeight(int note) { return .08f + .86f * (note - lowNote) / (highNote - lowNote); }
+
+    private void drawPitchTrace(Canvas canvas, GestureEngine.Lane lane, long now) {
+        GestureEngine.SynthCycle cycle = engine.new SynthCycle(lane, now);
+        clearPitchPaths();
+        double lastPhase = cycle.length - .00001;
+        int gridStride = Math.max(1, (int) Math.ceil(cycle.length * cycle.pulsesPerPhase / (2 * TRACE_STEPS)));
+        int step = 1, previousNote = RoutSynth.REST;
+        GestureEngine.Sample previous = null;
+        double phase = 0;
+        while (true) {
+            GestureEngine.Sample sample = cycle.point(phase);
+            int note = cycle.note();
+            if (previousNote != RoutSynth.REST) {
+                addPitchSegment(previous.x, previous.y, sample.x, sample.y, previousNote,
+                        .5f * (previous.z + sample.z));
+            }
+            if (note != RoutSynth.REST && note != previousNote) {
+                addOnset(sample.x, sample.y, note, cycle.velocity());
+            }
+            if (phase == lastPhase) break;
+            previous = sample;
+            previousNote = note;
+            double uniform = (double) cycle.length * step / TRACE_STEPS;
+            double boundary = cycle.nextBoundary(phase, gridStride);
+            if (boundary <= phase) boundary = cycle.nextBoundary(phase + .00001, gridStride);
+            if (uniform <= boundary + 1e-7) step++;
+            phase = Math.min(lastPhase, Math.min(uniform, boundary));
+        }
+        drawPitchPaths(canvas, lane.index);
+    }
+
+    private void drawKeyPhrase(Canvas canvas, GestureEngine.Lane lane) {
+        double step = engine.synthKeyStep(lane);
+        clearPitchPaths();
+        int count = lane.keys.size();
+        int stride = Math.max(1, (count + 2 * TRACE_STEPS - 1) / (2 * TRACE_STEPS));
+        for (int i = 0; i < count; i += stride) {
+            RoutSynth.Key key = lane.keys.get(i);
+            int start = GestureEngine.keyStart(key, step, lane.duration);
+            int end = Math.min(lane.duration, GestureEngine.keyEnd(key, step, lane.duration));
+            if (i + 1 < count) {
+                end = Math.min(end, GestureEngine.keyStart(lane.keys.get(i + 1), step, lane.duration));
+            }
+            if (end <= start) continue;
+            float x = key.strike.x, y = key.strike.y;
+            float length = .026f + .29f * (end - start) / lane.duration;
+            addPitchSegment(x, y, x < .64f ? x + length : x - length, y, key.note, key.strike.z);
+            addOnset(x, y, key.note, key.velocity);
+        }
+        drawPitchPaths(canvas, lane.index);
+    }
+
+    private void clearPitchPaths() {
+        for (Path path : pitchWidths) path.rewind();
+        pitchOnsets.rewind();
+    }
+
+    private void addPitchSegment(float x, float y, float endX, float endY, int note, float contact) {
+        float z = pitchHeight(note);
+        Path path = pitchWidths[Math.round(clamp(contact) * (pitchWidths.length - 1))];
+        project(clamp(x), clamp(y), z, point);
+        path.moveTo(point[0], point[1]);
+        project(clamp(endX), clamp(endY), z, point);
+        path.lineTo(point[0], point[1]);
+    }
+
+    private void addOnset(float x, float y, int note, int velocity) {
+        project(clamp(x), clamp(y), pitchHeight(note), point);
+        pitchOnsets.addCircle(point[0], point[1], dp(1.4f + 3.4f * velocity / 127), Path.Direction.CW);
+    }
+
+    private void drawPitchPaths(Canvas canvas, int lane) {
+        boolean focused = selected == lane;
+        int color = colors[lane];
+        paint.setStyle(Paint.Style.STROKE);
+        paint.setColor(alpha(color, focused ? 229 : 155));
+        for (int width = 0; width < pitchWidths.length; width++) {
+            paint.setStrokeWidth(dp((focused ? 1.6f : 1.1f) + width));
+            if (!pitchWidths[width].isEmpty()) canvas.drawPath(pitchWidths[width], paint);
+        }
+        paint.setStyle(Paint.Style.FILL);
+        paint.setColor(alpha(color, focused ? 255 : 215));
+        canvas.drawPath(pitchOnsets, paint);
+    }
+
+    private void drawPitchCursor(Canvas canvas, GestureEngine.Lane lane) {
+        int pitch = engine.synthNote(lane);
+        GestureEngine.Sample sample = engine.visibleCursor(lane);
+        if (sample == null || pitch == RoutSynth.REST && !lane.playing && lane.index != selected) return;
+        boolean focused = selected == lane.index;
+        if (pitch == RoutSynth.REST) {
+            drawCursor(canvas, sample, 0f, false, colors[lane.index], focused);
+        } else {
+            drawCursor(canvas, sample, pitchHeight(pitch), true, colors[lane.index], focused);
         }
     }
 
@@ -230,14 +409,14 @@ final class GestureSpaceView extends View {
         canvas.drawPath(trace, paint);
 
         GestureEngine.Sample cursor = engine.visibleCursor(lane);
-        if (cursor != null) drawCursor(canvas, cursor, lane.gate, color, focused);
+        if (cursor != null) drawCursor(canvas, cursor, cursor.z, lane.gate, color, focused);
     }
 
-    private void drawCursor(Canvas canvas, GestureEngine.Sample sample, boolean gate,
+    private void drawCursor(Canvas canvas, GestureEngine.Sample sample, float height, boolean gate,
                             int color, boolean focused) {
         project(clamp(sample.x), clamp(sample.y), 0, point);
         float floorX = point[0], floorY = point[1];
-        project(clamp(sample.x), clamp(sample.y), clamp(sample.z), point);
+        project(clamp(sample.x), clamp(sample.y), clamp(height), point);
         paint.setStyle(Paint.Style.STROKE);
         paint.setStrokeWidth(dp(1));
         paint.setColor(alpha(color, 90));
@@ -249,7 +428,7 @@ final class GestureSpaceView extends View {
         paint.setStyle(Paint.Style.FILL);
     }
 
-    private void drawLabels(Canvas canvas, boolean hasPath) {
+    private void drawLabels(Canvas canvas, boolean hasPath, boolean pitches) {
         paint.setStyle(Paint.Style.FILL);
         paint.setTextAlign(Paint.Align.CENTER);
         paint.setTextSize(dp(12));
@@ -263,7 +442,18 @@ final class GestureSpaceView extends View {
         paint.setColor(INK);
         axis(canvas, "X", 1, 0, 0);
         axis(canvas, "Y", 0, 1, 0);
-        axis(canvas, "Z", 0, 0, 1);
+        if (pitches) {
+            project(0, 1, 0, point);
+            float baseX = point[0], baseY = point[1];
+            project(0, 1, 1, point);
+            if (Math.hypot(point[0] - baseX, point[1] - baseY) > dp(44)) {
+                int root = engine.synth.note(0);
+                int firstOctave = root + 12 * Math.floorDiv(lowNote - root + 11, 12);
+                for (int note = firstOctave; note <= highNote; note += 12) {
+                    axis(canvas, RoutSynth.name(note), 0, 1, pitchHeight(note));
+                }
+            }
+        } else axis(canvas, "Z", 0, 0, 1);
     }
 
     private void axis(Canvas canvas, String label, float x, float y, float z) {

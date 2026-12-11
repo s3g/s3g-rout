@@ -7,6 +7,7 @@ import java.io.DataOutputStream;
 
 final class GestureBankTest {
     public static void main(String[] args) throws Exception {
+        bankNavigation();
         byte[] midi = new byte[GestureEngine.MIDI_BUFFER_BYTES];
         GestureScenes.Scene[] banks = new GestureScenes.Scene[GestureEngine.MIDI_BANKS];
         GestureEngine[] engines = new GestureEngine[banks.length];
@@ -55,6 +56,23 @@ final class GestureBankTest {
         check(legacy.activeBank == 0 && legacy.bank(1) == null, "single-bank format still opens in bank 1");
         check(legacy.bank(0).takes[5] != null, "single-bank lanes survived");
         System.out.println("Gesture banks passed: all 16 MIDI channels, 48 lanes, independent clocks, and scene compatibility");
+    }
+
+    private static void bankNavigation() {
+        GestureEngine[] banks = new GestureEngine[GestureEngine.MIDI_BANKS];
+        for (int i = 0; i < banks.length; i++) banks[i] = new GestureEngine(i);
+        banks[1].setSynth(true, 0);
+        banks[4].setPercussion(true, 0);
+        GestureEngine.Lane drawn = banks[7].begin(1, true, 100, .3f, .4f, .6f);
+        banks[7].end(drawn, 300, true);
+        check(GestureEngine.adjacentBank(banks, 1, 1, false) == 2, "a tap includes empty banks");
+        check(GestureEngine.adjacentBank(banks, 1, 1, true) == 4, "a hold reaches a configured instrument");
+        check(GestureEngine.adjacentBank(banks, 4, 1, true) == 7, "a hold reaches a recorded CC bank");
+        check(GestureEngine.adjacentBank(banks, 7, 1, true) == 1, "forward skipping wraps from H");
+        check(GestureEngine.adjacentBank(banks, 1, -1, true) == 7, "reverse skipping wraps to H");
+        banks[7].clear(drawn);
+        banks[4].setPercussion(false, 0);
+        check(GestureEngine.adjacentBank(banks, 1, -1, true) == 1, "a hold stays put when no other bank qualifies");
     }
 
     private static GestureScenes.Scene snapshot(GestureEngine engine) {

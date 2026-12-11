@@ -78,6 +78,7 @@ final class GestureEngineTest {
         testAutomationDirections();
         testControlOverdubs();
         testRandomPathsAndCursor();
+        testGeneratedGeometry();
         testSmoothedPathFollowing();
         testGroupTransforms();
         testGroupMotion();
@@ -530,6 +531,51 @@ final class GestureEngineTest {
             check(generated.playing && generated.controls.take == null, "generated paths are ordinary takes");
             near(generated.path.get(0).x, fresh.lanes[i].path.get(0).x, "fill is reproducible for each lane");
         }
+    }
+
+    private static void testGeneratedGeometry() {
+        GestureEngine.Sample a = new GestureEngine.Sample(0, .25f, .25f, .2f, 0, 0);
+        GestureEngine.Sample b = new GestureEngine.Sample(0, .75f, .25f, .8f, 0, 0);
+        GestureEngine.Sample c = new GestureEngine.Sample(0, .75f, .75f, .4f, 0, 0);
+        java.util.List<GestureEngine.Sample> line = GestureGenerator.polygon(java.util.Arrays.asList(a, b), 2000, 2);
+        GestureEngine engine = new GestureEngine();
+        GestureEngine.Lane selected = engine.lanes[4];
+        check(engine.putGeneratedPath(selected, line, 2000, 100, false) == selected && selected.playing,
+                "geometry starts in the selected lane");
+        check(engine.lanes[0].duration == 0, "generation leaves other empty lanes untouched");
+        for (GestureEngine.Sample point : line) near(point.y, a.y, "the line does not bow");
+        near(engine.loopSample(selected, 500, 1).x, .5f, "line travels to the second endpoint");
+        near(engine.loopSample(selected, 500, 1).z, .5f, "line interpolates Z between endpoints");
+        near(engine.loopSample(selected, 1000, 1).x, b.x, "line reaches the second endpoint");
+        near(engine.loopSample(selected, 1500, 1).x, .5f, "line travels back on itself");
+
+        java.util.List<GestureEngine.Sample> triangle = GestureGenerator.polygon(
+                java.util.Arrays.asList(a, b, c), 4200, 2);
+        check(engine.putGeneratedPath(selected, triangle, 4200, 200, false) == null && selected.duration == 2000,
+                "generation needs explicit permission to replace a recorded lane");
+        check(engine.putGeneratedPath(selected, triangle, 4200, 200, true) == selected,
+                "explicit replacement installs a new shape in the same lane");
+        int corners = 0, previous = -1;
+        for (GestureEngine.Sample point : triangle) {
+            check(point.time > previous, "shape sample times increase strictly");
+            previous = point.time;
+            if (point.x == b.x && point.y == b.y) {
+                near(point.z, b.z, "first corner keeps its Z");
+                corners |= 1;
+            }
+            if (point.x == c.x && point.y == c.y) {
+                near(point.z, c.z, "second corner keeps its Z");
+                corners |= 2;
+            }
+        }
+        GestureEngine.Sample last = triangle.get(triangle.size() - 1);
+        check(corners == 3 && last.time == 4200, "polygon hits its exact corners and ends on time");
+        near(last.x, a.x, "polygon closes at the start");
+        near(last.z, a.z, "polygon closes at the first vertex's Z");
+
+        engine.begin(engine.lanes[2], 22, true, 500, .3f, .4f, .5f);
+        check(engine.putGeneratedPath(engine.lanes[2], line, 2000, 600, true) == null,
+                "generation leaves a live capture alone");
     }
 
     private static void testSmoothedPathFollowing() {

@@ -1,5 +1,7 @@
 package com.s3g.midixy;
 
+import java.util.Arrays;
+
 /** Drum surfaces, contact tracking and beat grid for a gesture bank. Positions use Field coordinates. */
 final class RoutPercussion {
     static final int PADS = GestureEngine.LANES;
@@ -136,25 +138,39 @@ final class RoutPercussion {
 
     RoutPercussion copy() {
         RoutPercussion result = new RoutPercussion();
-        result.enabled = enabled;
-        result.output = output;
-        System.arraycopy(midiNotes, 0, result.midiNotes, 0, PADS);
-        result.bankLevel = bankLevel;
-        result.muteMask = muteMask;
-        result.soloMask = soloMask;
-        result.aspect = aspect;
-        System.arraycopy(x, 0, result.x, 0, PADS);
-        System.arraycopy(y, 0, result.y, 0, PADS);
-        System.arraycopy(patches, 0, result.patches, 0, PADS);
-        System.arraycopy(grids, 0, result.grids, 0, grids.length);
-        System.arraycopy(levels, 0, result.levels, 0, PADS);
-        System.arraycopy(pans, 0, result.pans, 0, PADS);
-        System.arraycopy(equalizers, 0, result.equalizers, 0, PADS);
-        for (int i = 0; i < PADS; i++) {
-            System.arraycopy(sends[i], 0, result.sends[i], 0, sends[i].length);
-        }
-        result.updateMix();
+        result.applySettings(this);
         return result;
+    }
+
+    boolean sameSettings(RoutPercussion other) {
+        return other != null && enabled == other.enabled && output == other.output && bankLevel == other.bankLevel
+                && muteMask == other.muteMask && soloMask == other.soloMask
+                && Arrays.equals(midiNotes, other.midiNotes) && Arrays.equals(x, other.x)
+                && Arrays.equals(y, other.y) && Arrays.equals(patches, other.patches)
+                && Arrays.equals(grids, other.grids) && Arrays.equals(levels, other.levels)
+                && Arrays.equals(pans, other.pans) && Arrays.deepEquals(sends, other.sends)
+                && Arrays.equals(equalizers, other.equalizers);
+    }
+
+    void applySettings(RoutPercussion source) {
+        enabled = source.enabled;
+        output = source.output;
+        System.arraycopy(source.midiNotes, 0, midiNotes, 0, PADS);
+        bankLevel = source.bankLevel;
+        muteMask = source.muteMask;
+        soloMask = source.soloMask;
+        aspect = source.aspect;
+        System.arraycopy(source.x, 0, x, 0, PADS);
+        System.arraycopy(source.y, 0, y, 0, PADS);
+        System.arraycopy(source.patches, 0, patches, 0, PADS);
+        System.arraycopy(source.grids, 0, grids, 0, grids.length);
+        System.arraycopy(source.levels, 0, levels, 0, PADS);
+        System.arraycopy(source.pans, 0, pans, 0, PADS);
+        System.arraycopy(source.equalizers, 0, equalizers, 0, PADS);
+        for (int i = 0; i < PADS; i++) {
+            System.arraycopy(source.sends[i], 0, sends[i], 0, sends[i].length);
+        }
+        updateMix();
     }
 
     static final class Clock {

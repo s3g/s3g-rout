@@ -64,27 +64,30 @@
           <tbody>
             <tr><td>LANES</td><td>Path, Scale / Rotate, and XY editors for a selected lane.</td></tr>
             <tr><td>GROUPS</td><td>Lane assignments, group motion playheads, and path blending.</td></tr>
-            <tr><td>CREATE</td><td>Generate a loop from placed points or fill the remaining lanes.</td></tr>
+            <tr><td>CREATE</td><td>Generate a random path, line, or polygon in the selected path.</td></tr>
             <tr><td>SCENES</td><td>Save, update, and recall named scenes. Open the scene library or edit scene chains.</td></tr>
+            <tr><td>MIDI CC</td><td>See the bank’s channel pair and open CC resolution, spatial controls, assignments, and the monitor.</td></tr>
             <tr><td>PERC</td><td>Choose and edit the sounds, mix, and sends for a percussion bank.</td></tr>
             <tr><td>SYNTH</td><td>Set the root, octave, scale, output, and timing for a melodic bank.</td></tr>
             <tr><td>SETUP</td><td>Settings, projects, MIDI monitor, recording, and browser file transfer.</td></tr>
           </tbody>
         </table></div>
-        <p>Tap a lane’s trace to edit it. The button below the trace pauses or resumes its path. On <strong>GROUPS</strong>, tapping a trace assigns or unassigns the lane. The lower footer holds the capture switch and capture mode while you’re on <strong>FIELD</strong>.</p>
+        <p>Tap a lane’s trace to edit it. The button below the trace pauses or resumes its path. On <strong>GROUPS</strong>, tapping a trace assigns or unassigns the lane. On <strong>CREATE</strong>, it chooses the generation target. Returning to <strong>LANES</strong> reopens that bank’s last path editor. The lower footer holds the capture switch and capture mode while you’re on <strong>FIELD</strong>.</p>
         <p>Choose <strong>BANK</strong> beside the lower tabs to edit another set of six lanes. Paths in other banks keep playing. <strong>CLEAR BANK</strong> clears the paths and group motion in the bank on screen. <a href="midi.html#banks">MIDI channel pairs</a></p>
         <h2 id="synth">Draw a melody</h2>
         <p>Open <strong>BANK</strong>, choose a bank, and choose <strong>SYNTH</strong>. Pitch and rest cells share the entire upper Field. Notes generally rise within each octave from bottom to top. Draw through the darker REST cells to leave space between notes. Set the root, lowest octave, range of two to four octaves, and a scale from s3g TRKR on the lower <strong>SYNTH</strong> page.</p>
         <p>In <strong>SYNTH → SOUND</strong>, tap <strong>DRAW / KEYS</strong> to change how the cells play. In <strong>DRAW</strong>, move between pitch and rest cells to record a gesture. With path capture on, the loop keeps the time you spend in each pitch or rest.</p>
-        <p>In <strong>KEYS</strong>, the touched pitch holds until you lift. Up to six fingers can play at once. Key presses cycle through the available path sounds, starting at the selected path and taking idle paths first. Tap a path again to make the next key start there. A key can borrow a playing path and release it back to its current position. For a timed take, turn on <strong>CAPTURE</strong> with <strong>NOTES</strong> selected. The first key starts recording. Play single notes or chords across the available empty paths. The take records the timing of each press and release, including the silence between notes. Tap <strong>CAPTURE</strong> again to save the take paused, or press <strong>START</strong> on the Thor to begin looping it. Each path recorded in the take shares the same loop length.</p>
+        <p>In <strong>KEYS</strong>, the touched pitch holds until you lift. Up to six fingers can play at once. Key presses cycle through the available path sounds, starting at the selected path and taking idle paths first. Tap a path again to make the next key start there. A key can borrow a playing path and release it back to its current position. For a timed take, turn on <strong>CAPTURE</strong> with <strong>NOTES</strong> selected. The first key starts recording. Play single notes or chords across the available empty paths. The take records the timing of each press and release, including the silence between notes. Tap <strong>CAPTURE</strong> again or press <strong>START</strong> on the Thor to end the take and start looping it. The recorded paths start together and share the same loop length.</p>
         <p>Faster movements into a pitch give it a stronger attack and higher MIDI velocity. On the internal synth, a broader fingertip contact adds a brighter overtone while the note sustains. Recorded paths replay both gestures.</p>
+        <p>A SYNTH bank can play DRAW and KEYS loops together. Record a DRAW loop on P1, then switch to KEYS to record notes on the empty paths. The input mode applies to new captures. Each recorded path keeps its own playback behavior.</p>
         <p>Open <strong>SYNTH → BPM</strong> for the shared tempo and each path’s grid and rate. With <strong>AS DRAWN</strong>, playback follows the recorded note and rest timing at the chosen tempo and rate. In <strong>DRAW</strong>, the grid samples the path at each subdivision. For recorded notes, it snaps presses and releases to the selected subdivision. Live touches sound immediately.</p>
-        <p>Use <strong>EDIT CELLS</strong> to drag the center of a pitch or rest cell and use <strong>SIZE</strong> to give it more or less area. <strong>RESET</strong> restores the selected cell’s position and size. Saved paths play the pitches under their cursors in the edited field.</p>
-        <p>In <strong>SYNTH → SOUND</strong>, tap a path strip and choose <strong>BROWSE SOUNDS</strong>. FM FULL, LOWFORM, NOISE FULL, RESON FULL, and WT FULL each have <strong>BASS</strong> and <strong>PAD</strong> presets. Audition the selected sound and tap <strong>LOAD</strong> to assign it to that path. Use <strong>EDIT</strong> for the amp ADSR, filter ADSR, and engine pages. The path’s note gate holds the envelopes until the cursor leaves the pitch or playback stops. <strong>SAVE</strong> adds the edited sound to the SYNTH user library.</p>
-        <p>Open <strong>SYNTH → MIX</strong> for each path’s fader, pan, mute, and solo. <strong>EQ</strong> gives each path its own tone controls. <strong>SENDS</strong> shows the delay and reverb knobs on the same six strips. Use <strong>SYNTH → FX → OUTPUT</strong> for the bank level, shared master level, and internal or MIDI output choice. The bank level scales the internal sound and the signal sent to the effects.</p>
+        <p>Use <strong>MOVE CELLS</strong> to drag the center of a pitch or rest cell and use <strong>SIZE</strong> to give it more or less area. <strong>RESET</strong> restores the selected cell’s position and size. Saved paths play the pitches under their cursors in the edited field.</p>
+        <p>In <strong>SYNTH → SOUND</strong>, tap a path strip and choose <strong>BROWSE SOUNDS</strong>. FM FULL, LOWFORM, NOISE FULL, RESON FULL, and WT FULL each have <strong>BASS</strong> and <strong>PAD</strong> presets. Audition the selected sound and tap <strong>LOAD</strong> to assign it to that path. Use <strong>EDIT P1</strong> (or the selected path’s number) for the amp ADSR, filter ADSR, and engine pages. The path’s note gate holds the envelopes until the cursor leaves the pitch or playback stops. <strong>SAVE</strong> adds the edited sound to the SYNTH user library.</p>
+        <p>Open <strong>SYNTH → MIX</strong> for each path’s fader, pan, mute, and solo. <strong>EQ</strong> gives each path its own tone controls. <strong>SENDS</strong> shows the delay and reverb knobs on the same six strips. Use <strong>SYNTH → FX → OUTPUT</strong> for the bank level, shared master level, and internal or MIDI output choice. The bank level scales the internal sound and its sends. PERC and SYNTH banks share the delay and reverb returns and their effect settings. Each node or path sets its own send level.</p>
 
         <h2 id="sound-browser">Percussion sound browser</h2>
         <p>Open <strong>PERC → MIX</strong> for the six node strips and <strong>PERC → EQ</strong> for their tone controls. In both instruments, EQ provides a 180 Hz low shelf, a sweepable mid bell, and a 4.5 kHz high shelf, each with up to 12 dB of boost or cut. <strong>MID FREQ</strong> sets the bell between 160 Hz and 8 kHz and defaults to 1 kHz. EQ shapes the internal audio before the effect sends. Scenes save each strip’s EQ settings.</p>
+        <p><strong>PERC → SOUND → MOVE CELLS</strong> lets you move the drum cells in the Field. Tap <strong>DONE</strong> to return to playing them.</p>
         <p>Use <strong>PERC → FX → OUTPUT</strong> for the bank level, shared master level, and <strong>INTERNAL</strong>, <strong>MIDI NOTE</strong>, or <strong>BOTH</strong>.</p>
         <p>On a percussion bank, choose a node in <strong>PERC → SOUND</strong> and tap
         <strong>BROWSE SOUNDS</strong>. On the upper screen, open the engine picker and select a
@@ -101,7 +104,7 @@
         <strong>Y</strong> toggles auto-audition.</p>
 
         <h2 id="sound-edit">Percussion sound editing</h2>
-        <p>In <strong>PERC → SOUND</strong>, select a node and tap <strong>EDIT</strong>.
+        <p>In <strong>PERC → SOUND</strong>, select a node and tap <strong>EDIT N1</strong> or the corresponding node number.
         The upper screen has <strong>AMP ADSR</strong>, <strong>FILTER ADSR</strong>,
         and an engine tab. For LITE engines that tab is <strong>HIT</strong>.
         FULL engines show their name and use the same parameter pages as TRKR.
@@ -129,13 +132,13 @@
         <div class="table-scroll"><table>
           <thead><tr><th scope="col">Control</th><th scope="col">Action</th></tr></thead>
           <tbody>
-            <tr><td>D-pad and SELECT</td><td>Move the filled highlight around the lower panel and press SELECT to activate the control. On a slider, SELECT enters or exits adjustment. Left and right adjust the value.</td></tr>
-            <tr><td>L1 / R1</td><td>Select the previous or next lane. On SCENES, recall the previous or next scene.</td></tr>
-            <tr><td>L2 / R2</td><td>Switch to the previous or next MIDI bank. Other banks keep playing.</td></tr>
+            <tr><td>D-pad and SELECT</td><td>Move the filled highlight around the lower panel and press SELECT to activate the control. In MIX, EQ, and SENDS, the highlight moves across strips and their controls. On a slider or knob, SELECT enters adjustment and left/right changes the value.</td></tr>
+            <tr><td>L1 / R1</td><td>Select the previous or next path. On PERC → SOUND, select a neighboring node. In MIX, EQ, and SENDS, move to the same control in a neighboring strip. On SCENES, recall a neighboring scene.</td></tr>
+            <tr><td>L2 / R2</td><td>Tap to step one bank. Hold to jump to the next recorded or configured instrument bank. MIX, EQ, and SENDS keep the focused strip and parameter. A MIDI CC bank shows its CC page when you arrive from an instrument page.</td></tr>
             <tr><td>Left stick</td><td>Scrub the selected path. Release the stick to resume a running path from that position or leave a paused path there. Press the stick to rewind.</td></tr>
             <tr><td>Right stick</td><td>On LANES, move in X or Y to shift the selected path’s output. Release the stick to glide back to the recorded path. In GROUPS → BLEND, move left or right to change the mix, or press the stick to set it to 50%.</td></tr>
-            <tr><td>A / B</td><td>A pauses or resumes the selected lane. B arms or cancels takeover in FIELD.</td></tr>
-            <tr><td>X / Y</td><td>X cycles FIELD, RINGS and SPACE. Y cycles the lane editors or toggles Motion and Blend on GROUPS.</td></tr>
+            <tr><td>A / B</td><td>A pauses or resumes the selected lane. B closes the mixer or arms and cancels takeover in FIELD.</td></tr>
+            <tr><td>X / Y</td><td>X cycles FIELD, RINGS and SPACE. Y toggles the last two instrument pages, cycles the lane editors on LANES, or switches Motion and Blend on GROUPS.</td></tr>
             <tr><td>START</td><td>Pause the playing paths across all banks. Press again to resume those paths. If no paths have been paused with START, it starts the recorded lanes.</td></tr>
           </tbody>
         </table></div>

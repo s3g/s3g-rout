@@ -14,6 +14,8 @@ javac --release 8 -encoding UTF-8 -d "$BUILD_DIR" \
     "$APP_DIR/src/com/s3g/midixy/GestureMidiMap.java" \
     "$APP_DIR/src/com/s3g/midixy/RoutPercussionMix.java" \
     "$APP_DIR/src/com/s3g/midixy/RoutMixerEq.java" \
+    "$APP_DIR/src/com/s3g/midixy/RoutHistory.java" \
+    "$APP_DIR/src/com/s3g/midixy/RoutClipboard.java" \
     "$APP_DIR/src/com/s3g/midixy/RoutWaveCapture.java" \
     "$APP_DIR/src/com/s3g/midixy/RoutReverb.java" \
     "$APP_DIR/src/com/s3g/midixy/RoutDrumBus.java" \

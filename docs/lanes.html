@@ -78,7 +78,21 @@
         <p>Each automation tab has its own <strong>PLAY / PAUSE</strong>, <strong>CLEAR</strong>, rate, and direction. Pausing a loop holds its playhead. Overdubbing a paused loop writes from that held position and leaves it paused. With capture off, moving an automated slider pauses its track so you can edit the base value.</p>
 
         <h2 id="generate">Generate paths</h2>
-        <p>Open <strong>CREATE</strong> and choose <strong>RANDOM PATH</strong>. Place at least two points in the Field, set <strong>WANDER</strong>, then tap <strong>MAKE LOOP</strong>. The generated path plays in the next free lane and you can edit it like a drawn path. <strong>FILL LANES</strong> generates different paths in the remaining free slots.</p>
+        <p>Open <strong>CREATE</strong> and tap a path strip to choose the target. <strong>FILL P1</strong> or the corresponding path number generates one random loop for that path. For a custom loop, choose a shape and plot its points in the upper Field.</p>
+        <ul>
+          <li><strong>RANDOM PATH</strong> curves through two or more points. Use <strong>WANDER</strong> and <strong>SEED</strong> to change the curve.</li>
+          <li><strong>LINE</strong> runs out and back along the segment between two endpoints.</li>
+          <li><strong>POLYGON</strong> follows straight edges between three or more vertices and closes at the first point.</li>
+        </ul>
+        <p>Set <strong>NEXT Z</strong> before placing each point. The playhead interpolates between those values. Set the loop duration, then tap <strong>MAKE</strong> to start it. On a recorded path, <strong>REPLACE</strong> replaces its gesture and motion edits. The path’s sound and mix stay assigned. Use <strong>UNDO</strong> to recover the previous take.</p>
+        <h2 id="clipboard">Undo and clipboard</h2>
+        <p><strong>UNDO</strong> and <strong>REDO</strong> step through up to 32 session edits. One drag, one capture, or one paste counts as one edit. Unedited playheads keep their transport position. A fresh edit clears the redo history.</p>
+        <p>Select a path, sound, or bank, open <strong>CLIPBOARD</strong>, and choose what to copy. Select the destination and reopen the clipboard to paste. The available paste button shows its destination. Use <strong>UNDO</strong> to recover material replaced by a paste.</p>
+        <ul>
+          <li><strong>PATH</strong> copies the gesture or timed notes, including Z, timing, rate, direction, and lane motion. The destination supplies the sound and mix. Timed KEYS takes paste into SYNTH banks.</li>
+          <li><strong>SOUND</strong> copies the engine and envelopes between nodes in PERC or between paths in SYNTH.</li>
+          <li><strong>BANK</strong> copies the instrument, paths, sound setup, cells, mixer, sends, and groups to another bank. The copy uses the destination MIDI channels and the project’s shared tempo and effects.</li>
+        </ul>
         <nav class="chapter-nav" aria-label="Adjacent chapters">
           <a href="interface.html" rel="prev">← Interface</a>
           <a href="groups.html" rel="next">Groups →</a>
@@ -91,6 +105,7 @@
           <li><a href="#playback">Playback and takeover</a></li>
           <li><a href="#automation">Record automation</a></li>
           <li><a href="#generate">Generate paths</a></li>
+          <li><a href="#clipboard">Undo and clipboard</a></li>
         </ul>
       </nav>
     </div>

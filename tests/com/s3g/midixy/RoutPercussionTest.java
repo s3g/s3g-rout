@@ -22,6 +22,8 @@ final class RoutPercussionTest {
         synthField();
         synthKeys();
         timedSynthKeys();
+        mixedSynthCapture();
+        clipboardAndHistory();
         synthCells();
         synthTiming();
         sustainedAudio();
@@ -429,7 +431,9 @@ final class RoutPercussionTest {
         engine.beginSynthKey(0, 4, true, 1330, lowX, lowY, .75f);
         engine.end(first, 1410, true);
         check(engine.finishSynthKeys(1500, true) == 3
-                && first.duration == 500 && second.duration == 500, "start commits and launches both paths together");
+                && first.duration == 500 && second.duration == 500, "finishing capture commits both paths");
+        check(first.playing && second.playing && first.playStart == 1500 && second.playStart == 1500
+                && first.phase == 0 && second.phase == 0, "both paths autoplay from a shared start");
         check(engine.synthNote(first) == low && engine.synthNote(second) == RoutSynth.REST
                 && engine.synthVelocity(first) == velocity, "first strike starts with recorded pitch and velocity");
         engine.tick(1560);
@@ -481,6 +485,119 @@ final class RoutPercussionTest {
         check(restored.synthNote(lane) == low, "reverse reaches the last recorded strike");
         restored.toggle(lane, 3600);
         check(restored.synthNote(lane) == RoutSynth.REST, "pausing the transport releases recorded keys");
+    }
+
+    private static void mixedSynthCapture() throws Exception {
+        GestureEngine engine = new GestureEngine();
+        engine.setSynth(true, 0);
+        RoutSynth synth = engine.synth;
+        synth.geometry.update(synth);
+        float lowX = synth.geometry.siteX[0], lowY = synth.geometry.siteY[0];
+        float highX = synth.geometry.siteX[12], highY = synth.geometry.siteY[12];
+        int low = synth.note(0), high = synth.note(12);
+        GestureEngine.Lane draw = engine.begin(engine.lanes[0], 1, true, 100, lowX, lowY, .5f);
+        engine.move(draw, 300, highX, highY, .5f);
+        engine.end(draw, 500, true);
+        check(draw.playing && draw.keys == null, "draw capture starts P1 as a gesture loop");
+
+        synth.keyboard = true;
+        GestureEngine.Lane first = engine.beginSynthKey(0, 2, true, 620, lowX, lowY, .5f);
+        GestureEngine.Lane second = engine.beginSynthKey(0, 3, true, 670, highX, highY, .5f);
+        check(first == engine.lanes[1] && second == engine.lanes[2],
+                "key capture skips the occupied draw path");
+        engine.end(first, 720, true);
+        engine.end(second, 810, true);
+        check(engine.finishSynthKeys(820, true) == 0b110 && draw.playStart == 500 && draw.duration == 400,
+                "key autoplay leaves the draw loop on its own clock");
+        synth.keyboard = false;
+        engine.tick(880);
+        check(engine.synthNote(draw) == high && engine.synthNote(first) == low && engine.synthNote(second) == high,
+                "draw and timed keys play together regardless of the current input mode");
+
+        GestureScenes.Scene saved = roundTrip(snapshot(engine));
+        GestureEngine recalled = new GestureEngine();
+        recalled.synth = saved.synth.copy();
+        recalled.load(saved.takes, 1000);
+        recalled.tick(1060);
+        check(recalled.lanes[0].keys == null && recalled.synthNote(recalled.lanes[0]) == low
+                && recalled.synthNote(recalled.lanes[1]) == low && recalled.synthNote(recalled.lanes[2]) == high,
+                "mixed capture survives scene recall");
+    }
+
+    private static void clipboardAndHistory() {
+        RoutHistory<Integer> history = new RoutHistory<>();
+        for (int i = 0; i < 35; i++) history.record(i);
+        int value = 35;
+        int count = 0;
+        while (history.available(false)) {
+            value = history.move(false, value, Integer::equals);
+            count++;
+        }
+        check(count == 32 && value == 3, "undo retains the newest 32 edits");
+        check(history.move(true, 3, Integer::equals) == 4
+                && history.move(true, 4, Integer::equals) == 5, "redo restores the intermediate edits");
+        history.record(5);
+        check(!history.available(true) && history.move(false, 5, Integer::equals) == 4,
+                "a new edit clears redo and unchanged snapshots are skipped");
+
+        GestureEngine from = new GestureEngine(0);
+        from.setSynth(true, 0);
+        RoutSynth synth = from.synth;
+        synth.geometry.update(synth);
+        float x = synth.geometry.siteX[0], y = synth.geometry.siteY[0];
+        GestureEngine.Lane drawn = from.begin(from.lanes[0], 1, true, 100, x, y, .25f);
+        from.move(drawn, 260, x + .05f, y + .25f, .8f);
+        from.end(drawn, 500, true);
+        from.setLaneGrid(drawn, 3, 500);
+        RoutClipboard.Path path = new RoutClipboard.Path("A:P1", from, drawn);
+
+        GestureEngine to = new GestureEngine(1);
+        to.setSynth(true, 0);
+        to.synth.setMix(3, RoutSynth.Mix.LEVEL, 55);
+        GestureEngine.Lane original = to.begin(to.lanes[0], 2, true, 210, x, y, .3f);
+        to.end(original, 410, true);
+        GestureScenes.Scene before = snapshot(to);
+        check(path.canPaste(to, to.lanes[3]), "a gesture can paste into a different bank");
+        path.paste(to, to.lanes[3], 710);
+        check(to.lanes[3].duration == 400 && to.laneGrid(to.lanes[3]) == 3
+                && to.synth.mix[3][RoutSynth.Mix.LEVEL.ordinal()] == 55,
+                "path paste transfers timing and grid while using the destination mix");
+        check(to.lanes[3].path.get(0).z == .25f && original.playStart == 410,
+                "path paste preserves Z and leaves the other lane on its clock");
+        GestureScenes.Scene pasted = snapshot(to);
+        to.applyEdits(before.takes, before.groupMotions, before.groupBlends, 800);
+        check(to.lanes[3].duration == 0 && original.playStart == 410 && original.playing,
+                "undo removes the paste without rewinding the unrelated path");
+        to.applyEdits(pasted.takes, pasted.groupMotions, pasted.groupBlends, 900);
+        check(to.lanes[3].playing && to.lanes[3].duration == 400 && original.playStart == 410,
+                "redo restores the pasted material without rewinding the unrelated path");
+
+        GestureEngine percussion = new GestureEngine(2);
+        percussion.setPercussion(true, 0);
+        RoutClipboard.Sound sound = new RoutClipboard.Sound("A:P1", from, 0);
+        check(!sound.canPaste(percussion) && sound.canPaste(to), "sound paste checks the destination instrument");
+        to.synth.patches[3] = RoutSynthPresets.DEFAULT;
+        sound.paste(to, 3);
+        check(to.synth.patches[3] == null && to.lanes[3].duration == 400,
+                "copying the basic sound changes only the patch");
+        synth.keyboard = true;
+        GestureEngine.Lane key = from.beginSynthKey(1, 3, true, 1000, x, y, .7f);
+        from.end(key, 1100, true);
+        from.finishSynthKeys(1200, true);
+        RoutClipboard.Path keys = new RoutClipboard.Path("A:P2", from, key);
+        check(keys.canPaste(to, to.lanes[4]) && !keys.canPaste(percussion, percussion.lanes[4]),
+                "timed keys require a SYNTH destination");
+
+        RoutClipboard.Bank bank = new RoutClipboard.Bank("A", snapshot(from));
+        from.clear(drawn);
+        from.synth.setBankLevel(27);
+        check(bank.state.takes[0] != null && bank.state.takes[1].keys != null
+                && bank.state.synth.bankLevel == 100,
+                "a bank copy retains its saved paths and mixer after source edits");
+        to.load(bank.state.takes, bank.state.groupMotions, bank.state.groupBlends, 1700);
+        to.synth.applySettings(bank.state.synth);
+        check(to.lanes[1].keys != null && to.noteMode() && to.synth.keyboard,
+                "a bank copy restores the instrument settings and mixed take types");
     }
 
     private static void synthCells() throws Exception {

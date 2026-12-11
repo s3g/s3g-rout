@@ -51,6 +51,11 @@ final class GestureAutomation {
             this.direction = direction;
         }
 
+        static boolean sameEdit(Take a, Take b) {
+            return a == b || a != null && b != null && a.duration == b.duration
+                    && a.speed == b.speed && a.direction == b.direction && a.points.equals(b.points);
+        }
+
         int period() {
             return duration + SEAM_MS;
         }

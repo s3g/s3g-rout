@@ -101,6 +101,33 @@ final class GestureScenes {
             return banks == null ? (index == 0 ? this : null) : banks[index];
         }
 
+        static boolean sameBankEdit(Scene a, Scene b) {
+            if (a == b) return true;
+            if (a == null || b == null) return !(a == null ? b : a).hasState();
+            if (a.percussion != b.percussion && (a.percussion == null || !a.percussion.sameSettings(b.percussion))) {
+                return false;
+            }
+            if (a.synth != b.synth && (a.synth == null || !a.synth.sameSettings(b.synth))) return false;
+            for (int i = 0; i < a.takes.length; i++) {
+                if (!GestureEngine.Take.sameEdit(a.takes[i], b.takes[i])) return false;
+            }
+            for (int i = 0; i < a.groupMotions.length; i++) {
+                if (!GestureEngine.sameMotion(a.groupMotions[i], b.groupMotions[i])
+                        || !GestureEngine.sameBlend(a.groupBlends[i], b.groupBlends[i])) return false;
+            }
+            return true;
+        }
+
+        boolean sameEdit(Scene other) {
+            if (zRange != other.zRange || bpm != other.bpm || master != other.master || effects != other.effects) {
+                return false;
+            }
+            for (int bank = 0; bank < GestureEngine.MIDI_BANKS; bank++) {
+                if (!sameBankEdit(bank(bank), other.bank(bank))) return false;
+            }
+            return true;
+        }
+
         private boolean hasState() {
             if (percussion != null || synth != null) return true;
             for (GestureEngine.Take take : takes) if (take != null) return true;

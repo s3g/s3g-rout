@@ -142,6 +142,19 @@ final class GestureEngine {
             pivotX = pivot(path, true);
             pivotY = pivot(path, false);
         }
+        boolean sameRecording(Take other) {
+            return other != null && duration == other.duration && path.equals(other.path)
+                    && java.util.Objects.equals(keys, other.keys);
+        }
+
+        static boolean sameEdit(Take a, Take b) {
+            return a == b || a != null && a.sameRecording(b) && a.speed == b.speed
+                    && a.direction == b.direction && a.retrigger == b.retrigger
+                    && a.recordedBpm == b.recordedBpm && a.placement == b.placement
+                    && a.group == b.group && a.groupPose == b.groupPose
+                    && GestureAutomation.Take.sameEdit(a.controls, b.controls)
+                    && GestureAutomation.Take.sameEdit(a.translation, b.translation);
+        }
     }
 
     static final class Sample {
@@ -287,6 +300,21 @@ final class GestureEngine {
         return lane;
     }
 
+    boolean hasRecordedPaths() {
+        for (Lane lane : lanes) if (lane.duration > 0) return true;
+        return false;
+    }
+
+    static int adjacentBank(GestureEngine[] banks, int from, int direction, boolean skipEmpty) {
+        int next = Math.floorMod(from + direction, banks.length);
+        if (!skipEmpty) return next;
+        while (next != from) {
+            if (banks[next].noteMode() || banks[next].hasRecordedPaths()) return next;
+            next = Math.floorMod(next + direction, banks.length);
+        }
+        return from;
+    }
+
     Lane freeLane() {
         for (Lane lane : lanes) {
             if (lane.pointer < 0 && lane.duration == 0) return lane;
@@ -294,12 +322,24 @@ final class GestureEngine {
         return null;
     }
 
+    boolean canGeneratePath(Lane lane) {
+        return lane != null && lane.pointer < 0 && lane.scrubPointer < 0 && lane.recordedKeys == null;
+    }
+
     Lane generatePath(List<Sample> anchors, float wander, int seed, int duration, long time) {
         Lane lane = freeLane();
-        if (lane == null || anchors.size() < 2 || duration < MIN_CAPTURE_MS
+        if (!canGeneratePath(lane) || anchors.size() < 2 || duration < MIN_CAPTURE_MS
                 || duration > MAX_CAPTURE_MS) return null;
-        lane.path.clear();
-        lane.path.addAll(GestureGenerator.path(anchors, clamp(wander), seed, duration));
+        return putGeneratedPath(lane, GestureGenerator.path(anchors, clamp(wander), seed, duration),
+                duration, time, false);
+    }
+
+    Lane putGeneratedPath(Lane lane, List<Sample> samples, int duration, long time, boolean replace) {
+        if (!canGeneratePath(lane) || (!replace && lane.duration > 0) || samples.size() < 2
+                || duration < MIN_CAPTURE_MS || duration > MAX_CAPTURE_MS) return null;
+        if (lane.duration > 0) clear(lane);
+        else lane.path.clear();
+        lane.path.addAll(samples);
         lane.duration = duration;
         lane.recordedBpm = noteMode() ? percussionClock.bpm : RoutPercussion.DEFAULT_BPM;
         lane.pivotX = pivot(lane.path, true);
@@ -314,11 +354,13 @@ final class GestureEngine {
     int fillRandomPaths(int seed, float wander, long time) {
         int added = 0;
         for (int i = 0; i < lanes.length; i++) {
-            if (lanes[i].pointer >= 0 || lanes[i].duration > 0) continue;
+            Lane lane = lanes[i];
+            if (!canGeneratePath(lane) || lane.duration > 0) continue;
             int pathSeed = seed + i * 1009;
-            generatePath(GestureGenerator.anchors(pathSeed, i), wander, pathSeed,
-                    GestureGenerator.duration(pathSeed), time);
-            added++;
+            int duration = GestureGenerator.duration(pathSeed);
+            List<Sample> samples = GestureGenerator.path(GestureGenerator.anchors(pathSeed, i),
+                    clamp(wander), pathSeed, duration);
+            if (putGeneratedPath(lane, samples, duration, time, false) != null) added++;
         }
         return added;
     }
@@ -1211,14 +1253,65 @@ final class GestureEngine {
 
     Take[] snapshot() {
         Take[] takes = new Take[LANES];
-        for (int i = 0; i < lanes.length; i++) {
-            Lane lane = lanes[i];
-            if (lane.duration == 0) continue;
-            takes[i] = new Take(lane.path, lane.duration, lane.speed, lane.direction, lane.retrigger,
-                    lane.placement, lane.playing, lane.controls.snapshot(), lane.translation.snapshot(),
-                    lane.groupPose, lane.group, lane.recordedBpm, lane.keys);
-        }
+        for (Lane lane : lanes) takes[lane.index] = snapshot(lane);
         return takes;
+    }
+
+    Take snapshot(Lane lane) {
+        if (lane.duration == 0) return null;
+        return new Take(lane.path, lane.duration, lane.speed, lane.direction, lane.retrigger,
+                lane.placement, lane.playing, lane.controls.snapshot(), lane.translation.snapshot(),
+                lane.groupPose, lane.group, lane.recordedBpm, lane.keys);
+    }
+
+    void pastePath(Lane lane, Take take, long time) {
+        int group = lane.group;
+        GroupBlend blend = group == NO_GROUP ? null : groupBlends[group];
+        boolean playing = lane.duration > 0 ? lane.playing : take.playing;
+        clear(lane);
+        restoreTake(lane, take, time, 0, playing, group);
+        if (group != NO_GROUP) setLoadedBlend(group, blend);
+        updatePlayback(lane, time);
+    }
+
+    static boolean sameMotion(GestureGroupMotion.State a, GestureGroupMotion.State b) {
+        return a == b || a != null && b != null && a.pivotX == b.pivotX && a.pivotY == b.pivotY
+                && GestureAutomation.Take.sameEdit(a.translation, b.translation)
+                && GestureAutomation.Take.sameEdit(a.shape, b.shape);
+    }
+
+    static boolean sameBlend(GroupBlend a, GroupBlend b) {
+        return a == b || a != null && b != null && a.from == b.from && a.to == b.to && a.amount == b.amount;
+    }
+
+    /** Changes recorded material without resetting the playheads of untouched lanes. */
+    void applyEdits(Take[] takes, GestureGroupMotion.State[] motions, GroupBlend[] blends, long time) {
+        for (Lane lane : lanes) {
+            Take current = snapshot(lane);
+            Take saved = takes[lane.index];
+            if (Take.sameEdit(current, saved)) continue;
+            if (lane.pointer >= 0) end(lane, time, false);
+            endScrub(lane, time);
+            if (saved == null) {
+                clear(lane);
+            } else if (saved.sameRecording(current)) {
+                boolean sameDirection = lane.direction == saved.direction;
+                int position = pathTime(lane, lane.phase);
+                int phase = sameDirection ? lane.phase
+                        : saved.direction == Direction.REVERSE ? saved.duration - position : position;
+                restoreTake(lane, saved, time, phase, lane.playing, saved.group);
+            } else {
+                clear(lane);
+                restoreTake(lane, saved, time, 0, saved.playing, saved.group);
+            }
+        }
+        for (int group = 0; group < GROUPS; group++) {
+            if (!sameMotion(groupMotions[group].snapshot(), motions[group])) {
+                groupMotions[group].load(motions[group], time);
+            }
+            setLoadedBlend(group, blends[group]);
+        }
+        for (Lane lane : lanes) updatePlayback(lane, time);
     }
 
     GroupBlend[] snapshotGroupBlends() {
@@ -1241,39 +1334,50 @@ final class GestureEngine {
         if (motions != null) {
             for (int i = 0; i < groupMotions.length; i++) groupMotions[i].load(motions[i], time);
         }
-        for (int i = 0; i < lanes.length; i++) {
-            Take take = takes[i];
-            if (take == null) continue;
-            Lane lane = lanes[i];
-            lane.path.clear();
-            lane.path.addAll(take.path);
-            lane.duration = take.duration;
-            lane.keys = take.keys;
-            lane.speed = take.speed;
-            lane.recordedBpm = take.recordedBpm;
-            lane.direction = take.direction;
-            lane.retrigger = take.retrigger;
-            lane.placement = take.placement;
-            lane.controls.load(take.controls, time);
-            lane.translation.load(take.translation, time);
-            lane.groupPose = take.groupPose;
-            lane.group = take.group;
-            updateControlTransform(lane);
-            lane.pivotX = take.pivotX;
-            lane.pivotY = take.pivotY;
-            lane.playing = take.playing;
-            anchor(lane, time, 0);
+        for (Lane lane : lanes) {
+            Take take = takes[lane.index];
+            if (take != null) restoreTake(lane, take, time, 0, take.playing, take.group);
         }
         for (int group = 0; group < GROUPS; group++) {
-            GroupBlend saved = blends == null ? null : blends[group];
-            if (saved != null && saved.from != saved.to
-                    && canBlendLane(group, saved.from) && canBlendLane(group, saved.to)) {
-                groupBlends[group] = saved;
-            } else {
-                refreshGroupBlend(group);
-            }
+            setLoadedBlend(group, blends == null ? null : blends[group]);
         }
         for (Lane lane : lanes) updatePlayback(lane, time);
+    }
+
+    private void restoreTake(Lane lane, Take take, long time, int phase, boolean playing, int group) {
+        if (!lane.path.equals(take.path)) {
+            lane.path.clear();
+            lane.path.addAll(take.path);
+        }
+        lane.duration = take.duration;
+        lane.keys = take.keys;
+        lane.speed = take.speed;
+        lane.recordedBpm = take.recordedBpm;
+        lane.direction = take.direction;
+        lane.retrigger = take.retrigger;
+        lane.placement = take.placement;
+        if (!GestureAutomation.Take.sameEdit(lane.controls.snapshot(), take.controls)) {
+            lane.controls.load(take.controls, time);
+        }
+        if (!GestureAutomation.Take.sameEdit(lane.translation.snapshot(), take.translation)) {
+            lane.translation.load(take.translation, time);
+        }
+        lane.groupPose = take.groupPose;
+        lane.group = group;
+        updateControlTransform(lane);
+        lane.pivotX = take.pivotX;
+        lane.pivotY = take.pivotY;
+        lane.playing = playing;
+        anchor(lane, time, Math.min(phase, cycleLength(lane) - 1));
+    }
+
+    private void setLoadedBlend(int group, GroupBlend saved) {
+        if (saved != null && saved.from != saved.to
+                && canBlendLane(group, saved.from) && canBlendLane(group, saved.to)) {
+            groupBlends[group] = saved;
+        } else {
+            refreshGroupBlend(group);
+        }
     }
 
     static float controlScale(Lane lane) {

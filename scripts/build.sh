@@ -64,8 +64,8 @@ case "$VARIANT" in
                  "$APP_DIR/src/com/s3g/midixy/GestureActivity.java")
         APK_NAME=s3g-rout-thor.apk
         INCLUDE_ROUT_ICON=true
-        VERSION_CODE=30
-        VERSION_NAME=0.30
+        VERSION_CODE=34
+        VERSION_NAME=0.34
         ;;
     nout)
         NOUT_REPO="${NOUT_REPO_DIR:-$APP_DIR/../s3g-nout}"
@@ -98,7 +98,10 @@ if $INCLUDE_ROUT_ICON; then
               "$APP_DIR/src/com/s3g/midixy/RoutReverb.java"
               "$APP_DIR/src/com/s3g/midixy/RoutDrumBus.java"
               "$APP_DIR/src/com/s3g/midixy/RoutMixerControl.java"
+              "$APP_DIR/src/com/s3g/midixy/RoutMixerNavigation.java"
               "$APP_DIR/src/com/s3g/midixy/RoutMixerEq.java"
+              "$APP_DIR/src/com/s3g/midixy/RoutHistory.java"
+              "$APP_DIR/src/com/s3g/midixy/RoutClipboard.java"
               "$APP_DIR/src/com/s3g/midixy/RoutDialog.java"
               "$APP_DIR/src/com/s3g/midixy/RoutDrumSynth.java"
               "$APP_DIR/src/com/s3g/midixy/RoutNativeDrums.java"

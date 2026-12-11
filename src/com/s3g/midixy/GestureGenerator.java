@@ -54,6 +54,39 @@ final class GestureGenerator {
         }
     }
 
+    /** Closes straight edges at the supplied vertices. Two vertices make an out-and-back line. */
+    static ArrayList<GestureEngine.Sample> polygon(List<GestureEngine.Sample> vertices, int duration, float aspect) {
+        int count = vertices.size();
+        double[] distances = new double[count];
+        double perimeter = 0;
+        for (int i = 0; i < count; i++) {
+            GestureEngine.Sample a = vertices.get(i), b = vertices.get((i + 1) % count);
+            perimeter += Math.hypot((b.x - a.x) * aspect, b.y - a.y);
+            distances[i] = perimeter;
+        }
+
+        ArrayList<GestureEngine.Sample> result = new ArrayList<>();
+        GestureEngine.Sample first = vertices.get(0);
+        result.add(new GestureEngine.Sample(0, first.x, first.y, first.z, 0, 0));
+        int start = 0;
+        for (int i = 0; i < count; i++) {
+            GestureEngine.Sample a = vertices.get(i), b = vertices.get((i + 1) % count);
+            double fraction = perimeter == 0 ? (i + 1d) / count : distances[i] / perimeter;
+            int end = (int) Math.round(duration * fraction);
+            end = Math.max(start + 1, Math.min(end, duration - (count - i - 1)));
+            float speed = 1000f / (end - start);
+            float vx = (b.x - a.x) * speed, vy = (b.y - a.y) * speed;
+            for (int time = Math.min(start + 16, end); ; time = Math.min(time + 16, end)) {
+                float t = (float) (time - start) / (end - start);
+                result.add(new GestureEngine.Sample(time, mix(a.x, b.x, t), mix(a.y, b.y, t),
+                        mix(a.z, b.z, t), vx, vy));
+                if (time == end) break;
+            }
+            start = end;
+        }
+        return result;
+    }
+
     private static float spline(float a, float b, float c, float d, float t) {
         return b + .5f * t * ((c - a) + t * ((2 * a - 5 * b + 4 * c - d)
                 + t * (3 * b - a - 3 * c + d)));

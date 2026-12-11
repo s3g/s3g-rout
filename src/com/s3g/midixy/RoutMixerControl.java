@@ -151,6 +151,12 @@ final class RoutMixerControl extends View {
         invalidate();
     }
 
+    void adjustFromController(int change) {
+        setUserValue(value + change);
+    }
+
+    void finishControllerAdjustment() { changing = false; }
+
     private boolean adjust(int next) {
         changing = false;
         setUserValue(next);

@@ -1,5 +1,7 @@
 package com.s3g.midixy;
 
+import java.util.Arrays;
+
 /** Scale and editable pitch cells for one melodic bank. */
 final class RoutSynth {
     static final int REST = -1;
@@ -67,30 +69,47 @@ final class RoutSynth {
     }
 
     RoutSynth copy() {
-        RoutSynth copy = new RoutSynth();
-        copy.enabled = enabled;
-        copy.keyboard = keyboard;
-        copy.bankLevel = bankLevel;
-        System.arraycopy(grids, 0, copy.grids, 0, grids.length);
-        copy.root = root;
-        copy.scale = scale;
-        copy.octave = octave;
-        copy.octaves = octaves;
-        System.arraycopy(cellX, 0, copy.cellX, 0, FIELD_CELLS);
-        System.arraycopy(cellY, 0, copy.cellY, 0, FIELD_CELLS);
-        System.arraycopy(cellSize, 0, copy.cellSize, 0, FIELD_CELLS);
-        copy.aspect = aspect;
-        copy.output = output;
-        copy.muteMask = muteMask;
-        copy.soloMask = soloMask;
-        System.arraycopy(patches, 0, copy.patches, 0, patches.length);
-        System.arraycopy(soundNames, 0, copy.soundNames, 0, soundNames.length);
+        RoutSynth result = new RoutSynth();
+        result.applySettings(this);
+        return result;
+    }
+
+    boolean sameSettings(RoutSynth other) {
+        return other != null && enabled == other.enabled && keyboard == other.keyboard
+                && root == other.root && scale == other.scale && octave == other.octave && octaves == other.octaves
+                && output == other.output && bankLevel == other.bankLevel && muteMask == other.muteMask
+                && soloMask == other.soloMask && Arrays.equals(grids, other.grids)
+                && Arrays.equals(cellX, other.cellX) && Arrays.equals(cellY, other.cellY)
+                && Arrays.equals(cellSize, other.cellSize) && Arrays.deepEquals(mix, other.mix)
+                && Arrays.equals(equalizers, other.equalizers) && Arrays.equals(patches, other.patches)
+                && Arrays.equals(soundNames, other.soundNames);
+    }
+
+    void applySettings(RoutSynth source) {
+        if (keyboard != source.keyboard) nextKeyPath = -1;
+        enabled = source.enabled;
+        keyboard = source.keyboard;
+        bankLevel = source.bankLevel;
+        System.arraycopy(source.grids, 0, grids, 0, grids.length);
+        root = source.root;
+        scale = source.scale;
+        octave = source.octave;
+        octaves = source.octaves;
+        System.arraycopy(source.cellX, 0, cellX, 0, FIELD_CELLS);
+        System.arraycopy(source.cellY, 0, cellY, 0, FIELD_CELLS);
+        System.arraycopy(source.cellSize, 0, cellSize, 0, FIELD_CELLS);
+        geometryRevision++;
+        aspect = source.aspect;
+        output = source.output;
+        muteMask = source.muteMask;
+        soloMask = source.soloMask;
+        System.arraycopy(source.patches, 0, patches, 0, patches.length);
+        System.arraycopy(source.soundNames, 0, soundNames, 0, soundNames.length);
+        System.arraycopy(source.equalizers, 0, equalizers, 0, equalizers.length);
         for (int path = 0; path < mix.length; path++) {
-            System.arraycopy(mix[path], 0, copy.mix[path], 0, MIX.length);
-            copy.routes[path] = routes[path];
-            copy.equalizers[path] = equalizers[path];
+            System.arraycopy(source.mix[path], 0, mix[path], 0, MIX.length);
         }
-        return copy;
+        updateMix();
     }
 
     void setMix(int path, Mix parameter, int value) {

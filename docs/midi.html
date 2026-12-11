@@ -95,7 +95,7 @@
         <h2 id="note-banks">PERC and SYNTH notes</h2>
         <p>Choose <strong>PERC</strong> or <strong>SYNTH</strong> in the bank picker. Each note bank uses its odd channel, for example channel 1 for A and channel 3 for B. Only <strong>MIDI CC</strong> banks send the lane and spatial CC streams.</p>
         <p>For PERC, choose <strong>INTERNAL</strong>, <strong>MIDI NOTE</strong>, or <strong>BOTH</strong> in <strong>PERC → FX → OUTPUT</strong>. Set note assignments in <strong>SETUP → SETTINGS → PERC MIDI NOTES</strong>. Each node follows its General MIDI drum assignment with <strong>AUTO GM</strong> or can use any note number from 0 to 127. If a drum instrument requires channel 10, route the bank to that channel in your MIDI host.</p>
-        <p>For SYNTH, choose the output in <strong>SYNTH → FX → OUTPUT</strong>. In DRAW mode, crossing a pitch boundary changes the note and crossing into a rest sends Note Off. In KEYS mode, lifting the finger releases its held note. The bank and master levels control ROUT’s internal audio.</p>
+        <p>For SYNTH, choose the output in <strong>SYNTH → FX → OUTPUT</strong>. <strong>MIDI NOTE</strong> and <strong>BOTH</strong> send Note On with the strike velocity and Note Off on the bank’s odd channel. In DRAW mode, crossing a pitch boundary changes the note and crossing into a rest sends Note Off. In KEYS mode, lifting the finger releases its held note. The bank and master levels control ROUT’s internal audio.</p>
 
         <h2 id="lane-cc">Lane CC map</h2>
         <figure class="screen">
@@ -104,7 +104,7 @@
           </a>
           <figcaption>14-bit CC is enabled. CC ASSIGNMENTS opens the controller map for the selected format.</figcaption>
         </figure>
-        <p>In <strong>SETUP → SETTINGS</strong>, turn <strong>14-bit CC</strong> off to use one CC per control. Open <strong>CC ASSIGNMENTS</strong>, pick a lane, and edit its numbers. Use 0–119 or leave a field blank to disable it. Keep assignments unique across all six lanes. Tap <strong>DONE</strong>, then <strong>APPLY</strong>.</p>
+        <p>On the <strong>MIDI CC</strong> page, choose <strong>7-bit CC</strong> to use one CC per control. Open <strong>CC ASSIGNMENTS</strong>, pick a path, and edit its numbers. Use 0–119 or leave a field blank to disable it. Keep assignments unique across all six paths. Tap <strong>DONE</strong> to apply the map. Resolution, assignments, and spatial enable apply to all MIDI CC banks.</p>
         <p>With 14-bit CC enabled, the five continuous lane signals use automatic pairs on the bank’s lane channel. The low seven bits use CC MSB + 32. The monitor shows the two bytes as separate messages. In a host that reads the pairs separately, assemble the value as <code>(MSB × 128) + LSB</code>.</p>
         <div class="table-scroll"><table>
           <thead><tr><th scope="col">Signal</th><th scope="col">7-bit defaults</th><th scope="col">14-bit MSB / LSB</th></tr></thead>

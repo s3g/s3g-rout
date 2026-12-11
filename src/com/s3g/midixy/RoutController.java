@@ -3,6 +3,8 @@ package com.s3g.midixy;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Rect;
+import android.os.Handler;
+import android.os.Looper;
 import android.view.InputDevice;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
@@ -15,6 +17,8 @@ import java.util.List;
 
 /** Routes gamepad events from either THOR window into the lower console. */
 final class RoutController {
+    private static final int BANK_HOLD_MS = 360;
+
     final RoutCaptureControls.State capture = new RoutCaptureControls.State();
     private final GestureActivity owner;
     private final ViewGroup deck;
@@ -25,6 +29,10 @@ final class RoutController {
     private int hatX, hatY, lastDirection;
     private long lastDpad;
     private boolean lastFromHat;
+    private final Handler bankKeys = new Handler(Looper.getMainLooper());
+    private int bankShoulder;
+    private boolean bankHoldUsed;
+    private final Runnable jumpToUsedBank = this::skipEmptyBanks;
 
     RoutController(GestureActivity owner, ViewGroup deck) {
         this.owner = owner;
@@ -36,6 +44,10 @@ final class RoutController {
         if (!event.isFromSource(InputDevice.SOURCE_GAMEPAD)
                 && !event.isFromSource(InputDevice.SOURCE_DPAD)) return owner.soundPanelKey(event);
         capture.key(event);
+        if (isBankShoulder(code)) {
+            if (bankShoulder == code || !owner.soundPanelKey(event)) return bankKey(event);
+            return true;
+        }
         if (owner.soundPanelKey(event)) return true;
         boolean down = event.getAction() == KeyEvent.ACTION_DOWN;
         switch (code) {
@@ -47,11 +59,42 @@ final class RoutController {
                 return true;
             case KeyEvent.KEYCODE_BUTTON_SELECT:
             case KeyEvent.KEYCODE_DPAD_CENTER:
-                if (down && event.getRepeatCount() == 0) activate();
+                if (down && event.getRepeatCount() == 0) {
+                    if (owner.mixerPanelOpen()) owner.activateMixerFocus();
+                    else activate();
+                }
                 return true;
             default:
                 return owner.controllerButton(code, down && event.getRepeatCount() == 0);
         }
+    }
+
+    private static boolean isBankShoulder(int code) {
+        return code == KeyEvent.KEYCODE_BUTTON_L2 || code == KeyEvent.KEYCODE_BUTTON_R2;
+    }
+
+    private boolean bankKey(KeyEvent event) {
+        int code = event.getKeyCode();
+        if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
+            bankKeys.removeCallbacks(jumpToUsedBank);
+            bankShoulder = code;
+            bankHoldUsed = false;
+            bankKeys.postDelayed(jumpToUsedBank, BANK_HOLD_MS);
+        } else if (event.getAction() == KeyEvent.ACTION_UP && bankShoulder == code) {
+            bankKeys.removeCallbacks(jumpToUsedBank);
+            bankShoulder = 0;
+            if (!bankHoldUsed && !event.isCanceled()) {
+                owner.stepBank(code == KeyEvent.KEYCODE_BUTTON_L2 ? -1 : 1,
+                        event.getEventTime() - event.getDownTime() >= BANK_HOLD_MS);
+            }
+        }
+        return true;
+    }
+
+    private void skipEmptyBanks() {
+        if (bankShoulder == 0) return;
+        bankHoldUsed = true;
+        owner.stepBank(bankShoulder == KeyEvent.KEYCODE_BUTTON_L2 ? -1 : 1, true);
     }
 
     boolean motion(MotionEvent event) {
@@ -77,6 +120,9 @@ final class RoutController {
     }
 
     void reset() {
+        bankKeys.removeCallbacks(jumpToUsedBank);
+        bankShoulder = 0;
+        bankHoldUsed = false;
         clearFocus();
         hatX = hatY = lastDirection = 0;
         capture.clear();
@@ -133,6 +179,10 @@ final class RoutController {
         int dy = code == KeyEvent.KEYCODE_DPAD_UP ? -1 : code == KeyEvent.KEYCODE_DPAD_DOWN ? 1 : 0;
         if (owner.soundPanelOpen()) {
             owner.moveSoundPanel(dx, dy);
+            return;
+        }
+        if (owner.mixerPanelOpen()) {
+            owner.moveMixerFocus(dx, dy);
             return;
         }
         if (!selectable(focused)) {

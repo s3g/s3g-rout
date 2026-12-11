@@ -1,0 +1,275 @@
+package com.s3g.midixy;
+
+import android.media.AudioAttributes;
+import android.media.AudioFormat;
+import android.media.AudioManager;
+import android.media.AudioTrack;
+import android.media.AudioTimestamp;
+import android.os.Process;
+import android.util.Log;
+
+import java.io.File;
+import java.util.Comparator;
+import java.util.PriorityQueue;
+import java.util.concurrent.atomic.AtomicIntegerArray;
+import java.util.concurrent.atomic.AtomicReferenceArray;
+
+/** One low-latency stereo stream shared by the internal instruments. */
+final class RoutPercussionAudio {
+    private static final String TAG = "RoutPercussionAudio";
+    private static final int CHANNELS = 2, BLOCK = RoutPercussionMix.BLOCK, RATE = 48_000, MAX_PENDING = 2048;
+    private final Runnable reportFailure;
+    private final AtomicIntegerArray synthTargets = new AtomicIntegerArray(RoutSynthVoices.SLOTS);
+    private final AtomicReferenceArray<RoutPercussion.Route> synthRoutes =
+            new AtomicReferenceArray<>(RoutSynthVoices.SLOTS);
+    private final AtomicReferenceArray<RoutDrumPatch> synthPatches =
+            new AtomicReferenceArray<>(RoutSynthVoices.SLOTS);
+    private Worker worker;
+    private volatile float master = 1;
+    private int auditionPress;
+
+    private volatile EffectState effectState = new EffectState(RoutPercussionMix.Settings.DEFAULT,
+            RoutPercussion.DEFAULT_BPM);
+
+    private static final class EffectState {
+        final RoutPercussionMix.Settings settings;
+        final int bpm;
+
+        EffectState(RoutPercussionMix.Settings settings, int bpm) {
+            this.settings = settings;
+            this.bpm = bpm;
+        }
+    }
+
+    void configureEffects(RoutPercussionMix.Settings settings, int bpm) {
+        effectState = new EffectState(settings, bpm);
+    }
+
+    void setMaster(int level) { master = level * .01f; }
+
+    void synthPitch(int bank, int lane, int note, int velocity, float contact, RoutPercussion.Route route,
+                    RoutDrumPatch patch, int articulation) {
+        synthPitch(bank * GestureEngine.LANES + lane, note, velocity, contact, route, patch, articulation);
+    }
+
+    void previewSynth(RoutDrumPatch patch, int note) {
+        if (note != RoutSynth.REST) auditionPress = auditionPress % 1023 + 1;
+        synthPitch(RoutSynthVoices.PREVIEW, note, 104, .56f, null, patch, auditionPress);
+    }
+
+    private void synthPitch(int slot, int note, int velocity, float contact, RoutPercussion.Route route,
+                            RoutDrumPatch patch, int articulation) {
+        if (route != null && synthRoutes.get(slot) != route) synthRoutes.set(slot, route);
+        if (note != RoutSynth.REST && synthPatches.get(slot) != patch) synthPatches.set(slot, patch);
+        int previous = synthTargets.get(slot);
+        int target = RoutSynthVoices.target(previous, note, velocity, contact, articulation);
+        if (target != previous) synthTargets.set(slot, target);
+    }
+
+    RoutPercussionAudio(Runnable reportFailure) {
+        this.reportFailure = reportFailure;
+    }
+
+    void open(AudioManager manager) {
+        if (worker != null && worker.running) return;
+        worker = new Worker(burst(manager));
+        new Thread(worker, "ROUT PERC audio").start();
+    }
+
+    void close() {
+        if (worker != null) worker.running = false;
+        worker = null;
+    }
+
+    RoutWaveCapture record(File file, RoutWaveCapture.Result finished) {
+        Worker active = worker;
+        if (active == null || !active.running) return null;
+        RoutWaveCapture take = new RoutWaveCapture(file, BLOCK * CHANNELS, finished);
+        active.recording = take;
+        if (!active.running) take.stop();
+        return take;
+    }
+
+    void releaseRecording(RoutWaveCapture capture) {
+        Worker active = worker;
+        if (active != null && active.recording == capture) active.recording = null;
+    }
+
+    void strike(RoutPercussion.Hit hit) {
+        Worker active = worker;
+        if (active == null || !active.running) return;
+        synchronized (active.hits) {
+            if (active.hits.size() >= MAX_PENDING) active.hits.removeIf(next -> !next.valid());
+            if (active.hits.size() < MAX_PENDING) active.hits.add(hit);
+        }
+    }
+
+    void preview(RoutDrumPatch patch) {
+        Worker active = worker;
+        if (active != null && active.running) active.preview = new Preview(patch);
+    }
+
+    private static final class Preview {
+        final RoutDrumPatch patch;
+        Preview(RoutDrumPatch patch) { this.patch = patch; }
+    }
+
+    private static int burst(AudioManager manager) {
+        if (manager != null) {
+            try {
+                int frames = Integer.parseInt(manager.getProperty(AudioManager.PROPERTY_OUTPUT_FRAMES_PER_BUFFER));
+                if (frames > 0 && frames <= 2048) return frames;
+            } catch (NumberFormatException ignored) {}
+        }
+        return BLOCK;
+    }
+
+    private final class Worker implements Runnable {
+        final int burst;
+        Worker(int burst) { this.burst = burst; }
+
+        final PriorityQueue<RoutPercussion.Hit> hits =
+                new PriorityQueue<>(Comparator.comparingDouble(hit -> hit.at));
+        volatile boolean running = true;
+        volatile RoutWaveCapture recording;
+        volatile Preview preview;
+        private Preview lastPreview;
+
+        @Override public void run() {
+            try {
+                Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_AUDIO);
+                if (stream() && running && stream()) {
+                    throw new IllegalStateException("Audio output route disconnected twice");
+                }
+            } catch (RuntimeException | LinkageError error) {
+                if (running) {
+                    running = false;
+                    Log.e(TAG, "Percussion output stopped", error);
+                    reportFailure.run();
+                }
+            } finally {
+                running = false;
+                RoutWaveCapture take = recording;
+                if (take != null) take.stop();
+            }
+        }
+
+        private AudioTrack openTrack(int rate) {
+            AudioTrack track = new AudioTrack.Builder()
+                    .setAudioAttributes(new AudioAttributes.Builder()
+                            .setUsage(AudioAttributes.USAGE_MEDIA)
+                            .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())
+                    .setAudioFormat(new AudioFormat.Builder().setSampleRate(rate)
+                            .setChannelMask(AudioFormat.CHANNEL_OUT_STEREO)
+                            .setEncoding(AudioFormat.ENCODING_PCM_16BIT).build())
+                    .setBufferSizeInBytes(burst * 6 * CHANNELS * Short.BYTES)
+                    .setTransferMode(AudioTrack.MODE_STREAM)
+                    .setPerformanceMode(AudioTrack.PERFORMANCE_MODE_LOW_LATENCY).build();
+            if (track.getState() == AudioTrack.STATE_INITIALIZED) return track;
+            track.release();
+            throw new IllegalStateException("PCM16 stereo track not initialized");
+        }
+
+        // A dead stream can occur when Android changes output routes. Reopen once.
+        private boolean stream() {
+            AudioTrack track;
+            try {
+                track = openTrack(RATE);
+            } catch (IllegalArgumentException | IllegalStateException unavailable) {
+                int nativeRate = AudioTrack.getNativeOutputSampleRate(AudioManager.STREAM_MUSIC);
+                if (nativeRate <= 0 || nativeRate == RATE) throw unavailable;
+                track = openTrack(nativeRate);
+            }
+            try (RoutNativeDrums full = new RoutNativeDrums(track.getSampleRate(), RoutDrumSynth.VOICES + RoutSynthVoices.SLOTS)) {
+                int rate = track.getSampleRate();
+                int capacity = track.getBufferCapacityInFrames();
+                boolean fast = track.getPerformanceMode() == AudioTrack.PERFORMANCE_MODE_LOW_LATENCY;
+                int minimumBytes = AudioTrack.getMinBufferSize(rate, AudioFormat.CHANNEL_OUT_STEREO,
+                        AudioFormat.ENCODING_PCM_16BIT);
+                int initial = fast ? burst * 2 : Math.min(Math.max(BLOCK, minimumBytes / 4), burst * 5);
+                int queue = resize(track, Math.min(capacity, initial));
+                RoutDrumSynth synth = new RoutDrumSynth(rate, full, new RoutSynthVoices(rate, synthTargets, synthRoutes, synthPatches, full));
+                short[] wire = new short[BLOCK * CHANNELS];
+                float[] samples = new float[wire.length];
+                long submitted = 0;
+                while (submitted < queue && running) {
+                    int size = CHANNELS * Math.min(BLOCK, queue - (int) submitted);
+                    int count = track.write(wire, 0, size, AudioTrack.WRITE_NON_BLOCKING);
+                    if (count < 0) throw new IllegalStateException("PCM prime error " + count);
+                    if (count == 0) break;
+                    submitted += count / CHANNELS;
+                }
+                if (!running) return false;
+                track.play();
+                Log.i(TAG, "PCM16 " + rate + " Hz, " + BLOCK + " frame blocks, FAST=" + fast
+                        + ", queue=" + queue + ", capacity=" + capacity + ", prime=" + submitted);
+                AudioTimestamp stamp = new AudioTimestamp();
+                boolean timed = false;
+                int blocks = 0, lastUnderruns = 0;
+                while (running) {
+                    long readHead = Integer.toUnsignedLong(track.getPlaybackHeadPosition());
+                    long ahead = Math.min(capacity, (submitted - readHead) & 0xffffffffL);
+                    double now = System.nanoTime() * .000001;
+                    double start = now + ahead * 1000d / rate;
+                    if ((blocks & 15) == 0) timed = track.getTimestamp(stamp);
+                    if (timed) {
+                        double estimated = stamp.nanoTime * .000001 + (submitted - stamp.framePosition) * 1000d / rate;
+                        if (Math.abs(estimated - start) < 35) start = estimated;
+                    }
+                    int cursor = 0;
+                    synth.setMaster(master);
+                    EffectState effect = effectState;
+                    synth.configureEffects(effect.settings, effect.bpm);
+                    Preview request = preview;
+                    if (request != lastPreview) {
+                        synth.preview(request.patch);
+                        lastPreview = request;
+                    }
+                    while (cursor < BLOCK) {
+                        RoutPercussion.Hit hit = poll(start + BLOCK * 1000d / rate);
+                        if (hit == null) break;
+                        int offset = Math.max(cursor, Math.min(BLOCK - 1, (int) ((hit.at - start) * rate / 1000)));
+                        synth.render(samples, cursor, offset);
+                        if (hit.valid()) synth.strike(hit);
+                        cursor = offset;
+                    }
+                    synth.render(samples, cursor, BLOCK);
+                    for (int i = 0; i < wire.length; i++) wire[i] = (short) (samples[i] * 32767);
+                    RoutWaveCapture take = recording;
+                    int written = 0;
+                    while (running && written < wire.length) {
+                        int count = track.write(wire, written, wire.length - written, AudioTrack.WRITE_BLOCKING);
+                        if (count == AudioTrack.ERROR_DEAD_OBJECT) return true;
+                        if (count <= 0) throw new IllegalStateException("AudioTrack write error " + count);
+                        written += count;
+                        submitted += count / CHANNELS;
+                    }
+                    if (take != null) take.offer(wire, written - written % CHANNELS, rate);
+                    if ((++blocks & 63) == 0) {
+                        int underruns = track.getUnderrunCount();
+                        if (blocks > 256 && underruns > lastUnderruns && queue < capacity) {
+                            queue = resize(track, Math.min(capacity, queue + burst));
+                            Log.i(TAG, "Queue raised to " + queue + " frames after " + underruns + " underruns");
+                        }
+                        lastUnderruns = underruns;
+                    }
+                }
+                return false;
+            } finally {
+                track.release();
+            }
+        }
+
+        private int resize(AudioTrack track, int frames) {
+            int actual = track.setBufferSizeInFrames(frames);
+            return actual > 0 ? actual : track.getBufferSizeInFrames();
+        }
+
+        private RoutPercussion.Hit poll(double before) {
+            synchronized (hits) {
+                while (!hits.isEmpty() && !hits.peek().valid()) hits.remove();
+                return !hits.isEmpty() && hits.peek().at < before ? hits.remove() : null;
+            }
+        }
+    }
+}

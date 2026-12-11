@@ -20,6 +20,9 @@ final class GestureSpaceView extends View {
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path trace = new Path();
     private final Path shadow = new Path();
+    private final Path region = new Path();
+    private final Path strike = new Path();
+    private boolean help = true;
     private final float[] traceX = new float[TRACE_STEPS + 1];
     private final float[] traceY = new float[TRACE_STEPS + 1];
     private final float[] traceDepth = new float[TRACE_STEPS + 1];
@@ -27,10 +30,17 @@ final class GestureSpaceView extends View {
     private final float[] shadowY = new float[TRACE_STEPS + 1];
     private final float[] point = new float[3];
     private final float density;
-    private float yaw = (float) Math.toRadians(-38);
-    // Negative pitch places the camera above the Z plane in this projection.
-    private float pitch = (float) Math.toRadians(-38);
-    private float zoom = 1f;
+    private final RoutSpaceProjection camera = new RoutSpaceProjection();
+    private float zoom = 1f, viewScale, viewCenterY;
+    private static final float[] STRIKE_X = new float[RoutPercussionGeometry.CIRCLE_STEPS];
+    private static final float[] STRIKE_Y = new float[RoutPercussionGeometry.CIRCLE_STEPS];
+    static {
+        for (int i = 0; i < STRIKE_X.length; i++) {
+            double angle = i * (2 * Math.PI / STRIKE_X.length);
+            STRIKE_X[i] = (float) Math.cos(angle);
+            STRIKE_Y[i] = (float) Math.sin(angle);
+        }
+    }
     private float previousX, previousY, previousDistance;
     private int previousPointers;
     private int selected = -1;
@@ -52,6 +62,8 @@ final class GestureSpaceView extends View {
         invalidate();
     }
 
+    void setHelp(boolean enabled) { help = enabled; invalidate(); }
+
     void select(int lane) {
         selected = lane;
         invalidate();
@@ -59,7 +71,12 @@ final class GestureSpaceView extends View {
 
     @Override protected void onDraw(Canvas canvas) {
         canvas.drawColor(FIELD);
-        drawGrid(canvas);
+        boolean perc = engine.percussionMode();
+        camera.prepare();
+        viewScale = Math.min(getWidth(), getHeight()) * (perc ? .54f : .62f) * zoom;
+        viewCenterY = getHeight() * (perc ? .5f : .54f);
+        if (perc) drawPercussion(canvas);
+        else drawGrid(canvas);
         boolean hasPath = false;
         for (int i = 0; i < engine.lanes.length; i++) {
             GestureEngine.Lane lane = engine.lanes[i];
@@ -75,6 +92,76 @@ final class GestureSpaceView extends View {
         paint.setColor(GRID);
         canvas.drawRect(dp(.5f), dp(.5f), getWidth() - dp(.5f), getHeight() - dp(.5f), paint);
         paint.setStyle(Paint.Style.FILL);
+    }
+
+    private void drawPercussion(Canvas canvas) {
+        RoutPercussion kit = engine.percussion;
+        RoutPercussionGeometry geometry = kit.geometry;
+        geometry.update(kit);
+        long now = android.os.SystemClock.uptimeMillis();
+        float rx = RoutPercussion.RADIUS / kit.aspect, ry = RoutPercussion.RADIUS;
+        for (int pad = 0; pad < RoutPercussion.PADS; pad++) {
+            int count = geometry.count[pad];
+            if (count == 0) continue;
+            paint.setStrokeWidth(dp(.75f));
+            for (int plane = 0; plane <= 1; plane++) {
+                region.rewind();
+                for (int i = 0; i < count; i++) {
+                    float x = geometry.x[pad][i], y = geometry.y[pad][i];
+                    addPoint(region, i, x, y, plane);
+                    if (plane == 1) {
+                        paint.setStyle(Paint.Style.STROKE);
+                        paint.setColor(0x296c8181);
+                        line(canvas, x, y, 0, x, y, 1);
+                    }
+                }
+                region.close();
+                if (plane == 0) {
+                    paint.setStyle(Paint.Style.FILL);
+                    paint.setColor((pad & 1) == 0 ? 0x55424d4e : 0x55536061);
+                    canvas.drawPath(region, paint);
+                }
+                paint.setStyle(Paint.Style.STROKE);
+                paint.setColor(plane == 0 ? 0x947d8c8d : 0x477d8c8d);
+                canvas.drawPath(region, paint);
+            }
+
+            float phase = (float) (now - kit.flash[pad]);
+            int flash = kit.flash[pad] > 0 && phase >= 0 && phase < 230
+                    ? (int) (110 * (1 - phase / 230)) : 0;
+            for (int plane = 0; plane <= 1; plane++) {
+                strike.rewind();
+                for (int i = 0; i < RoutPercussionGeometry.CIRCLE_STEPS; i++) {
+                    float dx = STRIKE_X[i] * rx, dy = STRIKE_Y[i] * ry;
+                    float fraction = geometry.strikeFraction(pad, dx, dy);
+                    float x = kit.x[pad] + dx * fraction, y = kit.y[pad] + dy * fraction;
+                    addPoint(strike, i, x, y, plane);
+                    if (plane == 1 && i % 8 == 0) {
+                        paint.setColor(alpha(0xffe6eceb, 55 + flash / 2));
+                        line(canvas, x, y, 0, x, y, 1);
+                    }
+                }
+                strike.close();
+                paint.setStyle(Paint.Style.FILL);
+                paint.setColor(alpha(0xffe6eceb, (plane == 0 ? 60 : 22) + flash / 2));
+                canvas.drawPath(strike, paint);
+                paint.setStyle(Paint.Style.STROKE);
+                paint.setColor(alpha(0xffe6eceb, (plane == 0 ? 140 : 86) + flash));
+                canvas.drawPath(strike, paint);
+            }
+            paint.setStyle(Paint.Style.FILL);
+            paint.setTextAlign(Paint.Align.CENTER);
+            paint.setTextSize(dp(11));
+            paint.setColor(0xffe6eceb);
+            project(kit.x[pad], kit.y[pad], .04f, point);
+            canvas.drawText(RoutPercussion.nodeName(pad), point[0], point[1], paint);
+        }
+    }
+
+    private void addPoint(Path path, int index, float x, float y, float z) {
+        project(x, y, z, point);
+        if (index == 0) path.moveTo(point[0], point[1]);
+        else path.lineTo(point[0], point[1]);
     }
 
     private void drawGrid(Canvas canvas) {
@@ -167,8 +254,8 @@ final class GestureSpaceView extends View {
         paint.setTextAlign(Paint.Align.CENTER);
         paint.setTextSize(dp(12));
         paint.setColor(MUTED);
-        canvas.drawText("Drag to orbit  ·  Pinch to zoom", getWidth() * .5f, dp(20), paint);
-        if (!hasPath) {
+        if (help) canvas.drawText("Drag to orbit  ·  Pinch to zoom", getWidth() * .5f, dp(20), paint);
+        if (help && !hasPath && !engine.percussionMode()) {
             paint.setTextSize(dp(15));
             canvas.drawText("Record a path in Field", getWidth() * .5f, getHeight() * .5f, paint);
         }
@@ -192,20 +279,9 @@ final class GestureSpaceView extends View {
     }
 
     private void project(float x, float y, float z, float[] output) {
-        x -= .5f;
-        y -= .5f;
-        z -= .5f;
-        float cosYaw = (float) Math.cos(yaw), sinYaw = (float) Math.sin(yaw);
-        float side = cosYaw * x - sinYaw * y;
-        float forward = sinYaw * x + cosYaw * y;
-        float cosPitch = (float) Math.cos(pitch), sinPitch = (float) Math.sin(pitch);
-        float vertical = cosPitch * z + sinPitch * forward;
-        float depth = cosPitch * forward - sinPitch * z;
-        float perspective = 3f / (3.2f - depth);
-        float scale = Math.min(getWidth(), getHeight()) * .62f * zoom * perspective;
-        output[0] = getWidth() * .5f + side * scale;
-        output[1] = getHeight() * .54f - vertical * scale;
-        output[2] = depth;
+        camera.project(x, y, z, output);
+        output[0] = getWidth() * .5f + output[0] * viewScale;
+        output[1] = viewCenterY + output[1] * viewScale;
     }
 
     @Override public boolean onTouchEvent(MotionEvent event) {
@@ -227,9 +303,8 @@ final class GestureSpaceView extends View {
             float distance = count >= 2 ? distance(event, 0, 1) : 0;
             if (count == previousPointers) {
                 float dx = centerX - previousX, dy = centerY - previousY;
-                yaw += dx * (float) Math.PI * 1.4f / Math.max(1, getWidth());
-                pitch = bounded(pitch - dy * (float) Math.PI / Math.max(1, getHeight()),
-                        (float) Math.toRadians(-82), (float) Math.toRadians(82));
+                camera.orbit(dx * (float) Math.PI * 1.4f / Math.max(1, getWidth()),
+                        -dy * (float) Math.PI / Math.max(1, getHeight()));
                 if (count >= 2 && previousDistance > 0 && distance > 0) {
                     zoom = bounded(zoom * distance / previousDistance, .55f, 2.2f);
                 }

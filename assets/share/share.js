@@ -94,7 +94,7 @@ async function refresh() {
   const [writable, ...rows] = (await request("/files")).split("\n");
   linked = writable === "1";
   byId("folder").textContent = linked
-    ? "Send .routproject backups and MP4 recordings."
+    ? "Send .routproject backups and WAV or MP4 recordings."
     : "Choose a ROUT folder on the Thor to receive files.";
   const files = rows.map(row => {
     const [id, bytes] = row.split("\t");

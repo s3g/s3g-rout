@@ -6,11 +6,18 @@ import android.graphics.Typeface;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.InsetDrawable;
 import android.graphics.drawable.LayerDrawable;
 import android.graphics.drawable.StateListDrawable;
+import android.text.TextUtils;
 import android.util.TypedValue;
 import android.view.Gravity;
+import android.view.inputmethod.EditorInfo;
 import android.widget.Button;
+import android.widget.CheckBox;
+import android.widget.EditText;
+import android.widget.ListView;
+import android.widget.TextView;
 
 final class PanelStyle {
     static final int BACK = 0xff131614, PANEL = 0xff1d231e, LINE = 0xff3a453b;
@@ -25,10 +32,13 @@ final class PanelStyle {
         return regular;
     }
 
+    private static Typeface medium(Context context) {
+        if (medium == null) medium = Typeface.createFromAsset(context.getAssets(), "fonts/IBMPlexMono-Medium.ttf");
+        return medium;
+    }
+
     static void typography(Button button) {
-        if (medium == null)
-            medium = Typeface.createFromAsset(button.getContext().getAssets(), "fonts/IBMPlexMono-Medium.ttf");
-        button.setTypeface(medium);
+        button.setTypeface(medium(button.getContext()));
         button.setIncludeFontPadding(false);
         button.setSingleLine();
         button.setAllCaps(true);
@@ -55,6 +65,103 @@ final class PanelStyle {
         button.setBackground(states);
         button.setTextColor(colors(selected ? accent : DIM));
         button.setSelected(selected);
+    }
+
+    static void menuText(TextView view, boolean plex, boolean emphasized) {
+        Context context = view.getContext();
+        view.setTypeface(plex ? (emphasized ? medium(context) : regular(context))
+                : Typeface.create(Typeface.MONOSPACE, emphasized ? Typeface.BOLD : Typeface.NORMAL));
+        view.setTextSize(14);
+        view.setTextColor(TEXT);
+        view.setIncludeFontPadding(false);
+    }
+
+    static void menuButton(Button button, boolean plex, boolean primary) {
+        Context context = button.getContext();
+        menuText(button, plex, true);
+        button.setStateListAnimator(null);
+        button.setBackgroundTintList(null);
+        button.setAllCaps(true);
+        button.setMaxLines(2);
+        button.setMinWidth(0);
+        button.setMinimumWidth(0);
+        button.setMinimumHeight(dp(context, 46));
+        button.setMinHeight(dp(context, 46));
+        button.setPadding(dp(context, 8), dp(context, 6), dp(context, 8), dp(context, 6));
+        StateListDrawable states = new StateListDrawable();
+        states.addState(new int[]{android.R.attr.state_pressed},
+                menuSurface(context, primary ? 0xffbdd190 : ACTIVE_PANEL, ACCENT));
+        states.addState(new int[]{android.R.attr.state_focused},
+                menuSurface(context, primary ? ACCENT : ACTIVE_PANEL, ACCENT));
+        states.addState(new int[0], menuSurface(context, primary ? ACCENT : PANEL, primary ? ACCENT : LINE));
+        button.setBackground(states);
+        button.setTextColor(colors(primary ? BACK : TEXT));
+    }
+
+    static void menuInput(EditText input, boolean plex) {
+        Context context = input.getContext();
+        menuText(input, plex, false);
+        input.setHintTextColor(DIM);
+        input.setBackgroundTintList(null);
+        StateListDrawable states = new StateListDrawable();
+        states.addState(new int[]{android.R.attr.state_focused}, menuSurface(context, BACK, ACCENT));
+        states.addState(new int[0], menuSurface(context, BACK, LINE));
+        input.setBackground(states);
+        input.setMinimumHeight(dp(context, 44));
+        input.setPadding(dp(context, 10), dp(context, 6), dp(context, 10), dp(context, 6));
+        input.setImeOptions(input.getImeOptions() | EditorInfo.IME_FLAG_NO_EXTRACT_UI
+                | EditorInfo.IME_FLAG_NO_FULLSCREEN);
+    }
+
+    static void menuRow(TextView row, boolean plex) {
+        Context context = row.getContext();
+        menuText(row, plex, false);
+        row.setSingleLine(true);
+        row.setEllipsize(TextUtils.TruncateAt.END);
+        row.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+        row.setMinimumHeight(dp(context, 46));
+        row.setPaddingRelative(dp(context, 12), 0, dp(context, 12), 0);
+        StateListDrawable states = new StateListDrawable();
+        states.addState(new int[]{android.R.attr.state_pressed}, new ColorDrawable(ACTIVE_PANEL));
+        states.addState(new int[]{android.R.attr.state_selected}, menuSurface(context, ACTIVE_PANEL, ACCENT));
+        states.addState(new int[]{android.R.attr.state_activated}, new ColorDrawable(ACTIVE_PANEL));
+        states.addState(new int[0], new ColorDrawable(PANEL));
+        row.setBackground(states);
+    }
+
+    static void menuList(ListView list) {
+        list.setDivider(new ColorDrawable(LINE));
+        list.setDividerHeight(dp(list.getContext(), 1));
+        list.setSelector(new ColorDrawable(ACTIVE_PANEL));
+        list.setCacheColorHint(0);
+    }
+
+    static Drawable menuCheck(Context context) {
+        StateListDrawable mark = new StateListDrawable();
+        GradientDrawable checked = menuSurface(context, ACCENT, ACCENT);
+        GradientDrawable clear = menuSurface(context, BACK, DIM);
+        checked.setSize(dp(context, 12), dp(context, 12));
+        clear.setSize(dp(context, 12), dp(context, 12));
+        mark.addState(new int[]{android.R.attr.state_checked}, checked);
+        mark.addState(new int[0], clear);
+        return mark;
+    }
+
+    static void menuToggle(CheckBox box, boolean plex) {
+        menuText(box, plex, false);
+        box.setButtonTintList(null);
+        Context context = box.getContext();
+        box.setButtonDrawable(new InsetDrawable(menuCheck(context), dp(context, 10), 0, dp(context, 10), 0));
+        box.setPadding(0, 0, 0, 0);
+        box.setBackground(new ColorDrawable(PANEL));
+    }
+
+    static GradientDrawable menuSurface(Context context, int fill, int border) {
+        return outline(fill, border, dp(context, 1));
+    }
+
+    static int dp(Context context, int dp) {
+        return Math.max(1, Math.round(dp * context.getResources().getDisplayMetrics().density));
     }
 
     private static ColorStateList colors(int ink) {

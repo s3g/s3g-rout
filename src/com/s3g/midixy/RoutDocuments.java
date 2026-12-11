@@ -10,6 +10,7 @@ import java.io.FileInputStream;
 import java.io.InputStream;
 import java.io.IOException;
 import java.io.OutputStream;
+import java.util.Locale;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -111,10 +112,12 @@ final class RoutDocuments {
         }
     }
 
-    String receive(String name, long length, InputStream input, boolean video) throws IOException {
-        Uri destination = video ? directory(RECORDINGS, true) : root;
+    String receive(String name, long length, InputStream input, boolean recording) throws IOException {
+        Uri destination = recording ? directory(RECORDINGS, true) : root;
+        String mime = !recording ? "application/octet-stream"
+                : name.toLowerCase(Locale.ROOT).endsWith(".wav") ? "audio/wav" : "video/mp4";
         Uri partial = DocumentsContract.createDocument(resolver, destination,
-                video ? "video/mp4" : "application/octet-stream", ".rout-" + UUID.randomUUID() + ".partial");
+                mime, ".rout-" + UUID.randomUUID() + ".partial");
         if (partial == null) throw new IOException("Cannot create the file");
         Uri complete;
         try {

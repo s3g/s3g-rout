@@ -25,6 +25,7 @@ case "$VARIANT" in
                  "$APP_DIR/src/com/s3g/midixy/GestureGroupMotion.java"
                  "$APP_DIR/src/com/s3g/midixy/GestureRingsView.java"
                  "$APP_DIR/src/com/s3g/midixy/GestureSpaceView.java"
+                 "$APP_DIR/src/com/s3g/midixy/RoutSpaceProjection.java"
                  "$APP_DIR/src/com/s3g/midixy/GestureMidiMap.java"
                  "$APP_DIR/src/com/s3g/midixy/GestureScenes.java"
                  "$APP_DIR/src/com/s3g/midixy/RoutSceneLibrary.java"
@@ -51,6 +52,7 @@ case "$VARIANT" in
                  "$APP_DIR/src/com/s3g/midixy/GestureGroupMotion.java"
                  "$APP_DIR/src/com/s3g/midixy/GestureRingsView.java"
                  "$APP_DIR/src/com/s3g/midixy/GestureSpaceView.java"
+                 "$APP_DIR/src/com/s3g/midixy/RoutSpaceProjection.java"
                  "$APP_DIR/src/com/s3g/midixy/GestureMidiMap.java"
                  "$APP_DIR/src/com/s3g/midixy/GestureScenes.java"
                  "$APP_DIR/src/com/s3g/midixy/RoutSceneLibrary.java"
@@ -62,8 +64,8 @@ case "$VARIANT" in
                  "$APP_DIR/src/com/s3g/midixy/GestureActivity.java")
         APK_NAME=s3g-rout-thor.apk
         INCLUDE_ROUT_ICON=true
-        VERSION_CODE=21
-        VERSION_NAME=0.21
+        VERSION_CODE=30
+        VERSION_NAME=0.30
         ;;
     nout)
         NOUT_REPO="${NOUT_REPO_DIR:-$APP_DIR/../s3g-nout}"
@@ -80,7 +82,39 @@ case "$VARIANT" in
 esac
 
 if $INCLUDE_ROUT_ICON; then
-    SOURCES+=("$APP_DIR/src/com/s3g/midixy/RoutCaptureControls.java"
+    SOURCES+=("$APP_DIR/src/com/s3g/midixy/RoutMidiNotes.java"
+              "$APP_DIR/src/com/s3g/midixy/LowformPatch.java"
+              "$APP_DIR/src/com/s3g/midixy/RoutSynthPresets.java"
+              "$APP_DIR/src/com/s3g/midixy/RoutSynth.java"
+              "$APP_DIR/src/com/s3g/midixy/RoutSynthVoices.java" \
+              "$APP_DIR/src/com/s3g/midixy/RoutSynthField.java"
+              "$APP_DIR/src/com/s3g/midixy/RoutSynthGeometry.java"
+              "$APP_DIR/src/com/s3g/midixy/RoutVoronoi.java"
+              "$APP_DIR/src/com/s3g/midixy/RoutPercussion.java"
+              "$APP_DIR/src/com/s3g/midixy/RoutPercussionAudio.java"
+              "$APP_DIR/src/com/s3g/midixy/RoutPercussionField.java"
+              "$APP_DIR/src/com/s3g/midixy/RoutPercussionMix.java"
+              "$APP_DIR/src/com/s3g/midixy/RoutWaveCapture.java"
+              "$APP_DIR/src/com/s3g/midixy/RoutReverb.java"
+              "$APP_DIR/src/com/s3g/midixy/RoutDrumBus.java"
+              "$APP_DIR/src/com/s3g/midixy/RoutMixerControl.java"
+              "$APP_DIR/src/com/s3g/midixy/RoutMixerEq.java"
+              "$APP_DIR/src/com/s3g/midixy/RoutDialog.java"
+              "$APP_DIR/src/com/s3g/midixy/RoutDrumSynth.java"
+              "$APP_DIR/src/com/s3g/midixy/RoutNativeDrums.java"
+              "$APP_DIR/src/com/s3g/midixy/TonePages.java"
+              "$APP_DIR/src/com/s3g/midixy/FullFmPatch.java"
+              "$APP_DIR/src/com/s3g/midixy/FullResonPatch.java"
+              "$APP_DIR/src/com/s3g/midixy/FullTablePatch.java"
+              "$APP_DIR/src/com/s3g/midixy/FullNoisePatch.java"
+              "$APP_DIR/src/com/s3g/midixy/RoutDrumPatch.java"
+              "$APP_DIR/src/com/s3g/midixy/RoutDrumPresets.java"
+              "$APP_DIR/src/com/s3g/midixy/RoutDrumFactory.java"
+              "$APP_DIR/src/com/s3g/midixy/RoutSoundBrowser.java"
+              "$APP_DIR/src/com/s3g/midixy/RoutDrumEditor.java"
+              "$APP_DIR/src/com/s3g/midixy/RoutPercussionGeometry.java"
+              "$APP_DIR/src/com/s3g/midixy/RoutSceneChain.java"
+              "$APP_DIR/src/com/s3g/midixy/RoutCaptureControls.java"
               "$APP_DIR/src/com/s3g/midixy/RoutController.java"
               "$APP_DIR/src/com/s3g/midixy/RoutScreenVideo.java"
               "$APP_DIR/src/com/s3g/midixy/RoutTransferLibrary.java"
@@ -117,8 +151,28 @@ STAGING="$(mktemp -d "$BUILD_DIR/staging.XXXXXXXX")"
 trap 'rm -r -- "$STAGING"' EXIT
 mkdir -p "$STAGING/classes" "$STAGING/dex" "$STAGING/assets/licenses"
 cp "$APP_DIR/LICENSE" "$STAGING/assets/licenses/ROUT-BSD-3-Clause.txt"
+if $INCLUDE_ROUT_ICON; then
+    cp "$APP_DIR/assets/licenses/Thru-Reverb-LICENSE.txt" "$STAGING/assets/licenses/"
+fi
 if $INCLUDE_FONTS; then
     cp -R "$APP_DIR/assets/fonts" "$APP_DIR/assets/share" "$STAGING/assets/"
+fi
+
+if $INCLUDE_SHIZUKU; then
+    rout_ndk="${ROUT_NDK_ROOT:-$SDK_ROOT/ndk/${ROUT_NDK_VERSION:-30.0.16248370}}"
+    ndk_compilers=("$rout_ndk"/toolchains/llvm/prebuilt/*/bin/aarch64-linux-android26-clang++(N))
+    if (( ${#ndk_compilers} != 1 )); then
+        print -u2 "Install the Android NDK or set ROUT_NDK_ROOT to the selected NDK."
+        exit 1
+    fi
+    mkdir -p "$STAGING/lib/arm64-v8a"
+    "${ndk_compilers[1]}" -std=c++17 -O3 -shared -static-libstdc++ -fvisibility=hidden \
+        -Wl,-z,max-page-size=16384 -o "$STAGING/lib/arm64-v8a/librout_drums.so" \
+        "$APP_DIR/native/RoutNativeDrums.cpp"
+    "${ndk_compilers[1]:h}/llvm-strip" --strip-unneeded "$STAGING/lib/arm64-v8a/librout_drums.so"
+    if [[ -f "$rout_ndk/NOTICE.toolchain" ]]; then
+        cp "$rout_ndk/NOTICE.toolchain" "$STAGING/assets/licenses/Android-NDK-NOTICE.toolchain.txt"
+    fi
 fi
 
 compile_path="$ANDROID_JAR"
@@ -178,6 +232,9 @@ fi
 
 cp "$STAGING/base.apk" "$STAGING/with-dex.apk"
 zip -q -j "$STAGING/with-dex.apk" "$STAGING/dex/classes.dex"
+if $INCLUDE_SHIZUKU; then
+    (cd "$STAGING" && zip -q with-dex.apk lib/arm64-v8a/librout_drums.so)
+fi
 "$BUILD_TOOLS/zipalign" -f -p 4 \
     "$STAGING/with-dex.apk" "$STAGING/aligned.apk"
 

@@ -34,8 +34,9 @@ final class RoutController {
     boolean key(KeyEvent event) {
         int code = event.getKeyCode();
         if (!event.isFromSource(InputDevice.SOURCE_GAMEPAD)
-                && !event.isFromSource(InputDevice.SOURCE_DPAD)) return false;
+                && !event.isFromSource(InputDevice.SOURCE_DPAD)) return owner.soundPanelKey(event);
         capture.key(event);
+        if (owner.soundPanelKey(event)) return true;
         boolean down = event.getAction() == KeyEvent.ACTION_DOWN;
         switch (code) {
             case KeyEvent.KEYCODE_DPAD_LEFT:
@@ -71,7 +72,7 @@ final class RoutController {
         if (hy != 0 && hy != hatY) navigate(hy < 0 ? KeyEvent.KEYCODE_DPAD_UP : KeyEvent.KEYCODE_DPAD_DOWN, time, true);
         hatX = hx;
         hatY = hy;
-        owner.controllerSticks(x, rightX, rightY);
+        if (!owner.soundPanelOpen()) owner.controllerSticks(x, rightX, rightY);
         return true;
     }
 
@@ -128,13 +129,17 @@ final class RoutController {
         lastDirection = code;
         lastDpad = time;
         lastFromHat = fromHat;
+        int dx = code == KeyEvent.KEYCODE_DPAD_LEFT ? -1 : code == KeyEvent.KEYCODE_DPAD_RIGHT ? 1 : 0;
+        int dy = code == KeyEvent.KEYCODE_DPAD_UP ? -1 : code == KeyEvent.KEYCODE_DPAD_DOWN ? 1 : 0;
+        if (owner.soundPanelOpen()) {
+            owner.moveSoundPanel(dx, dy);
+            return;
+        }
         if (!selectable(focused)) {
             View first = owner.controllerDefaultFocus();
             if (selectable(first)) highlight(first, false);
             return;
         }
-        int dx = code == KeyEvent.KEYCODE_DPAD_LEFT ? -1 : code == KeyEvent.KEYCODE_DPAD_RIGHT ? 1 : 0;
-        int dy = code == KeyEvent.KEYCODE_DPAD_UP ? -1 : code == KeyEvent.KEYCODE_DPAD_DOWN ? 1 : 0;
         if (adjustSlider && dx != 0) {
             // SeekBar dispatches this as a user change, just as it would with system focus.
             focused.onKeyDown(code, new KeyEvent(KeyEvent.ACTION_DOWN, code));

@@ -86,7 +86,8 @@ final class GestureEngine {
 
     static final class Take {
         final ArrayList<Sample> path;
-        final int duration;
+        final int duration, recordedBpm;
+        final List<RoutSynth.Key> keys;
         final float speed, pivotX, pivotY;
         final Direction direction;
         final boolean retrigger, playing;
@@ -110,7 +111,24 @@ final class GestureEngine {
         Take(ArrayList<Sample> path, int duration, float speed, Direction direction, boolean retrigger,
              Placement placement, boolean playing, GestureAutomation.Take controls,
              GestureAutomation.Take translation, Placement groupPose, int group) {
+            this(path, duration, speed, direction, retrigger, placement, playing, controls,
+                    translation, groupPose, group, RoutPercussion.DEFAULT_BPM);
+        }
+
+        Take(ArrayList<Sample> path, int duration, float speed, Direction direction, boolean retrigger,
+             Placement placement, boolean playing, GestureAutomation.Take controls,
+             GestureAutomation.Take translation, Placement groupPose, int group, int recordedBpm) {
+            this(path, duration, speed, direction, retrigger, placement, playing, controls,
+                    translation, groupPose, group, recordedBpm, null);
+        }
+
+        Take(ArrayList<Sample> path, int duration, float speed, Direction direction, boolean retrigger,
+             Placement placement, boolean playing, GestureAutomation.Take controls,
+             GestureAutomation.Take translation, Placement groupPose, int group, int recordedBpm,
+             List<RoutSynth.Key> keys) {
             this.path = new ArrayList<>(path);
+            this.keys = keys == null ? null : new ArrayList<>(keys);
+            this.recordedBpm = recordedBpm;
             this.duration = duration;
             this.speed = speed;
             this.direction = direction;
@@ -156,6 +174,7 @@ final class GestureEngine {
     }
 
     static final class Lane {
+        final int index;
         final ArrayList<Sample> path = new ArrayList<>();
         final GestureAutomation controls = new GestureAutomation(true);
         final GestureAutomation translation = new GestureAutomation(false);
@@ -174,6 +193,20 @@ final class GestureEngine {
         long playStart;
         long lastContact;
         int duration;
+        int recordedBpm = RoutPercussion.DEFAULT_BPM;
+        long synthPulse = Long.MIN_VALUE;
+        int gridNote = RoutSynth.REST, gridVelocity;
+        int entryNote = RoutSynth.REST, entryVelocity;
+        int keyNote = RoutSynth.REST, keyVelocity, keyPress;
+        Sample keyStrike;
+        List<RoutSynth.Key> keys;
+        ArrayList<RoutSynth.Key> recordedKeys;
+        RoutSynth.Key playingKey;
+        long keyCycle;
+
+        int articulation() { return keyNote == RoutSynth.REST && playingKey == null ? 0 : keyPress; }
+        void articulateKey() { keyPress = keyPress % 1023 + 1; }
+        final RoutPercussion.Contact percussionContact = new RoutPercussion.Contact();
         int phase;
         int startPhase;
         float speed = 1f;
@@ -194,7 +227,8 @@ final class GestureEngine {
             liveOffsetTime = -1;
         }
 
-        Lane() {
+        Lane(int index) {
+            this.index = index;
             Arrays.fill(sent, -1);
         }
     }
@@ -203,6 +237,11 @@ final class GestureEngine {
     final GestureGroupMotion[] groupMotions = new GestureGroupMotion[GROUPS];
     private final GroupBlend[] groupBlends = new GroupBlend[GROUPS];
     int activeGroup;
+    RoutPercussion percussion;
+    RoutSynth synth;
+    private long keyCaptureStart = -1;
+    private int keyCaptureBpm;
+    final RoutPercussion.Clock percussionClock;
     private final int laneStatus, spatialStatus;
     private boolean analysisEnabled;
     private boolean muteAnalysis;
@@ -211,11 +250,14 @@ final class GestureEngine {
 
     GestureEngine() { this(0); }
 
-    GestureEngine(int bank) {
+    GestureEngine(int bank) { this(bank, new RoutPercussion.Clock()); }
+
+    GestureEngine(int bank, RoutPercussion.Clock clock) {
+        percussionClock = clock;
         if (bank < 0 || bank >= MIDI_BANKS) throw new IllegalArgumentException("Invalid MIDI bank");
         laneStatus = 0xb0 + 2 * bank;
         spatialStatus = laneStatus + 1;
-        for (int i = 0; i < lanes.length; i++) lanes[i] = new Lane();
+        for (int i = 0; i < lanes.length; i++) lanes[i] = new Lane(i);
         for (int i = 0; i < GROUPS; i++) {
             groupMotions[i] = new GestureGroupMotion();
             groupBlends[i] = new GroupBlend(NO_LANE, NO_LANE, 0);
@@ -240,6 +282,7 @@ final class GestureEngine {
         }
         lane.path.clear();
         startContact(lane, id, capture, time, x, y, z);
+        lane.recordedBpm = noteMode() ? percussionClock.bpm : RoutPercussion.DEFAULT_BPM;
         lane.path.add(lane.current);
         return lane;
     }
@@ -258,6 +301,7 @@ final class GestureEngine {
         lane.path.clear();
         lane.path.addAll(GestureGenerator.path(anchors, clamp(wander), seed, duration));
         lane.duration = duration;
+        lane.recordedBpm = noteMode() ? percussionClock.bpm : RoutPercussion.DEFAULT_BPM;
         lane.pivotX = pivot(lane.path, true);
         lane.pivotY = pivot(lane.path, false);
         lane.retrigger = false;
@@ -279,9 +323,112 @@ final class GestureEngine {
         return added;
     }
 
+    Lane beginSynthKey(int preferred, int id, boolean capture, long time, float x, float y, float z) {
+        if (!synthMode() || !synth.keyboard || laneForPointer(id) != null) return null;
+        int note = synth.noteAt(x, y);
+        if (note == RoutSynth.REST) return null;
+        Lane lane = keyboardLane(preferred, capture);
+        if (lane == null) return null;
+        if (capture && keyCaptureStart < 0) {
+            keyCaptureStart = time;
+            keyCaptureBpm = percussionClock.bpm;
+        }
+        lane.overriding = lane.duration > 0;
+        if (!lane.overriding && !capture) lane.path.clear();
+        startContact(lane, id, capture, time, x, y, z);
+        lane.playingKey = null;
+        lane.keyNote = note;
+        lane.keyStrike = lane.current;
+        lane.keyVelocity = synth.velocity(lane.current);
+        lane.articulateKey();
+        synth.nextKeyPath = (lane.index + 1) % lanes.length;
+        return lane;
+    }
+
+    private Lane keyboardLane(int preferred, boolean capture) {
+        Lane playing = null;
+        int first = synth.nextKeyPath < 0 ? Math.max(0, preferred) : synth.nextKeyPath;
+        for (int i = 0; i < lanes.length; i++) {
+            Lane lane = lanes[(first + i) % lanes.length];
+            if (lane.pointer >= 0 || lane.scrubPointer >= 0 || !capture && !synth.audible(lane.index)) continue;
+            if (capture) {
+                if (lane.duration == 0
+                        && (lane.recordedKeys == null || lane.recordedKeys.size() < RoutSynth.MAX_KEY_NOTES)) return lane;
+            } else if (!lane.playing) {
+                return lane;
+            } else if (playing == null) {
+                playing = lane;
+            }
+        }
+        return playing;
+    }
+
+    boolean capturingSynthKeys() { return keyCaptureStart >= 0; }
+
+    boolean keyCaptureLimitReached(long time) {
+        return capturingSynthKeys() && time - keyCaptureStart >= MAX_CAPTURE_MS;
+    }
+
+    /** Commit each used path on the same clock, including any silence after the final release. */
+    int finishSynthKeys(long time, boolean play) {
+        if (!capturingSynthKeys()) return 0;
+        long end = Math.min(time, keyCaptureStart + MAX_CAPTURE_MS);
+        int duration = (int) Math.max(MIN_CAPTURE_MS, end - keyCaptureStart);
+        int committed = 0;
+        for (Lane lane : lanes) {
+            if (lane.capturing && lane.keyNote != RoutSynth.REST) end(lane, end, true);
+            List<RoutSynth.Key> keys = lane.recordedKeys;
+            if (keys != null && !keys.isEmpty()) duration = Math.max(duration, keys.get(keys.size() - 1).end);
+        }
+        for (Lane lane : lanes) {
+            List<RoutSynth.Key> keys = lane.recordedKeys;
+            lane.recordedKeys = null;
+            if (keys == null || keys.isEmpty()) continue;
+            lane.keys = keys;
+            lane.path.clear();
+            Sample first = keys.get(0).strike;
+            if (first.time > 0) lane.path.add(new Sample(0, first.x, first.y, first.z, 0, 0));
+            for (RoutSynth.Key key : keys) lane.path.add(key.strike);
+            lane.duration = duration;
+            lane.recordedBpm = keyCaptureBpm;
+            lane.pivotX = pivot(lane.path, true);
+            lane.pivotY = pivot(lane.path, false);
+            lane.playing = play;
+            anchor(lane, time, 0);
+            updatePlayback(lane, time);
+            committed |= 1 << lane.index;
+        }
+        keyCaptureStart = -1;
+        return committed;
+    }
+
+    private void endSynthKey(Lane lane, long time, boolean keepCapture) {
+        if (lane.capturing && keepCapture) {
+            int start = (int) Math.min(MAX_CAPTURE_MS, lane.touchStart - keyCaptureStart);
+            int end = (int) Math.min(MAX_CAPTURE_MS, Math.max(start + 1L, time - keyCaptureStart));
+            if (lane.recordedKeys == null) lane.recordedKeys = new ArrayList<>();
+            List<RoutSynth.Key> keys = lane.recordedKeys;
+            if (!keys.isEmpty()) start = Math.max(start, keys.get(keys.size() - 1).end);
+            if (start < end) {
+                Sample point = lane.keyStrike;
+                keys.add(new RoutSynth.Key(new Sample(start, point.x, point.y, point.z, 0, 0),
+                        end, lane.keyNote, lane.keyVelocity));
+            }
+        }
+        lane.keyNote = RoutSynth.REST;
+        lane.keyStrike = null;
+        lane.capturing = false;
+        lane.pointer = -1;
+        lane.lastContact = time;
+        lane.overriding = false;
+        if (lane.playing) updatePlayback(lane, time);
+        else release(lane);
+    }
+
     Lane beginTakeover(Lane lane, int id, long time, float x, float y, float z) {
         if (lane.pointer >= 0 || lane.scrubPointer >= 0 || !lane.playing || lane.duration == 0) return null;
         lane.overriding = true;
+        lane.percussionContact.cancel();
         startContact(lane, id, false, time, x, y, z);
         return lane;
     }
@@ -300,7 +447,13 @@ final class GestureEngine {
         Sample previous = lane.current;
         int elapsed = (int) Math.min(Integer.MAX_VALUE, time - lane.touchStart);
         if (elapsed <= previous.time) return;
+        if (lane.keyNote != RoutSynth.REST) {
+            lane.current = new Sample(elapsed, previous.x, previous.y, z, 0, 0);
+            lane.lastContact = time;
+            return;
+        }
         float dt = (elapsed - previous.time) * .001f;
+        if (synthMode()) dt = Math.min(dt, .024f);
         float blend = dt / (dt + .035f);
         float vx = lerp(previous.vx, (x - previous.x) / dt, blend);
         float vy = lerp(previous.vy, (y - previous.y) / dt, blend);
@@ -310,6 +463,12 @@ final class GestureEngine {
         if (lane.capturing && elapsed > MAX_CAPTURE_MS) return;
         Sample last = lane.path.get(lane.path.size() - 1);
         if (elapsed - last.time >= SAMPLE_INTERVAL_MS) {
+            // A stationary finger emits few motion events. Keep a hold before its next move.
+            int moveStart = elapsed - 24;
+            if (synthMode() && lane.capturing && moveStart - last.time >= SAMPLE_INTERVAL_MS
+                    && (x != last.x || y != last.y)) {
+                lane.path.add(new Sample(moveStart, last.x, last.y, last.z, 0, 0));
+            }
             lane.path.add(lane.current);
             if (!lane.capturing && lane.path.size() > LIVE_TRAIL_SAMPLES) {
                 lane.path.remove(0);
@@ -318,11 +477,20 @@ final class GestureEngine {
     }
 
     void end(Lane lane, long time, boolean keepCapture) {
+        if (lane.keyNote != RoutSynth.REST) {
+            endSynthKey(lane, time, keepCapture);
+            return;
+        }
         if (lane.overriding) {
             lane.overriding = false;
             lane.pointer = -1;
-            if (lane.playing) advance(lane, time);
-            else release(lane);
+            if (lane.playing) {
+                if (percussionMode()) {
+                    updateCursor(lane, time);
+                    anchor(lane, time, lane.phase);
+                }
+                updatePlayback(lane, time);
+            } else release(lane);
             return;
         }
         int duration = (int) Math.min(MAX_CAPTURE_MS, time - lane.touchStart);
@@ -334,7 +502,7 @@ final class GestureEngine {
             lane.duration = duration;
             lane.pivotX = pivot(lane.path, true);
             lane.pivotY = pivot(lane.path, false);
-            anchor(lane, time, duration);
+            anchor(lane, time, noteMode() ? 0 : duration);
             lane.playing = true;
         } else if (lane.capturing) {
             lane.path.clear();
@@ -355,6 +523,7 @@ final class GestureEngine {
             if (!lane.overriding) advance(lane, time);
             else updateCursor(lane, time);
             lane.playing = false;
+            lane.percussionContact.cancel();
             if (!lane.overriding) release(lane);
         } else {
             anchor(lane, time, lane.phase);
@@ -368,8 +537,11 @@ final class GestureEngine {
         boolean keepFinger = lane.overriding;
         lane.scrubPointer = -1;
         lane.playing = false;
+        lane.percussionContact.cancel();
         lane.duration = 0;
         lane.phase = 0;
+        lane.keys = null;
+        lane.playingKey = null;
         lane.path.clear();
         lane.speed = 1f;
         lane.direction = Direction.FORWARD;
@@ -397,6 +569,9 @@ final class GestureEngine {
     }
 
     void pause(long time) {
+        keyCaptureStart = -1;
+        for (Lane lane : lanes) lane.recordedKeys = null;
+        if (percussionMode()) percussion.kitGeneration.cancel();
         for (GestureGroupMotion motion : groupMotions) motion.pause(time);
         for (Lane lane : lanes) {
             lane.controls.finish(time, false);
@@ -474,6 +649,7 @@ final class GestureEngine {
     void updatePlayback(Lane lane, long time) {
         if (lane.scrubPointer >= 0) renderScrub(lane, time);
         else if (lane.playing && !lane.overriding) advance(lane, time);
+        if (synthMode()) advanceSynthGrid(lane, time);
     }
 
     boolean beginScrub(Lane lane, int pointer, long time) {
@@ -484,6 +660,7 @@ final class GestureEngine {
         lane.scrubPosition = pathTime(lane, lane.phase);
         lane.scrubBackward = backward(lane, lane.phase);
         lane.scrubPointer = pointer;
+        lane.percussionContact.cancel();
         lane.scrubAudition = lane.playing;
         lane.scrubTime = time;
         lane.scrubRate = 0;
@@ -522,6 +699,10 @@ final class GestureEngine {
             release(lane);
             return;
         }
+        if (synthMode() && lane.keys != null) {
+            renderKeyLoop(lane, (int) lane.scrubPosition, 0);
+            return;
+        }
         float rate = time - lane.scrubTime < 45 ? lane.scrubRate : 0;
         lane.current = withLiveOffset(lane, loopSample(lane, lane.scrubPosition, rate));
         lane.gate = true;
@@ -550,6 +731,7 @@ final class GestureEngine {
     }
 
     private static void anchor(Lane lane, long time, int phase) {
+        lane.percussionContact.cancel();
         lane.phase = phase;
         lane.startPhase = phase;
         lane.playStart = time;
@@ -559,16 +741,186 @@ final class GestureEngine {
         return lane.duration * (lane.direction == Direction.PING_PONG ? 2 : 1);
     }
 
-    private static int cycleLength(Lane lane) {
+    private int cycleLength(Lane lane) {
+        if (noteMode()) return motionLength(lane);
         int seam = lane.retrigger || lane.direction != Direction.PING_PONG
                 ? Math.round(LOOP_GAP_MS * lane.speed) : 0;
         return motionLength(lane) + seam;
     }
 
-    private static void updateCursor(Lane lane, long time) {
-        long position = lane.startPhase + (long) (Math.max(0L, time - lane.playStart) * (double) lane.speed);
-        int cycle = cycleLength(lane);
-        lane.phase = (int) (position % cycle);
+    private long elapsedPosition(Lane lane, long time) {
+        return lane.startPhase + (long) (Math.max(0L, time - lane.playStart) * (double) playbackSpeed(lane));
+    }
+
+    private void updateCursor(Lane lane, long time) {
+        lane.phase = (int) (elapsedPosition(lane, time) % cycleLength(lane));
+    }
+
+    boolean percussionMode() { return percussion != null && percussion.enabled; }
+    boolean synthMode() { return synth != null && synth.enabled; }
+    boolean noteMode() { return percussionMode() || synthMode(); }
+
+    void setSynth(boolean enabled, long now) {
+        if (synth == null) synth = new RoutSynth();
+        if (synth.enabled == enabled) return;
+        capturePlaybackPhases(now);
+        synth.enabled = enabled;
+        for (Lane lane : lanes) {
+            resetSynthGrid(lane);
+            rebaseLane(lane, now);
+        }
+    }
+
+    int synthNote(Lane lane) {
+        if (!synthMode() || !lane.gate) return RoutSynth.REST;
+        if (lane.keyNote != RoutSynth.REST) return lane.keyNote;
+        if (lane.playingKey != null) return lane.playingKey.note;
+        return gridPlaysSynth(lane) ? lane.gridNote : synth.noteAt(lane.current.x, lane.current.y);
+    }
+
+    int synthVelocity(Lane lane) {
+        if (lane.keyNote != RoutSynth.REST) return lane.keyVelocity;
+        if (lane.playingKey != null) return lane.playingKey.velocity;
+        return gridPlaysSynth(lane) ? lane.gridVelocity : synth.velocity(lane.current);
+    }
+
+    private boolean gridPlaysSynth(Lane lane) {
+        return synthMode() && lane.keys == null && synth.grids[lane.index] != 0 && lane.playing
+                && lane.pointer < 0 && lane.scrubPointer < 0;
+    }
+
+    private static void resetSynthGrid(Lane lane) {
+        lane.synthPulse = Long.MIN_VALUE;
+        lane.gridNote = lane.entryNote = RoutSynth.REST;
+        lane.gridVelocity = lane.entryVelocity = 0;
+    }
+
+    private void advanceSynthGrid(Lane lane, long time) {
+        if (!gridPlaysSynth(lane)) {
+            resetSynthGrid(lane);
+            return;
+        }
+        int pitch = synth.noteAt(lane.current.x, lane.current.y);
+        if (pitch != lane.entryNote) {
+            lane.entryNote = pitch;
+            lane.entryVelocity = pitch < 0 ? 0 : synth.velocity(lane.current);
+        }
+        int divisions = RoutPercussion.divisions(synth.grids[lane.index]);
+        long pulse = (long) Math.floor(percussionClock.beat(time) * divisions + 1e-9);
+        if (pulse == lane.synthPulse) return;
+        double boundary = percussionClock.time(pulse / (double) divisions);
+        if (boundary < lane.playStart - 1e-6) return;
+        lane.synthPulse = pulse;
+        double elapsed = Math.max(0, boundary - lane.playStart);
+        double phase = (lane.startPhase + elapsed * playbackSpeed(lane)) % motionLength(lane);
+        double position = lane.direction == Direction.REVERSE ? lane.duration - phase
+                : phase > lane.duration ? 2 * lane.duration - phase : phase;
+        // Read the recorded path at the beat, even when the UI frame arrives after it.
+        Sample point = withLiveOffset(lane, loopSample(lane, (float) position,
+                playbackSpeed(lane) * (backward(lane, (int) phase) ? -1 : 1)));
+        lane.gridNote = synth.noteAt(point.x, point.y);
+        lane.gridVelocity = lane.gridNote == lane.entryNote ? lane.entryVelocity : synth.velocity(point);
+    }
+
+    int laneGrid(Lane lane) {
+        if (synthMode()) return synth.grids[lane.index];
+        return percussionMode() ? percussion.grids[lane.index] : 0;
+    }
+
+    private float playbackSpeed(Lane lane) {
+        return !noteMode() ? lane.speed : RoutPercussion.loopSpeed(lane.speed, lane.recordedBpm,
+                lane.duration, synthMode() && lane.keys != null ? 0 : laneGrid(lane), percussionClock);
+    }
+
+    void setPercussion(boolean enabled, long now) {
+        if (percussion == null) percussion = new RoutPercussion();
+        if (percussion.enabled == enabled) return;
+        capturePlaybackPhases(now);
+        percussion.enabled = enabled;
+        rebaseNoteClock(now);
+    }
+
+    void capturePlaybackPhases(long now) {
+        for (Lane lane : lanes) {
+            if (lane.playing && lane.scrubPointer < 0 && (!lane.overriding || lane.keyNote != RoutSynth.REST)) {
+                updateCursor(lane, now);
+            }
+        }
+    }
+
+    void rebaseNoteClock(long now) {
+        if (percussion != null) percussion.kitGeneration.cancel();
+        for (Lane lane : lanes) rebaseLane(lane, now);
+    }
+
+    void setLaneGrid(Lane lane, int grid, long now) {
+        if (!noteMode() || laneGrid(lane) == grid) return;
+        if (lane.playing && !lane.overriding && lane.scrubPointer < 0) updateCursor(lane, now);
+        if (synthMode()) {
+            synth.grids[lane.index] = grid;
+            resetSynthGrid(lane);
+        } else {
+            percussion.grids[lane.index] = grid;
+        }
+        rebaseLane(lane, now);
+    }
+
+    private void rebaseLane(Lane lane, long now) {
+        if (lane.duration == 0) return;
+        anchor(lane, now, Math.min(lane.phase, motionLength(lane) - 1));
+        updatePlayback(lane, now);
+    }
+
+    void playPercussion(long now, RoutPercussion.HitSink output) {
+        if (!percussionMode()) return;
+        for (Lane lane : lanes) {
+            if (lane.playing && !lane.overriding && lane.scrubPointer < 0) {
+                playPercussion(lane, now, output);
+            }
+        }
+    }
+
+    private void playPercussion(Lane lane, long now, RoutPercussion.HitSink output) {
+        RoutPercussion.Contact contact = lane.percussionContact;
+        double start = Math.max(lane.playStart, now - 64);
+        double speed = playbackSpeed(lane);
+        int length = motionLength(lane);
+        if (!contact.tracking() || contact.time() < start) {
+            contact.lift();
+            double position = (lane.startPhase + (start - lane.playStart) * speed) % length;
+            percussionPoint(lane, contact, start, position, position == 0, output);
+        }
+        double time = contact.time();
+        double absolute = lane.startPhase + (time - lane.playStart) * speed;
+        double cycleStart = Math.floor(absolute / length + 1e-10) * length;
+        // Include the original path's sample resolution even when the lane is sped up.
+        double step = Math.min(4, 8 / speed);
+        while (time < now - 1e-8) {
+            double next = Math.min(now, time + step);
+            double nextAbsolute = lane.startPhase + (next - lane.playStart) * speed;
+            double boundary = cycleStart + length;
+            if (nextAbsolute >= boundary - 1e-8) {
+                time = lane.playStart + (boundary - lane.startPhase) / speed;
+                percussionPoint(lane, contact, time, length, true, output);
+                contact.lift();
+                percussionPoint(lane, contact, time, 0, true, output);
+                cycleStart = boundary;
+            } else {
+                time = next;
+                percussionPoint(lane, contact, time, nextAbsolute - cycleStart, true, output);
+            }
+        }
+    }
+
+    private void percussionPoint(Lane lane, RoutPercussion.Contact contact, double at,
+                                 double phase, boolean audition, RoutPercussion.HitSink output) {
+        double position = lane.direction == Direction.REVERSE ? lane.duration - phase
+                : phase > lane.duration ? 2 * lane.duration - phase : phase;
+        Sample point = withLiveOffset(lane, loopSample(lane, (float) position, 1));
+        float vx = point.vx * percussion.aspect;
+        float speed = (float) Math.sqrt(vx * vx + point.vy * point.vy);
+        contact.follow(percussion, at, point.x, point.y, point.z, speed, percussionClock,
+                percussion.grids[lane.index], audition, output);
     }
 
     private static boolean backward(Lane lane, int phase) {
@@ -739,6 +1091,16 @@ final class GestureEngine {
     }
 
     private void advance(Lane lane, long time) {
+        if (synthMode() && lane.keys != null) {
+            int length = motionLength(lane);
+            long elapsed = elapsedPosition(lane, time);
+            lane.phase = (int) (elapsed % length);
+            int position = pathTime(lane, lane.phase);
+            if (backward(lane, lane.phase)) position--;
+            renderKeyLoop(lane, position, elapsed / length);
+            return;
+        }
+        lane.playingKey = null;
         updateCursor(lane, time);
         boolean inSeam = lane.phase >= motionLength(lane);
         if (inSeam && lane.retrigger) {
@@ -756,7 +1118,7 @@ final class GestureEngine {
             lane.gate = true;
         } else {
             lane.current = loopSample(lane, pathTime(lane, lane.phase),
-                    backward(lane, lane.phase) ? -lane.speed : lane.speed);
+                    playbackSpeed(lane) * (backward(lane, lane.phase) ? -1 : 1));
             lane.gate = true;
         }
         if (lane.gate) lane.current = withLiveOffset(lane, lane.current);
@@ -780,6 +1142,43 @@ final class GestureEngine {
         } else {
             lane.outputTime = -1;
         }
+    }
+
+    private void renderKeyLoop(Lane lane, int position, long cycle) {
+        int divisions = RoutPercussion.divisions(synth.grids[lane.index]);
+        double step = divisions == 0 ? 0 : 60000d / lane.recordedBpm / divisions;
+        List<RoutSynth.Key> keys = lane.keys;
+        int low = 0, high = keys.size();
+        while (low < high) {
+            int mid = (low + high) >>> 1;
+            if (keyStart(keys.get(mid), step, lane.duration) <= position) low = mid + 1;
+            else high = mid;
+        }
+        if (low == 0) {
+            release(lane);
+            return;
+        }
+        RoutSynth.Key key = keys.get(low - 1);
+        int end = key.end;
+        if (step != 0) {
+            int start = keyStart(key, step, lane.duration);
+            end = (int) Math.round(Math.max(start + step, Math.round(end / step) * step));
+        }
+        if (position >= end) {
+            release(lane);
+            return;
+        }
+        if (key != lane.playingKey || cycle != lane.keyCycle) lane.articulateKey();
+        lane.playingKey = key;
+        lane.keyCycle = cycle;
+        lane.current = key.strike;
+        lane.gate = true;
+    }
+
+    private static int keyStart(RoutSynth.Key key, double step, int duration) {
+        if (step == 0) return key.strike.time;
+        long subdivision = Math.min(Math.round(key.strike.time / step), (long) Math.floor((duration - 1) / step));
+        return (int) Math.round(subdivision * step);
     }
 
     Sample loopSample(Lane lane, float position, float rate) {
@@ -817,7 +1216,7 @@ final class GestureEngine {
             if (lane.duration == 0) continue;
             takes[i] = new Take(lane.path, lane.duration, lane.speed, lane.direction, lane.retrigger,
                     lane.placement, lane.playing, lane.controls.snapshot(), lane.translation.snapshot(),
-                    lane.groupPose, lane.group);
+                    lane.groupPose, lane.group, lane.recordedBpm, lane.keys);
         }
         return takes;
     }
@@ -849,7 +1248,9 @@ final class GestureEngine {
             lane.path.clear();
             lane.path.addAll(take.path);
             lane.duration = take.duration;
+            lane.keys = take.keys;
             lane.speed = take.speed;
+            lane.recordedBpm = take.recordedBpm;
             lane.direction = take.direction;
             lane.retrigger = take.retrigger;
             lane.placement = take.placement;
@@ -1051,6 +1452,8 @@ final class GestureEngine {
     private static void release(Lane lane) {
         if (lane.gate) lane.current = lane.current.released();
         lane.gate = false;
+        lane.playingKey = null;
+        resetSynthGrid(lane);
     }
 
     void resetMidi() {
@@ -1068,6 +1471,17 @@ final class GestureEngine {
             midiMap = next;
             return 0;
         }
+        int size = clearMidiLanes(buffer, previous);
+        if (previous.paired != next.paired) size = clearMidiAnalysis(buffer, previous, size);
+        midiMap = next;
+        return size;
+    }
+
+    int silenceMidi(byte[] buffer) {
+        return clearMidiAnalysis(buffer, midiMap, clearMidiLanes(buffer, midiMap));
+    }
+
+    private int clearMidiLanes(byte[] buffer, GestureMidiMap previous) {
         int size = 0;
         for (int i = 0; i < lanes.length; i++) {
             int[] sent = lanes[i].sent;
@@ -1085,18 +1499,19 @@ final class GestureEngine {
                 size = cc(buffer, size, laneStatus, previous.cc(i, GestureMidiMap.READY), 0);
             }
         }
-        if (previous.paired != next.paired) {
-            for (int axis = 0; axis < GestureMidiMap.GATE; axis++) {
-                int neutral = axis < 2 ? previous.quantize(8192) : 0;
-                if (sentAnalysis[axis] >= 0 && sentAnalysis[axis] != neutral) {
-                    size = analog(buffer, size, spatialStatus, axis, neutral);
-                }
-            }
-            if (sentAnalysis[5] > 0) size = cc(buffer, size, spatialStatus, 80, 0);
-            Arrays.fill(sentAnalysis, -1);
-        }
-        midiMap = next;
         resetLaneMidi();
+        return size;
+    }
+
+    private int clearMidiAnalysis(byte[] buffer, GestureMidiMap previous, int size) {
+        for (int axis = 0; axis < GestureMidiMap.GATE; axis++) {
+            int neutral = axis < 2 ? previous.quantize(8192) : 0;
+            if (sentAnalysis[axis] >= 0 && sentAnalysis[axis] != neutral) {
+                size = analog(buffer, size, spatialStatus, axis, neutral);
+            }
+        }
+        if (sentAnalysis[5] > 0) size = cc(buffer, size, spatialStatus, 80, 0);
+        Arrays.fill(sentAnalysis, -1);
         return size;
     }
 
@@ -1108,6 +1523,7 @@ final class GestureEngine {
     }
 
     int encodeMidi(byte[] buffer, long time) {
+        if (noteMode()) return 0;
         int size = 0;
         for (int i = 0; i < lanes.length; i++) {
             Lane lane = lanes[i];
@@ -1210,7 +1626,7 @@ final class GestureEngine {
         return bounded(value, 0f, 1f);
     }
 
-    private static float bounded(float value, float min, float max) {
+    static float bounded(float value, float min, float max) {
         return Math.max(min, Math.min(max, value));
     }
 

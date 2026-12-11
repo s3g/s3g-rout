@@ -1,0 +1,1346 @@
+package com.s3g.midixy;
+
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.DataInputStream;
+import java.io.DataOutputStream;
+import java.io.File;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.nio.file.Files;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.ArrayList;
+import java.util.List;
+
+final class RoutPercussionTest {
+    public static void main(String[] args) throws Exception {
+        crossings();
+        transport();
+        scene();
+        noteBanks();
+        synthField();
+        synthKeys();
+        timedSynthKeys();
+        synthCells();
+        synthTiming();
+        sustainedAudio();
+        synthFactory();
+        synthMixer();
+        mixerEq();
+        synthesis();
+        spaceOrientation();
+        fullEngines();
+        previewVoice();
+        adsr();
+        presets();
+        effects();
+        legacyPercussion();
+        percussionBeforeSends();
+        legacyEffectSettingsAndNodeMotion();
+        expandedEffects();
+        waveRecording();
+        chains();
+        System.out.println("Percussion passed: strike zones, velocity, loop timing, note banks, sustained synth, scenes, drums, expanded effects, and WAV");
+    }
+
+    private static void crossings() {
+        RoutPercussion kit = new RoutPercussion();
+        RoutPercussion.Contact touch = new RoutPercussion.Contact();
+        List<RoutPercussion.Hit> hits = new ArrayList<>();
+        touch.follow(kit, 100, .01f, kit.y[0], .5f, -1, null, 0, true, hits::add);
+        touch.follow(kit, 130, .32f, kit.y[0], .5f, -1, null, 0, true, hits::add);
+        check(hits.size() == 1 && hits.get(0).patch.sound == kit.patches[0].sound,
+                "a swept segment strikes even when both endpoints miss");
+        check(hits.get(0).at > 100 && hits.get(0).at < 130, "strike is dated inside the segment");
+        float fast = hits.get(0).velocity;
+
+        touch.follow(kit, 640, kit.x[0], kit.y[0], .5f, -1, null, 0, true, hits::add);
+        touch.follow(kit, 680, kit.x[0] + .01f, kit.y[0], .5f, -1, null, 0, true, hits::add);
+        check(hits.size() == 2 && hits.get(1).velocity < fast, "held contact triggers once and speed sets velocity");
+        touch.lift();
+        touch.follow(kit, 700, kit.x[0], kit.y[0], 1, -1, null, 0, true, hits::add);
+        check(hits.size() == 3 && hits.get(2).size == 1, "tap inside is a new strike with contact size");
+
+        kit.x[0] = .35f;
+        touch.lift();
+        touch.follow(kit, 900, .18f, kit.y[0], 1, -1, null, 0, true, hits::add);
+        check(hits.size() == 3, "moving a drum zone moves its hit test");
+        check(hits.get(2).valid(), "released finger leaves an already scheduled strike intact");
+        kit.kitGeneration.cancel();
+        check(!hits.get(2).valid(), "mode or kit change cancels scheduled strikes");
+    }
+
+    private static void transport() {
+        RoutPercussion.Clock clock = new RoutPercussion.Clock();
+        clock.reset(1250, 120);
+        GestureEngine bank = new GestureEngine(3, clock);
+        GestureEngine other = new GestureEngine(4, clock);
+        byte[] midi = new byte[GestureEngine.MIDI_BUFFER_BYTES];
+        float row = new RoutPercussion().y[0];
+        GestureEngine.Lane lane = bank.begin(0, true, 1000, .01f, row, .5f);
+        check(bank.encodeMidi(midi, 1000) > 0, "MIDI CC remains the default bank");
+        check(bank.silenceMidi(midi) > 0, "switching instrument clears live CC state");
+        bank.move(lane, 1100, .32f, row, .5f);
+        bank.end(lane, 1250, true);
+        bank.setPercussion(true, 1250);
+        other.begin(0, false, 1250, .4f, .4f, .5f);
+        check(other.encodeMidi(midi, 1250) > 0 && (midi[0] & 255) == 0xb8,
+                "other banks still produce CCs on their original channel");
+        check(bank.encodeMidi(midi, 1250) == 0, "PERC sends no CC traffic");
+
+        List<RoutPercussion.Hit> hits = new ArrayList<>();
+        for (long time = 1250; time <= 1770; time += 10) {
+            bank.tick(time);
+            bank.playPercussion(time, hits::add);
+        }
+        check(hits.size() == 2, "stroke is replayed once each cycle, with no phantom strike across the seam");
+        near(hits.get(1).at - hits.get(0).at, 250, .01, "as-drawn timing");
+        bank.toggle(lane, 1770);
+        check(!hits.get(1).valid(), "pause cancels scheduled playback strikes");
+        bank.rewind(lane, 1770);
+        bank.setLaneGrid(lane, 3, 1770);
+        bank.toggle(lane, 1770);
+        bank.playPercussion(1770, hits::add);
+        for (long time = 1780; time <= 1980; time += 10) {
+            bank.tick(time);
+            bank.playPercussion(time, hits::add);
+        }
+        check(hits.size() == 3, "quantized replay produces its strike");
+        RoutPercussion kit = bank.percussion;
+        near(clock.beat(hits.get(2).at - 24) * 4, 5, .001, "hit lands on next sixteenth");
+        int before = lane.phase;
+        bank.capturePlaybackPhases(1980);
+        clock.setTempo(180, 1980);
+        bank.rebaseNoteClock(1980);
+        check(lane.phase == before, "BPM changes preserve the playhead");
+        bank.tick(2000);
+        check(lane.phase == before + 30, "higher BPM speeds up the gesture");
+        bank.setTransport(lane, .5f, GestureEngine.Direction.REVERSE, true, 2000);
+        bank.tick(2020);
+        near(bank.playhead(lane), .90, .005, "fractional reverse rate uses the beat clock");
+
+        near(RoutPercussion.loopSpeed(1, 120, 290, 3, clock), 290d / 250 * 1.5, .001, "quantized path loop fits whole subdivisions");
+        check(kit.grids[0] == 3 && kit.grids[1] == 0, "each path has its own grid");
+        check(bank.percussionClock == other.percussionClock, "banks share global tempo");
+        near(clock.time(clock.beat(1980)), 1980, .001, "beat clock is continuous across tempo changes");
+    }
+
+    private static void scene() throws Exception {
+        GestureEngine midi = new GestureEngine();
+        GestureEngine perc = new GestureEngine(5);
+        perc.percussionClock.reset(0, 156);
+        perc.setPercussion(true, 0);
+        perc.setLaneGrid(perc.lanes[0], 4, 0);
+        RoutPercussion kit = perc.percussion;
+        kit.x[5] = .73f;
+        kit.patches[5] = RoutDrumPatch.preset(RoutPercussion.Sound.METAL.ordinal(), RoutDrumPatch.Engine.WT)
+                .editTone(2, -31).editShape(2, 42).editShape(RoutDrumPatch.GATE, 247)
+                .editShape(RoutDrumPatch.PEAK, 7120).editShape(RoutDrumPatch.RESONANCE, 36);
+        kit.patches[0] = RoutDrumPatch.preset(0, RoutDrumPatch.Engine.FM_FULL)
+                .editTone(FullFmPatch.RATIO1 - FullFmPatch.FIRST, 152500);
+        kit.pans[2] = -60;
+        kit.sends[2][RoutPercussionMix.DELAY] = 72;
+        kit.sends[4][RoutPercussionMix.DUCK] = 100;
+        kit.bankLevel = 86;
+        kit.muteMask = 2;
+        kit.updateMix();
+        GestureEngine.Lane lane = perc.begin(0, true, 100, .2f, .3f, .6f);
+        perc.move(lane, 194, .8f, .8f, .4f);
+        perc.end(lane, 250, true);
+        perc.capturePlaybackPhases(250);
+        perc.percussionClock.setTempo(104, 250);
+        perc.rebaseNoteClock(250);
+        GestureScenes.Scene[] banks = new GestureScenes.Scene[GestureEngine.MIDI_BANKS];
+        for (int i = 0; i < banks.length; i++) banks[i] = snapshot(i == 5 ? perc : midi);
+        RoutPercussionMix.Settings effects = RoutPercussionMix.Settings.DEFAULT.edit(RoutPercussionMix.Bus.DELAY, 2, 59)
+                .edit(RoutPercussionMix.Bus.DRUM, 4, 2).edit(RoutPercussionMix.Bus.REVERB, 5, 66);
+        GestureScenes.Scene saved = roundTrip(GestureScenes.Scene.withBanks(banks, 5, 104, 70, effects));
+        check(saved.activeBank == 5 && saved.bank(0).percussion == null, "mixed bank instruments round-trip");
+        GestureScenes.Scene restored = saved.bank(5);
+        check(restored.percussion.enabled && saved.bpm == 104 && saved.master == 70
+                && restored.percussion.grids[0] == 4 && restored.percussion.grids[1] == 0,
+                "global tempo, mixer and lane timing round-trip");
+        check(restored.percussion.x[5] == .73f && restored.percussion.patches[5].tone(2) == -31
+                && restored.percussion.patches[5].engine == RoutDrumPatch.Engine.WT
+                && restored.percussion.patches[5].ampAdsr && restored.percussion.patches[5].gate == 247
+                && restored.percussion.patches[5].shape(RoutDrumPatch.PEAK) == 7120
+                && restored.percussion.patches[5].resonance == 36,
+                "node position and patch round-trip");
+        check(restored.percussion.patches[0].engine == RoutDrumPatch.Engine.FM_FULL
+                && restored.percussion.patches[0].tone(FullFmPatch.RATIO1 - FullFmPatch.FIRST) == 152500,
+                "scene retains FULL engine and wide fixed-point parameters");
+        check(restored.percussion.bankLevel == 86 && restored.percussion.pans[2] == -60
+                && restored.percussion.muteMask == 2, "node mix round-trips");
+        check(saved.effects.value(RoutPercussionMix.Bus.DELAY, 2) == 59
+                && saved.effects.value(RoutPercussionMix.Bus.DRUM, 4) == 2
+                && saved.effects.value(RoutPercussionMix.Bus.REVERB, 5) == 66
+                && restored.percussion.sends[2][RoutPercussionMix.DELAY] == 72
+                && restored.percussion.sends[4][RoutPercussionMix.DUCK] == 100, "sends and project-wide effects round-trip");
+        check(restored.takes[0].recordedBpm == 156, "capture tempo survives a tempo change and save");
+        check(roundTrip(snapshot(perc)).bank(1) == null, "single-bank percussion scene loads");
+
+        perc.clearRecordedLoops();
+        perc.setPercussion(false, 300);
+        banks[5] = snapshot(perc);
+        saved = roundTrip(GestureScenes.Scene.withBanks(banks, 0));
+        check(saved.bank(5).percussion != null && !saved.bank(5).percussion.enabled,
+                "inactive kit remains saved even without paths");
+    }
+
+    private static void noteBanks() throws Exception {
+        GestureEngine drums = new GestureEngine(1);
+        drums.setPercussion(true, 0);
+        RoutPercussion kit = drums.percussion;
+        check(kit.note(0) == 36 && kit.note(1) == 38, "PERC defaults use GM notes");
+        kit.patches[0] = RoutDrumPatch.preset(RoutPercussion.Sound.CLOSED_HAT.ordinal());
+        check(kit.note(0) == 42, "auto GM follows the loaded drum");
+        kit.output = RoutMidiNotes.Output.BOTH;
+        kit.midiNotes[0] = 127;
+        kit.midiNotes[1] = 0;
+
+        GestureEngine melodic = new GestureEngine(0);
+        melodic.setSynth(true, 0);
+        melodic.synth.root = 11;
+        melodic.synth.scale = 13;
+        melodic.synth.octave = 4;
+        melodic.synth.resizeCell(0, 65);
+        melodic.synth.geometry.move(melodic.synth, 0, .19f, .13f);
+        melodic.synth.setMix(2, RoutSynth.Mix.PAN, -67);
+        melodic.synth.setMix(2, RoutSynth.Mix.DELAY, 45);
+        melodic.synth.output = RoutMidiNotes.Output.MIDI;
+        melodic.setLaneGrid(melodic.lanes[0], 3, 0);
+        melodic.setLaneGrid(melodic.lanes[5], 4, 0);
+        GestureScenes.Scene[] banks = new GestureScenes.Scene[GestureEngine.MIDI_BANKS];
+        for (int i = 0; i < banks.length; i++) banks[i] = snapshot(new GestureEngine(i));
+        banks[0] = snapshot(melodic);
+        banks[1] = snapshot(drums);
+        GestureScenes.Scene restored = roundTrip(GestureScenes.Scene.withBanks(banks, 1));
+        RoutPercussion readKit = restored.bank(1).percussion;
+        check(readKit.output == RoutMidiNotes.Output.BOTH && readKit.note(0) == 127 && readKit.note(1) == 0
+                && readKit.midiNotes[2] == RoutPercussion.AUTO_GM, "PERC note configuration round-trips");
+        RoutSynth readSynth = restored.bank(0).synth;
+        check(readSynth.enabled && readSynth.root == 11 && readSynth.scale == 13 && readSynth.octave == 4 && readSynth.octaves == 4
+                && readSynth.output == RoutMidiNotes.Output.MIDI
+                && readSynth.grids[0] == 3 && readSynth.grids[1] == 0 && readSynth.grids[5] == 4,
+                "SYNTH configuration and per-path grids round-trip");
+        check(readSynth.cellSize[0] == 65 && readSynth.cellX[0] > 0
+                && readSynth.mix[2][RoutSynth.Mix.PAN.ordinal()] == -67
+                && readSynth.routes[2].delay == melodic.synth.routes[2].delay,
+                "editable cells and path mixer settings round-trip");
+        ByteArrayOutputStream old = new ByteArrayOutputStream();
+        GestureScenes.write(new DataOutputStream(old), snapshot(melodic));
+        byte[] oldBytes = old.toByteArray();
+        ByteBuffer.wrap(oldBytes).putInt(4, 20);
+        int extension = 1 + 9 * RoutSynth.FIELD_CELLS + GestureEngine.LANES * RoutSynth.MIX.length
+                + 2 + GestureEngine.LANES + 2;
+        GestureScenes.Scene legacy = GestureScenes.read(new DataInputStream(
+                new ByteArrayInputStream(oldBytes, 0, oldBytes.length - extension)));
+        check(legacy.synth.octaves == 2 && legacy.synth.grids[0] == 3
+                && legacy.synth.mix[2][RoutSynth.Mix.LEVEL.ordinal()] == 100,
+                "older SYNTH scenes retain their two-octave field and default to a unity mixer");
+
+        List<Integer> messages = new ArrayList<>();
+        RoutMidiNotes.Wire wire = (status, note, velocity) -> messages.add(status << 16 | note << 8 | velocity);
+        RoutMidiNotes output = new RoutMidiNotes(1);
+        int first = output.hit(42, 68, wire);
+        int next = output.hit(42, 105, wire);
+        output.releaseHit(42, first, wire);
+        check(messages.equals(java.util.Arrays.asList(0x922a44, 0x822a00, 0x922a69)),
+                "drums retrigger on the bank's odd channel, using strike velocity");
+        output.releaseHit(42, next, wire);
+        check(messages.get(3) == 0x822a00, "only the latest strike can release the drum");
+        messages.clear();
+        output.pitch(0, 60, 102, wire);
+        output.pitch(1, 60, 100, wire);
+        output.pitch(0, RoutSynth.REST, 0, wire);
+        check(messages.equals(java.util.Collections.singletonList(0x923c66)), "a second path shares a held note");
+        output.clear(wire);
+        check(messages.equals(java.util.Arrays.asList(0x923c66, 0x823c00)), "releasing a bank ends the final hold");
+    }
+
+    private static void synthField() {
+        GestureEngine engine = new GestureEngine();
+        engine.setSynth(true, 0);
+        RoutSynth synth = engine.synth;
+        synth.octaves = 2;
+        RoutSynthGeometry field = synth.geometry;
+        field.update(synth);
+        float lowX = field.siteX[0], lowY = field.siteY[0];
+        float highX = field.siteX[12], highY = field.siteY[12];
+        float restX = field.siteX[RoutSynth.CELLS + 4], restY = field.siteY[RoutSynth.CELLS + 4];
+        check(synth.noteAt(lowX, lowY) == 48 && synth.noteAt(highX, highY) == 60, "columns are octaves");
+        check(synth.noteAt(restX, restY) == RoutSynth.REST, "interior rest cell is silent");
+        check(RoutSynth.SCALES.length == 14 && synth.rows() == 5, "TRKR scale set with pentatonic default");
+        GestureEngine.Sample soft = new GestureEngine.Sample(0, lowX, lowY, .3f, .04f, 0);
+        GestureEngine.Sample hard = new GestureEngine.Sample(0, lowX, lowY, .3f, 1.8f, 0);
+        check(synth.velocity(hard) > synth.velocity(soft) + 40, "entry speed sets note velocity");
+        synth.scale = 3;
+        check(synth.rows() == 12 && synth.note(11) == 59, "chromatic has twelve playable pitch cells per octave");
+        synth.scale = 2;
+
+        GestureEngine.Lane lane = engine.begin(0, true, 1000, lowX, lowY, .5f);
+        check(engine.synthNote(lane) == 48, "live draw sounds a held note");
+        engine.move(lane, 1200, restX, restY, .5f);
+        check(engine.synthNote(lane) == RoutSynth.REST, "live draw closes the gate inside the center rest");
+        engine.move(lane, 1500, highX, highY, .5f);
+        engine.end(lane, 1800, true);
+        engine.tick(1900);
+        check(engine.synthNote(lane) == 48, "a stationary note retains its duration");
+        engine.tick(2260);
+        check(engine.synthNote(lane) == RoutSynth.REST, "a stationary rest retains its duration");
+        engine.tick(2500);
+        check(engine.synthNote(lane) == 60, "the next pitch is sustained through the end of the loop");
+        engine.tick(2610);
+        check(engine.synthNote(lane) == 48, "loop returns to the first note without interpolating the seam");
+        check(engine.encodeMidi(new byte[GestureEngine.MIDI_BUFFER_BYTES], 2610) == 0, "SYNTH sends no CCs");
+        engine.toggle(lane, 2630);
+        check(engine.synthNote(lane) == RoutSynth.REST, "transport pause releases the note");
+    }
+
+    private static void synthKeys() throws Exception {
+        GestureEngine engine = new GestureEngine();
+        engine.setSynth(true, 0);
+        RoutSynth synth = engine.synth;
+        synth.keyboard = true;
+        synth.scale = 3;
+        synth.geometry.update(synth);
+        GestureEngine.Lane[] keys = new GestureEngine.Lane[GestureEngine.LANES];
+        int rest = RoutSynth.CELLS + 4;
+        check(engine.beginSynthKey(2, 80, false, 90, synth.geometry.siteX[rest],
+                synth.geometry.siteY[rest], .7f) == null,
+                "a rest band neither triggers nor consumes a key voice");
+        for (int i = 0; i < keys.length; i++) {
+            int cell = synth.geometry.cells[i];
+            keys[i] = engine.beginSynthKey(2, 90 + i, false, 100,
+                    synth.geometry.siteX[cell], synth.geometry.siteY[cell], .3f);
+            check(keys[i] == engine.lanes[(2 + i) % keys.length], "polyphony uses a separate path per finger");
+            check(engine.synthNote(keys[i]) == synth.note(cell), "each finger keeps its own pitch");
+        }
+        check(engine.beginSynthKey(2, 99, false, 120, .2f, .1f, .6f) == null,
+                "a seventh key does not steal a held finger");
+        int note = engine.synthNote(keys[1]);
+        int velocity = engine.synthVelocity(keys[1]);
+        int strike = keys[1].articulation();
+        engine.move(keys[1], 155, .7f, .95f, .85f);
+        check(engine.synthNote(keys[1]) == note && engine.synthVelocity(keys[1]) == velocity
+                && keys[1].current.z == .85f, "a held key latches pitch and onset velocity while contact changes");
+        engine.end(keys[1], 165, true);
+        check(engine.synthNote(keys[1]) == RoutSynth.REST
+                && engine.synthNote(keys[0]) != RoutSynth.REST, "lifting a finger only releases that finger");
+        int cell = synth.geometry.cells[1];
+        GestureEngine.Lane again = engine.beginSynthKey(2, 99, false, 170,
+                synth.geometry.siteX[cell], synth.geometry.siteY[cell], .36f);
+        check(again == keys[1] && again.articulation() != strike, "the same pitch retriggers on the freed path");
+        int oldTarget = RoutSynthVoices.target(0, note, 40, .2f, strike);
+        int nextTarget = RoutSynthVoices.target(oldTarget, note, 87, .3f, again.articulation());
+        check(((nextTarget >>> 7) & 127) == 87 && nextTarget != oldTarget,
+                "same-pitch key strikes carry their own velocity to the audio engine");
+        engine.pause(190);
+        for (GestureEngine.Lane lane : keys) {
+            check(lane.pointer == -1 && engine.synthNote(lane) == RoutSynth.REST, "pause releases every key");
+        }
+
+        float lowX = synth.geometry.siteX[0], lowY = synth.geometry.siteY[0];
+        float highX = synth.geometry.siteX[12], highY = synth.geometry.siteY[12];
+        synth.nextKeyPath = -1;
+        GestureEngine.Lane single = engine.beginSynthKey(1, 98, false, 192, lowX, lowY, .4f);
+        check(single.index == 1, "a new keyboard run starts on the selected path");
+        engine.end(single, 194, true);
+        single = engine.beginSynthKey(1, 98, false, 196, lowX, lowY, .4f);
+        check(single.index == 2, "successive keys can use different engines even when played one at a time");
+        engine.end(single, 198, true);
+        synth.nextKeyPath = -1;
+        GestureEngine.Lane captured = engine.beginSynthKey(4, 100, true, 200, lowX, lowY, .4f);
+        check(captured != null && captured.index == 4, "capture starts on the selected empty path");
+        GestureEngine.Sample first = captured.current;
+        engine.move(captured, 234, .7f, .8f, .64f);
+        engine.end(captured, 248, true);
+        check(engine.capturingSynthKeys() && captured.duration == 0 && !captured.playing,
+                "key up is a gate release and does not end the take");
+        check(engine.synthNote(captured) == RoutSynth.REST, "capture doesn't keep a released key sounding");
+        check(engine.finishSynthKeys(280, false) == 1 << 4 && captured.duration == 80
+                && captured.keys.get(0).end == 48 && captured.path.size() == 1
+                && captured.path.get(0).x == first.x && captured.path.get(0).y == first.y
+                && captured.path.get(0).z == first.z, "a short key keeps its release time and onset contact");
+
+        engine.clear(captured);
+        for (int i = 0; i < keys.length; i++) {
+            GestureEngine.Lane lane = engine.begin(engine.lanes[i], i, true, 500, lowX, lowY, .5f);
+            engine.end(lane, 900, true);
+        }
+        engine.tick(960);
+        int loopNote = engine.synthNote(engine.lanes[3]);
+        synth.nextKeyPath = -1;
+        GestureEngine.Lane borrowed = engine.beginSynthKey(3, 40, false, 980, highX, highY, .55f);
+        check(borrowed == engine.lanes[3] && engine.synthNote(borrowed) != loopNote
+                && borrowed.path.size() == 1 && borrowed.current.x == highX, "a live key can borrow a running path sound");
+        engine.end(borrowed, 1048, true);
+        check(borrowed.playing && borrowed.duration == 400 && borrowed.phase == 148
+                && engine.synthNote(borrowed) == loopNote, "lifting a borrowed key resumes the original loop on time");
+        check(engine.beginSynthKey(3, 41, true, 1050, highX, highY, .45f) == null,
+                "key capture cannot overwrite an existing path");
+
+        synth.setBankLevel(43);
+        synth.setMix(3, RoutSynth.Mix.PAN, -100);
+        RoutSynth restored = roundTrip(snapshot(engine)).synth;
+        check(restored.keyboard && restored.bankLevel == 43, "key mode and bank gain survive scene recall");
+        near(restored.routes[3].left, .43, .001, "bank gain scales the path mix");
+        ByteArrayOutputStream prior = new ByteArrayOutputStream();
+        GestureEngine legacyBank = new GestureEngine();
+        legacyBank.setSynth(true, 0);
+        legacyBank.synth.keyboard = true;
+        legacyBank.synth.setBankLevel(43);
+        // Write fixture coordinates in the inset rectangles used by version 22.
+        legacyBank.synth.cellX[0] = .4f;
+        legacyBank.synth.cellY[0] = .6f;
+        GestureScenes.write(new DataOutputStream(prior), snapshot(legacyBank));
+        byte[] version22 = prior.toByteArray();
+        ByteBuffer.wrap(version22).putInt(4, 22);
+        GestureScenes.Scene older = GestureScenes.read(new DataInputStream(
+                new ByteArrayInputStream(version22, 0, version22.length - 2 - 9 * (RoutSynth.FIELD_CELLS - RoutSynth.CELLS))));
+        check(!older.synth.keyboard && older.synth.bankLevel == 100, "existing scenes open in Draw with unity bank volume");
+        near(older.synth.cellX[0], .228, .0001, "legacy inset site migrates to the same field position");
+        near(older.synth.cellY[0], .583, .0001, "legacy inset site retains its vertical position");
+    }
+
+    private static void timedSynthKeys() throws Exception {
+        GestureEngine engine = new GestureEngine();
+        engine.percussionClock.reset(0, 120);
+        engine.setSynth(true, 0);
+        engine.synth.keyboard = true;
+        engine.synth.geometry.update(engine.synth);
+        float lowX = engine.synth.geometry.siteX[0], lowY = engine.synth.geometry.siteY[0];
+        float highX = engine.synth.geometry.siteX[12], highY = engine.synth.geometry.siteY[12];
+
+        GestureEngine.Lane first = engine.beginSynthKey(0, 1, true, 1000, lowX, lowY, .4f);
+        int low = engine.synthNote(first), velocity = engine.synthVelocity(first);
+        GestureEngine.Lane second = engine.beginSynthKey(0, 2, true, 1060, highX, highY, .8f);
+        int high = engine.synthNote(second);
+        engine.end(first, 1110, true);
+        engine.end(second, 1170, true);
+        check(engine.capturingSynthKeys(), "silence between notes keeps the transport recording");
+
+        engine.synth.nextKeyPath = 0;
+        check(engine.beginSynthKey(0, 3, true, 1230, lowX, lowY, .25f) == first,
+                "a released path can capture more notes in the take");
+        engine.end(first, 1330, true);
+        engine.synth.nextKeyPath = 0;
+        engine.beginSynthKey(0, 4, true, 1330, lowX, lowY, .75f);
+        engine.end(first, 1410, true);
+        check(engine.finishSynthKeys(1500, true) == 3
+                && first.duration == 500 && second.duration == 500, "start commits and launches both paths together");
+        check(engine.synthNote(first) == low && engine.synthNote(second) == RoutSynth.REST
+                && engine.synthVelocity(first) == velocity, "first strike starts with recorded pitch and velocity");
+        engine.tick(1560);
+        check(engine.synthNote(first) == low && engine.synthNote(second) == high,
+                "staggered presses overlap at their recorded offsets");
+        engine.tick(1610);
+        check(engine.synthNote(first) == RoutSynth.REST && engine.synthNote(second) == high,
+                "each path releases independently at its recorded time");
+        engine.tick(1670);
+        check(engine.synthNote(first) == RoutSynth.REST && engine.synthNote(second) == RoutSynth.REST,
+                "both paths retain the rest between notes");
+        engine.tick(1730);
+        check(engine.synthNote(first) == low, "same path can play more than one strike per loop");
+        int articulation = first.articulation();
+        engine.tick(1830);
+        check(engine.synthNote(first) == low && first.articulation() != articulation,
+                "adjacent strikes of the same note retrigger without an artificial gap");
+        engine.tick(1910);
+        check(engine.synthNote(first) == RoutSynth.REST, "tail is silent before the loop restarts");
+        engine.tick(2000);
+        check(engine.synthNote(first) == low && engine.synthNote(second) == RoutSynth.REST,
+                "both paths wrap to the same origin");
+
+        GestureScenes.Scene saved = roundTrip(snapshot(engine));
+        check(saved.takes[0].keys.size() == 3 && saved.takes[1].keys.get(0).strike.time == 60,
+                "scenes store timing and polyphony");
+        GestureEngine restored = new GestureEngine();
+        restored.percussionClock.reset(0, 120);
+        restored.synth = saved.synth.copy();
+        restored.load(saved.takes, 3000);
+        restored.tick(3060);
+        check(restored.synthNote(restored.lanes[0]) == low && restored.synthNote(restored.lanes[1]) == high,
+                "the saved take replays on recall");
+
+        GestureEngine.Lane lane = restored.lanes[0];
+        restored.setLaneGrid(lane, 3, 3060); // Sixteenths at 120 BPM are 125 ms.
+        restored.rewind(lane, 3100);
+        restored.tick(3224);
+        check(restored.synthNote(lane) == low, "the grid snaps the first release to the sixteenth");
+        restored.tick(3225);
+        check(restored.synthNote(lane) == RoutSynth.REST, "the grid still preserves a rest");
+        restored.tick(3350);
+        check(restored.synthNote(lane) == low, "the next strike snaps to its subdivision");
+        restored.setLaneGrid(lane, 0, 3350);
+        restored.setTransport(lane, 1, GestureEngine.Direction.REVERSE, true, 3350);
+        restored.rewind(lane, 3500);
+        check(restored.synthNote(lane) == RoutSynth.REST, "reverse starts with the recorded tail");
+        restored.tick(3590);
+        check(restored.synthNote(lane) == low, "reverse reaches the last recorded strike");
+        restored.toggle(lane, 3600);
+        check(restored.synthNote(lane) == RoutSynth.REST, "pausing the transport releases recorded keys");
+    }
+
+    private static void synthCells() throws Exception {
+        RoutSynth synth = new RoutSynth();
+        RoutSynthGeometry geometry = synth.geometry;
+        synth.scale = 3;
+        geometry.update(synth);
+        for (int octaves = RoutSynth.MIN_OCTAVES; octaves <= RoutSynth.MAX_OCTAVES; octaves++) {
+            synth.octaves = octaves;
+            for (int scale = 0; scale < RoutSynth.SCALES.length; scale++) {
+                synth.scale = scale;
+                geometry.update(synth);
+                check(geometry.size == octaves * synth.rows() + 4 + 2 * (octaves - 1),
+                        "each configuration distributes rests among its octaves");
+                double area = 0;
+                for (int i = 0; i < geometry.size; i++) {
+                    int cell = geometry.cells[i];
+                    float sx = geometry.siteX[cell], sy = geometry.siteY[cell];
+                    check(geometry.cellAt(sx, sy) == cell
+                            && geometry.count[cell] >= 3, "each site has a reachable polygon");
+                    check((synth.noteAt(sx, sy) == RoutSynth.REST) == (cell >= RoutSynth.CELLS),
+                            "only rest cells silence the synth");
+                    area += cellArea(geometry, cell);
+                }
+                near(area, 1, .0001, "pitch and rest polygons cover the entire screen");
+            }
+        }
+        synth.scale = 3;
+        geometry.update(synth);
+        int cell = 12;
+        float x = geometry.siteX[cell], y = geometry.siteY[cell];
+        double original = cellArea(geometry, cell);
+        synth.resizeCell(cell, 100);
+        geometry.update(synth);
+        check(cellArea(geometry, cell) > original, "raising size expands the pitch's cell");
+        synth.resizeCell(cell, -100);
+        geometry.update(synth);
+        check(cellArea(geometry, cell) < original && geometry.count[cell] >= 3,
+                "reducing size shrinks the pitch without removing it");
+        geometry.move(synth, cell, x + .03f, y + .01f);
+        geometry.update(synth);
+        near(geometry.siteX[cell], x + .03f, .0001, "moving a site shifts its pitch");
+        near(geometry.siteY[cell], y + .01f, .0001, "moving a site shifts its position vertically");
+        synth.resetCell(cell);
+        geometry.update(synth);
+        near(geometry.siteX[cell], x, .0001, "reset returns the pitch to its default");
+        near(cellArea(geometry, cell), original, .0001, "reset restores default size");
+        int rest = RoutSynth.CELLS + 4;
+        double restArea = cellArea(geometry, rest);
+        synth.resizeCell(rest, 72);
+        geometry.update(synth);
+        check(cellArea(geometry, rest) > restArea, "rest size is editable");
+        float moved = geometry.siteX[rest] + .02f;
+        geometry.move(synth, rest, moved, geometry.siteY[rest]);
+        geometry.update(synth);
+        near(geometry.siteX[rest], moved, .0001, "a rest site can move");
+        GestureEngine engine = new GestureEngine();
+        engine.synth = synth;
+        RoutSynth restored = roundTrip(snapshot(engine)).synth;
+        near(restored.cellX[rest], moved, .0001, "edited rest position survives scene recall");
+        check(restored.cellSize[rest] == 72, "edited rest size survives scene recall");
+    }
+
+    private static double cellArea(RoutSynthGeometry geometry, int cell) {
+        double area = 0;
+        int vertices = geometry.count[cell];
+        for (int i = 0; i < vertices; i++) {
+            int j = (i + 1) % vertices;
+            area += geometry.x[cell][i] * geometry.y[cell][j] - geometry.x[cell][j] * geometry.y[cell][i];
+        }
+        return Math.abs(area) * .5;
+    }
+
+    private static void synthTiming() {
+        RoutPercussion.Clock clock = new RoutPercussion.Clock();
+        clock.reset(0, 120);
+        GestureEngine engine = new GestureEngine(0, clock);
+        engine.setSynth(true, 0);
+        engine.setLaneGrid(engine.lanes[0], 3, 0);
+        engine.synth.octaves = 2;
+        RoutSynthGeometry field = engine.synth.geometry;
+        field.update(engine.synth);
+        int rest = RoutSynth.CELLS + 4;
+        GestureEngine.Lane lane = engine.begin(0, true, 1000, field.siteX[0], field.siteY[0], .4f);
+        engine.move(lane, 1200, field.siteX[rest], field.siteY[rest], .5f);
+        engine.move(lane, 1500, field.siteX[12], field.siteY[12], 1f);
+        check(engine.synthNote(lane) == 60, "quantization leaves live playing responsive");
+        engine.end(lane, 1800, true);
+
+        engine.tick(1840);
+        check(engine.synthNote(lane) == RoutSynth.REST, "quantized playback starts on the next grid line");
+        engine.tick(1880);
+        check(engine.synthNote(lane) == 48, "first grid line starts the low note");
+        engine.tick(1990);
+        check(engine.synth.noteAt(lane.current.x, lane.current.y) == RoutSynth.REST
+                && engine.synthNote(lane) == 48, "the cursor can reach a rest before the gate snaps");
+        engine.tick(2003);
+        check(engine.synthNote(lane) == RoutSynth.REST, "the rest starts on the sixteenth");
+        engine.tick(2270);
+        check(engine.synthNote(lane) == RoutSynth.REST && engine.synth.noteAt(lane.current.x, lane.current.y) == 60,
+                "the cursor reaches the right-hand pitch between grid boundaries");
+        int entryVelocity = engine.synth.velocity(lane.current);
+        engine.tick(2380);
+        check(engine.synthNote(lane) == 60 && engine.synthVelocity(lane) == entryVelocity,
+                "quantization delays the note but keeps the strike velocity at entry");
+
+        int phase = lane.phase;
+        engine.capturePlaybackPhases(2380);
+        clock.setTempo(180, 2380);
+        engine.rebaseNoteClock(2380);
+        check(lane.phase == phase && engine.synthNote(lane) == 60, "tempo changes preserve phase and the held note");
+        engine.setTransport(lane, .5f, GestureEngine.Direction.FORWARD, true, 2380);
+        engine.tick(2420);
+        near(lane.phase - phase, 32, 1, "fractional rate scales playback against the shared BPM");
+        engine.toggle(lane, 2420);
+        check(engine.synthNote(lane) == RoutSynth.REST, "pause leaves no grid note sounding");
+    }
+
+    private static void sustainedAudio() {
+        java.util.concurrent.atomic.AtomicIntegerArray targets =
+                new java.util.concurrent.atomic.AtomicIntegerArray(RoutSynthVoices.COUNT);
+        RoutSynthVoices voices = new RoutSynthVoices(48000, targets,
+                new java.util.concurrent.atomic.AtomicReferenceArray<>(RoutSynthVoices.COUNT));
+        float[] block = new float[192 * 2];
+        int pressed = RoutSynthVoices.target(0, 60, 100, .2f);
+        targets.set(0, pressed);
+        mixDry(voices, block);
+        check(block[0] == 0 && Math.abs(block[10]) > 0, "onboard SYNTH attacks without a step");
+        for (int i = 0; i < 6; i++) {
+            java.util.Arrays.fill(block, 0f);
+            mixDry(voices, block);
+        }
+        check(Math.abs(block[12]) > .0001, "onboard SYNTH stays audible while held");
+        targets.set(0, 0);
+        for (int i = 0; i < 7; i++) {
+            java.util.Arrays.fill(block, 0f);
+            mixDry(voices, block);
+        }
+        check(block[0] == 0 && block[12] == 0, "the released voice fades to silence");
+
+        int small = RoutSynthVoices.target(0, 69, 100, 0f);
+        targets.set(0, small);
+        double softOvertone = overtone(voices, block);
+        int larger = RoutSynthVoices.target(small, 69, 40, 1f);
+        check((small >>> 7) == (larger >>> 7), "moving contact alone preserves the strike velocity");
+        targets.set(0, larger);
+        check(overtone(voices, block) > 4 * softOvertone, "more fingertip contact opens the overtone");
+    }
+
+    private static void synthFactory() throws Exception {
+        List<RoutDrumPresets.Preset> factory = RoutSynthPresets.FACTORY;
+        ByteArrayOutputStream encoded = new ByteArrayOutputStream();
+        RoutDrumPresets.write(new DataOutputStream(encoded), factory);
+        List<RoutDrumPresets.Preset> decoded = RoutDrumPresets.read(
+                new DataInputStream(new ByteArrayInputStream(encoded.toByteArray())), true);
+        check(decoded.size() == 20, "bass and pad presets for all five melodic engines export");
+        java.util.concurrent.atomic.AtomicIntegerArray targets =
+                new java.util.concurrent.atomic.AtomicIntegerArray(RoutSynthVoices.SLOTS);
+        java.util.concurrent.atomic.AtomicReferenceArray<RoutPercussion.Route> routes =
+                new java.util.concurrent.atomic.AtomicReferenceArray<>(RoutSynthVoices.SLOTS);
+        java.util.concurrent.atomic.AtomicReferenceArray<RoutDrumPatch> patches =
+                new java.util.concurrent.atomic.AtomicReferenceArray<>(RoutSynthVoices.SLOTS);
+        try (RoutNativeDrums pool = new RoutNativeDrums(48000, RoutDrumSynth.VOICES + RoutSynthVoices.SLOTS)) {
+            RoutSynthVoices voices = new RoutSynthVoices(48000, targets, routes, patches, pool);
+            float[] block = new float[RoutPercussionMix.BLOCK * 2];
+            for (RoutDrumPresets.Preset preset : decoded) {
+                patches.set(0, preset.patch);
+                targets.set(0, RoutSynthVoices.target(0, preset.patch.sound == 0 ? 43 : 60, 105, .55f));
+                float peak = 0;
+                for (int cycle = 0; cycle < 520; cycle++) {
+                    java.util.Arrays.fill(block, 0f);
+                    mixDry(voices, block);
+                    if (cycle >= 500) peak = Math.max(peak, peak(block));
+                }
+                check(peak > .0001f && peak < .95f, preset.name + " sustains after two seconds");
+                targets.set(0, 0);
+                for (int cycle = 0; cycle < 215; cycle++) {
+                    java.util.Arrays.fill(block, 0f);
+                    mixDry(voices, block);
+                    if (cycle == 18) check(peak(block) > .000005f, preset.name + " has a release tail");
+                }
+                check(peak(block) < .000001f, preset.name + " releases to silence");
+            }
+        }
+
+        GestureEngine bank = new GestureEngine();
+        bank.setSynth(true, 0);
+        bank.synth.patches[2] = RoutSynthPresets.defaults(RoutDrumPatch.Engine.LOWFORM, 0);
+        bank.synth.soundNames[2] = "My Acid";
+        bank.synth.muteMask = 1;
+        bank.synth.soloMask = 4;
+        bank.synth.updateMix();
+        RoutSynth restored = roundTrip(snapshot(bank)).synth;
+        check(restored.patches[2].engine == RoutDrumPatch.Engine.LOWFORM
+                && restored.soundName(2).equals("My Acid") && restored.patches[0] == null
+                && restored.muteMask == 1 && restored.soloMask == 4 && !restored.audible(0)
+                && restored.routes[0].left == 0 && restored.routes[2].left > 0,
+                "path patches and independent mixer switches survive scene recall");
+    }
+
+    private static float peak(float[] signal) {
+        float max = 0;
+        for (float sample : signal) max = Math.max(max, Math.abs(sample));
+        return max;
+    }
+
+    private static void mixDry(RoutSynthVoices voices, float[] block) {
+        voices.prepare();
+        voices.mix(block, 0, block.length / 2, null);
+    }
+
+    private static void synthMixer() {
+        java.util.concurrent.atomic.AtomicIntegerArray targets =
+                new java.util.concurrent.atomic.AtomicIntegerArray(RoutSynthVoices.COUNT);
+        java.util.concurrent.atomic.AtomicReferenceArray<RoutPercussion.Route> routes =
+                new java.util.concurrent.atomic.AtomicReferenceArray<>(RoutSynthVoices.COUNT);
+        RoutSynth synth = new RoutSynth();
+        synth.setMix(0, RoutSynth.Mix.PAN, -100);
+        synth.setMix(0, RoutSynth.Mix.LEVEL, 60);
+        synth.setMix(1, RoutSynth.Mix.PAN, 100);
+        synth.setMix(1, RoutSynth.Mix.LEVEL, 90);
+        near(synth.routes[0].left, .60, .001, "path 1 fader and pan are independent");
+        near(synth.routes[1].right, .90, .001, "path 2 can be set independently");
+        synth.setBankLevel(50);
+        near(synth.routes[0].left, .30, .001, "bank fader scales path 1");
+        near(synth.routes[1].right, .45, .001, "bank fader scales path 2 with pan preserved");
+        check(synth.mix[0][RoutSynth.Mix.LEVEL.ordinal()] == 60, "bank gain leaves the path faders in place");
+        synth.setBankLevel(100);
+        routes.set(0, synth.routes[0]);
+        targets.set(0, RoutSynthVoices.target(0, 60, 100, .3f));
+        RoutSynthVoices voices = new RoutSynthVoices(48000, targets, routes);
+        RoutDrumSynth mix = new RoutDrumSynth(48000, null, voices);
+        float[] block = new float[RoutPercussionMix.BLOCK * 2];
+        for (int i = 0; i < 8; i++) mix.render(block, 0, RoutPercussionMix.BLOCK);
+        check(Math.abs(block[50]) > .001 && block[51] == 0, "left panned path is dry on the left only");
+        synth.setMix(0, RoutSynth.Mix.DELAY, 80);
+        synth.setMix(0, RoutSynth.Mix.REVERB, 40);
+        routes.set(0, synth.routes[0]);
+        for (int i = 0; i < 8; i++) mix.render(block, 0, RoutPercussionMix.BLOCK);
+        targets.set(0, 0);
+        float tail = 0;
+        for (int i = 0; i < 150; i++) {
+            mix.render(block, 0, RoutPercussionMix.BLOCK);
+            if (i > 70) for (float sample : block) tail = Math.max(Math.abs(sample), tail);
+        }
+        check(tail > .001, "synth echo and reverb continue after the note releases");
+    }
+
+    private static void mixerEq() throws Exception {
+        RoutMixerEq.Settings flat = RoutMixerEq.Settings.FLAT;
+        RoutMixerEq.Settings boost = flat.edit(RoutMixerEq.Band.LOW, 12);
+        RoutMixerEq.Settings cut = flat.edit(RoutMixerEq.Band.LOW, -12);
+        RoutMixerEq.Settings bell = flat.edit(RoutMixerEq.Band.MID, 12);
+        RoutMixerEq.Settings lowerBell = bell.withMidStep(-12), upperBell = bell.withMidStep(12);
+        check(RoutMixerEq.midFrequency(RoutMixerEq.MIN_MID_STEP) == 160
+                && RoutMixerEq.midFrequency(RoutMixerEq.MAX_MID_STEP) == 8000, "mid frequency reaches both ends");
+        for (int rate : new int[] {44_100, 48_000}) {
+            RoutMixerEq.Table table = new RoutMixerEq.Table(rate);
+            near(eqGain(table, rate, boost, 60), 3.92, .08, "low shelf boost");
+            near(eqGain(table, rate, cut, 60), .256, .015, "low shelf cut");
+            near(eqGain(table, rate, bell, 1000), 3.98, .015, "mid bell defaults to 1 kHz");
+            near(eqGain(table, rate, lowerBell, 500), 3.98, .015, "the same boost can be centered at 500 Hz");
+            near(eqGain(table, rate, upperBell, 2000), 3.98, .015, "the same boost can be centered at 2 kHz");
+            check(eqGain(table, rate, upperBell, 500) < 1.5, "sweeping the bell leaves the former frequency");
+            near(eqGain(table, rate, flat.withMidStep(12), 2000), 1, 0, "frequency alone leaves a flat strip flat");
+            near(eqGain(table, rate, flat.edit(RoutMixerEq.Band.HIGH, -12), 14_000), .253, .015, "high shelf");
+
+            RoutMixerEq.Filter filter = new RoutMixerEq.Filter(table);
+            float previous = 0;
+            for (int i = 0; i < rate / 4; i++) {
+                float input = .1f * (float) Math.sin(2 * Math.PI * i * 60 / rate);
+                if (i % 1000 == 0) filter.prepare((i / 1000 % 2 == 0) ? boost : cut);
+                filter.stereo(input, 0);
+                check(Float.isFinite(filter.left) && filter.right == 0, "EQ preserves stereo isolation");
+                check(Math.abs(filter.left - previous) < .02f, "EQ edits ramp without an abrupt sample change");
+                previous = filter.left;
+            }
+            filter.prepare(flat);
+            for (int i = 0; i < table.transition; i++) filter.mono(.1f);
+            check(!filter.active() && filter.mono(.17f) == .17f, "flat EQ fully bypasses");
+
+            filter.reset(lowerBell);
+            previous = 0;
+            for (int i = 0; i < rate / 10; i++) {
+                if (i % 500 == 0) filter.prepare(i / 500 % 2 == 0 ? lowerBell : upperBell);
+                float input = .1f * (float) Math.sin(2 * Math.PI * i * 500 / rate);
+                float output = filter.mono(input);
+                check(Float.isFinite(output) && Math.abs(output - previous) < .055f,
+                        "moving the mid frequency ramps the coefficients");
+                previous = output;
+            }
+        }
+
+        GestureEngine drums = new GestureEngine();
+        drums.setPercussion(true, 0);
+        RoutPercussion kit = drums.percussion;
+        float[] dry = new float[8192], shaped = new float[dry.length];
+        RoutDrumSynth drum = new RoutDrumSynth(48000);
+        drum.strike(kit.patches[0], .62f, .55f, kit.mix[0]);
+        drum.render(dry, 0, dry.length / 2);
+        kit.setEq(0, boost);
+        drum = new RoutDrumSynth(48000);
+        drum.strike(kit.patches[0], .62f, .55f, kit.mix[0]);
+        drum.render(shaped, 0, shaped.length / 2);
+        check(energy(shaped, 400, 4096, 0) > 2 * energy(dry, 400, 4096, 0),
+                "PERC EQ shapes audio on the edited node");
+        check(kit.mix[1].route.eq == flat, "PERC EQ is local to its node");
+
+        GestureEngine keys = new GestureEngine(1);
+        keys.setSynth(true, 0);
+        java.util.concurrent.atomic.AtomicIntegerArray targets = new java.util.concurrent.atomic.AtomicIntegerArray(1);
+        java.util.concurrent.atomic.AtomicReferenceArray<RoutPercussion.Route> routes =
+                new java.util.concurrent.atomic.AtomicReferenceArray<>(1);
+        RoutSynthVoices voices = new RoutSynthVoices(48000, targets, routes);
+        RoutDrumSynth mix = new RoutDrumSynth(48000, null, voices);
+        routes.set(0, keys.synth.routes[0]);
+        targets.set(0, RoutSynthVoices.target(0, 36, 96, .4f));
+        mix.render(dry, 0, dry.length / 2);
+        keys.synth.setEq(0, cut);
+        routes.set(0, keys.synth.routes[0]);
+        mix.render(shaped, 0, shaped.length / 2);
+        check(energy(shaped, 2048, 4096, 0) < .3 * energy(dry, 2048, 4096, 0),
+                "SYNTH EQ updates an already held note");
+        check(keys.synth.routes[1].eq == flat, "SYNTH EQ is local to its path");
+
+        GestureScenes.Scene[] banks = new GestureScenes.Scene[GestureEngine.MIDI_BANKS];
+        banks[0] = snapshot(drums);
+        banks[1] = snapshot(keys);
+        for (int bank = 2; bank < banks.length; bank++) banks[bank] = snapshot(new GestureEngine(bank));
+        GestureScenes.Scene saved = roundTrip(GestureScenes.Scene.withBanks(banks, 1));
+        check(saved.bank(0).percussion.mix[0].route.eq.gain(RoutMixerEq.Band.LOW) == 12
+                && saved.bank(1).synth.routes[0].eq.gain(RoutMixerEq.Band.LOW) == -12,
+                "scene recall restores EQ on both instruments");
+        check(saved.bank(0).percussion.equalizers[0].midStep == 0
+                && saved.bank(1).synth.equalizers[0].midStep == 0, "0.29 EQ settings retain their fixed 1 kHz center");
+        check(saved.bank(0).percussion.mix[1].route.eq == flat && saved.bank(1).synth.routes[1].eq == flat,
+                "untouched strips recall flat");
+        check(roundTrip(snapshot(drums)).percussion.mix[0].route.eq.gain(RoutMixerEq.Band.LOW) == 12,
+                "a PERC-only project saves EQ without requiring a SYNTH bank");
+
+        kit.setEq(0, boost.withMidStep(12));
+        keys.synth.setEq(1, flat.withMidStep(-12));
+        banks[0] = snapshot(drums);
+        banks[1] = snapshot(keys);
+        GestureScenes.Scene swept = roundTrip(GestureScenes.Scene.withBanks(banks, 1));
+        RoutMixerEq.Settings readPerc = swept.bank(0).percussion.mix[0].route.eq;
+        RoutMixerEq.Settings readSynth = swept.bank(1).synth.routes[1].eq;
+        check(readPerc.midStep == 12 && readPerc.gain(RoutMixerEq.Band.LOW) == 12
+                && readSynth.midStep == -12 && !readSynth.hasGain(),
+                "independent mid frequencies survive recall even with the bell at zero gain");
+    }
+
+    private static double eqGain(RoutMixerEq.Table table, int rate, RoutMixerEq.Settings settings, int hz) {
+        RoutMixerEq.Filter eq = new RoutMixerEq.Filter(table);
+        eq.reset(settings);
+        double inputEnergy = 0, outputEnergy = 0;
+        for (int i = 0; i < rate / 2; i++) {
+            float input = .1f * (float) Math.sin(2 * Math.PI * hz * i / rate);
+            float output = eq.mono(input);
+            if (i >= rate / 4) {
+                inputEnergy += input * input;
+                outputEnergy += output * output;
+            }
+        }
+        return Math.sqrt(outputEnergy / inputEnergy);
+    }
+
+    private static double overtone(RoutSynthVoices voices, float[] block) {
+        double real = 0, imaginary = 0;
+        for (int pass = 0; pass < 85; pass++) {
+            java.util.Arrays.fill(block, 0f);
+            mixDry(voices, block);
+            if (pass < 60) continue;
+            for (int i = 0; i < block.length / 2; i++) {
+                double phase = (pass * block.length / 2 + i) * 2 * Math.PI * 880 / 48000;
+                real += block[2 * i] * Math.cos(phase);
+                imaginary += block[2 * i] * Math.sin(phase);
+            }
+        }
+        return Math.hypot(real, imaginary);
+    }
+
+    private static GestureScenes.Scene snapshot(GestureEngine engine) {
+        return new GestureScenes.Scene(engine.snapshot(), 40, engine.snapshotGroupMotions(),
+                engine.snapshotGroupBlends(), engine.percussion, engine.synth);
+    }
+
+    private static GestureScenes.Scene roundTrip(GestureScenes.Scene original) throws Exception {
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        GestureScenes.write(new DataOutputStream(bytes), original);
+        return GestureScenes.read(new DataInputStream(new ByteArrayInputStream(bytes.toByteArray())));
+    }
+
+    private static void synthesis() {
+        float[] buffer = new float[48000 * 2 * 2];
+        RoutPercussion kit = new RoutPercussion();
+        for (RoutDrumPatch.Engine engine : RoutDrumPatch.ENGINES) {
+            if (engine.pages != null) continue;
+            for (int sound = 0; sound < RoutPercussion.SOUNDS.length; sound++) {
+                RoutDrumSynth synth = new RoutDrumSynth(48000);
+                synth.strike(RoutDrumPatch.preset(sound, engine), .8f, .65f, kit.mix[0]);
+                synth.render(buffer, 0, buffer.length / 2);
+                check(buffer[0] == 0 && buffer[1] == 0, "strike onset fades up");
+                float peak = 0;
+                for (float sample : buffer) {
+                    check(Float.isFinite(sample) && Math.abs(sample) <= 1, "bounded drum output");
+                    peak = Math.max(peak, Math.abs(sample));
+                }
+                check(peak > .002f && buffer[buffer.length - 1] == 0,
+                        "audible drum with finite decay for " + engine + " " + RoutPercussion.SOUNDS[sound].label);
+            }
+        }
+        RoutDrumSynth synth = new RoutDrumSynth(48000);
+        for (int i = 0; i < 64; i++) synth.strike(kit.patches[i % RoutPercussion.PADS], 1, 1, kit.mix[0]);
+        synth.render(buffer, 0, 512);
+        for (int i = 0; i < 1024; i++) check(Math.abs(buffer[i]) <= 1, "polyphonic output stays bounded");
+        kit.muteMask = 1;
+        kit.updateMix();
+        synth.render(buffer, 512, 4096);
+        for (int i = 8100; i < 8192; i++) {
+            check(Math.abs(buffer[i]) < .000001, "muting the pad fades a sounding voice");
+        }
+    }
+
+    private static void spaceOrientation() {
+        RoutSpaceProjection camera = new RoutSpaceProjection();
+        camera.orbit((float) Math.PI, -.92f);
+        camera.prepare();
+        RoutPercussion kit = new RoutPercussion();
+        float[] first = new float[3], center = new float[3], right = new float[3], bottom = new float[3];
+        camera.project(kit.x[0], kit.y[0], 0, first);
+        camera.project(kit.x[1], kit.y[1], 0, center);
+        camera.project(kit.x[2], kit.y[2], 0, right);
+        camera.project(kit.x[3], kit.y[3], 0, bottom);
+        check(first[0] < center[0] && center[0] < right[0] && first[1] < bottom[1],
+                "overhead uses FIELD order after orbiting");
+        camera.orbit(1.9f, 0);
+        camera.prepare();
+        camera.project(.2f, .8f, .4f, first);
+        camera.project(.8f, .2f, .4f, bottom);
+        check(first[0] < bottom[0] && first[1] < bottom[1], "overhead MIDI trajectories retain X-right and Y-up");
+    }
+
+    private static void fullEngines() {
+        int rate = 48000;
+        RoutPercussion kit = new RoutPercussion();
+        float[] output = new float[rate * 4];
+        try (RoutNativeDrums full = new RoutNativeDrums(rate, RoutDrumSynth.VOICES)) {
+            RoutDrumSynth synth = new RoutDrumSynth(rate, full);
+            for (RoutDrumPatch.Engine engine : RoutDrumPatch.ENGINES) {
+                if (engine.pages == null) continue;
+                for (int sound = 0; sound < RoutPercussion.SOUNDS.length; sound++) {
+                    RoutDrumPatch patch = RoutDrumPatch.preset(sound, engine);
+                    synth.strike(patch, .9f, .65f, kit.mix[0]);
+                    synth.render(output, 0, 2 * rate);
+                    check(energy(output, 0, rate, 0) > .001,
+                            engine.label + " " + RoutPercussion.SOUNDS[sound].label + " renders");
+                    check(output[output.length - 2] == 0, engine.label + " hit clears after its envelope");
+                }
+            }
+            RoutDrumPatch ring = RoutDrumPatch.fullPreset(6, RoutDrumPatch.Engine.RESON_FULL,
+                    FullResonPatch.MODE, 1, FullResonPatch.MODEL, 4, FullResonPatch.HIT, 70,
+                    FullResonPatch.DENSITY, 100).editShape(2, 70);
+            synth.strike(ring, 1, .65f, kit.mix[0]);
+            synth.strike(ring, 1, .65f, kit.mix[0]);
+            synth.strike(ring, .7f, .45f, kit.mix[1]);
+            synth.render(output, 0, 2 * rate);
+            check(energy(output, 0, rate, 0) > .001, "RESON density allows output across independent nodes");
+        }
+        TonePages table = FullTablePatch.DEFINITION;
+        TonePages.Selection pages = new TonePages.Selection();
+        RoutDrumPatch drum = RoutDrumPatch.preset(0, RoutDrumPatch.Engine.WT_FULL);
+        pages.update(table, field -> drum.tone(field - table.first));
+        check(pages.count() == 4 && pages.page(2) != 2, "WT Drum hides its Spline controls");
+        RoutDrumPatch spline = drum.editTone(FullTablePatch.TYPE - table.first, 1);
+        pages.update(table, field -> spline.tone(field - table.first));
+        check(pages.count() == 2 && pages.name(2).equals("SPLINE"), "WT Spline reveals its own controls");
+    }
+
+    private static void previewVoice() {
+        RoutDrumSynth playing = new RoutDrumSynth(48_000);
+        RoutDrumSynth reference = new RoutDrumSynth(48_000);
+        RoutPercussion kit = new RoutPercussion();
+        float[] output = new float[4096], expected = new float[4096];
+        for (int i = 0; i < 32; i++) {
+            RoutDrumPatch patch = kit.patches[i % kit.patches.length];
+            playing.strike(patch, .8f, .55f, kit.mix[0]);
+            reference.strike(patch, .8f, .55f, kit.mix[0]);
+        }
+        playing.preview(kit.patches[1]);
+        playing.render(output, 0, 512);
+        reference.render(expected, 0, 512);
+        boolean audible = false;
+        for (int i = 0; i < 1024; i++) audible |= Math.abs(output[i] - expected[i]) > .001f;
+        check(audible, "the separate preview voice is audible during playback");
+
+        playing.preview(null);
+        playing.strike(kit.patches[0], .8f, .55f, kit.mix[0]);
+        reference.strike(kit.patches[0], .8f, .55f, kit.mix[0]);
+        playing.render(output, 512, 2048);
+        reference.render(expected, 512, 2048);
+        for (int i = 2 * (512 + 192); i < output.length; i++) {
+            check(output[i] == expected[i], "preview fades out without changing sequence voices");
+        }
+    }
+
+    private static void adsr() {
+        RoutDrumPatch patch = RoutDrumPatch.preset(0, RoutDrumPatch.Engine.WT)
+                .editShape(0, 20).editShape(1, 40).editShape(2, 65).editShape(3, 100)
+                .editShape(RoutDrumPatch.GATE, 210).editShape(RoutDrumPatch.CUTOFF, 300)
+                .editShape(RoutDrumPatch.FILTER, 35).editShape(RoutDrumPatch.FILTER + 1, 45)
+                .editShape(RoutDrumPatch.FILTER + 2, 38).editShape(RoutDrumPatch.FILTER + 3, 80)
+                .editShape(RoutDrumPatch.PEAK, 7200).editShape(RoutDrumPatch.RESONANCE, 100);
+        near(patch.amp.level(10), .5, .001, "amplitude attack");
+        near(patch.amp.level(130), .65, .001, "amplitude sustains before the gate ends");
+        near(patch.amp.level(260), .325, .001, "release falls from the level at gate end");
+        near(patch.sweptCutoff(35), 7200, .01, "filter reaches the requested peak");
+        near(patch.sweptCutoff(300), 300, .01, "filter returns to base cutoff");
+        RoutDrumPatch negative = patch.editShape(RoutDrumPatch.PEAK, 0).editShape(RoutDrumPatch.AMOUNT, -30);
+        check(negative.sweptCutoff(35) < 300, "negative envelope amount closes the filter");
+
+        int rate = 48_000;
+        RoutPercussion kit = new RoutPercussion();
+        RoutDrumSynth synth = new RoutDrumSynth(rate);
+        float[] output = new float[rate * 2];
+        synth.strike(patch, .9f, .55f, kit.mix[0]);
+        synth.render(output, 0, rate);
+        check(energy(output, 4800, 9000, 0) > .001, "sustain is rendered");
+        check(energy(output, 11_000, 13_000, 0) > .001, "release is rendered after gate end");
+        check(energy(output, 15_000, rate, 0) == 0, "voice retires at release end");
+
+        RoutDrumPatch early = patch.editShape(RoutDrumPatch.GATE, 10);
+        near(early.amp.level(10), .5, .001, "gate during attack starts release at the current level");
+        near(early.amp.level(60), .25, .001, "short gate avoids an amplitude jump");
+    }
+
+    private static RoutDrumPatch withLegacyDecay(int sound, int decay) {
+        RoutDrumPatch patch = RoutDrumPatch.preset(sound);
+        int[] tone = new int[patch.engine.parameters.length];
+        for (int i = 0; i < tone.length; i++) tone[i] = patch.tone(i);
+        return new RoutDrumPatch(sound, patch.engine, patch.tune, patch.attack, decay, patch.cutoff, tone);
+    }
+
+    private static void writeLegacyPatch(DataOutputStream out, RoutDrumPatch patch) throws Exception {
+        out.writeByte(patch.sound);
+        out.writeByte(patch.engine.ordinal());
+        out.writeShort(patch.tune);
+        out.writeShort(patch.attack);
+        out.writeShort(patch.decay);
+        out.writeShort(patch.cutoff);
+        for (int i = 0; i < patch.engine.parameters.length; i++) out.writeShort(patch.tone(i));
+    }
+
+    private static void presets() throws Exception {
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        RoutDrumPresets.write(new DataOutputStream(bytes), RoutDrumPresets.FACTORY);
+        List<RoutDrumPresets.Preset> restored = RoutDrumPresets.read(new DataInputStream(
+                new ByteArrayInputStream(bytes.toByteArray())));
+        check(restored.size() > RoutDrumPatch.ENGINES.length * RoutPercussion.SOUNDS.length,
+                "catalog includes variations on the engine defaults");
+        for (int i = 0; i < restored.size(); i++) {
+            RoutDrumPresets.Preset before = RoutDrumPresets.FACTORY.get(i), after = restored.get(i);
+            check(before.name.equals(after.name) && before.patch.engine == after.patch.engine
+                    && before.patch.sound == after.patch.sound, "preset identity survives saving");
+            for (int field = 0; field < before.patch.engine.parameters.length; field++) {
+                check(before.patch.tone(field) == after.patch.tone(field),
+                        "preset tone survives saving " + before.name + " " + before.patch.engine.label);
+            }
+            for (int field = 0; field < RoutDrumPatch.SHAPE.length; field++) {
+                check(before.patch.shape(field) == after.patch.shape(field), "preset envelope survives saving");
+            }
+        }
+
+        RoutDrumPatch patch = withLegacyDecay(2, 87).editTone(3, 125);
+        bytes.reset();
+        DataOutputStream legacy = new DataOutputStream(bytes);
+        legacy.writeInt(0x52445031);
+        legacy.writeInt(1);
+        legacy.writeUTF("Old hat");
+        writeLegacyPatch(legacy, patch);
+        RoutDrumPatch old = RoutDrumPresets.read(new DataInputStream(
+                new ByteArrayInputStream(bytes.toByteArray()))).get(0).patch;
+        check(!old.ampAdsr && old.filterDepth == 0 && old.decay == 87 && old.tone(3) == 125,
+                "original presets preserve their amplitude, cutoff and tone");
+
+        bytes.reset();
+        RoutDrumPatch edited = patch.editShape(3, 122).editShape(RoutDrumPatch.AMOUNT, -35);
+        RoutDrumPresets.write(new DataOutputStream(bytes), java.util.Collections.singletonList(
+                new RoutDrumPresets.Preset("Edited", edited)));
+        RoutDrumPatch saved = RoutDrumPresets.read(new DataInputStream(
+                new ByteArrayInputStream(bytes.toByteArray()))).get(0).patch;
+        check(saved.ampAdsr && saved.amp.release == 122 && saved.shape(RoutDrumPatch.AMOUNT) == -35,
+                "custom envelopes round-trip in user presets");
+    }
+
+    private static void effects() {
+        RoutPercussion kit = new RoutPercussion();
+        int rate = 48_000;
+        float[] dry = new float[rate * 2], wet = new float[dry.length];
+        RoutDrumPatch patch = withLegacyDecay(0, 35);
+        RoutDrumSynth drySynth = new RoutDrumSynth(rate);
+        drySynth.strike(patch, .9f, .6f, kit.mix[0]);
+        drySynth.render(dry, 0, rate);
+        RoutDrumSynth wetSynth = new RoutDrumSynth(rate);
+        wetSynth.configureEffects(RoutPercussionMix.Settings.DEFAULT.edit(RoutPercussionMix.Bus.DRUM, 1, 100), 97);
+        wetSynth.strike(patch, .9f, .6f, kit.mix[0]);
+        wetSynth.render(wet, 0, rate);
+        check(java.util.Arrays.equals(dry, wet), "effect settings are transparent with zero sends");
+
+        for (RoutPercussionMix.Bus bus : new RoutPercussionMix.Bus[] {
+                RoutPercussionMix.Bus.DRUM, RoutPercussionMix.Bus.DELAY, RoutPercussionMix.Bus.REVERB}) {
+            int index = bus.ordinal();
+            kit.sends[0][index] = 100;
+            kit.updateMix();
+            wetSynth = new RoutDrumSynth(rate);
+            wetSynth.strike(patch, .9f, .6f, kit.mix[0]);
+            wetSynth.render(wet, 0, rate);
+            check(!java.util.Arrays.equals(dry, wet), "send adds a " + bus.label + " return");
+            if (bus != RoutPercussionMix.Bus.DRUM) {
+                check(energy(wet, 16_000, 24_000, 0) > 1e-6, bus.label + " continues after voice decay");
+            }
+            kit.sends[0][index] = 0;
+        }
+
+        // Left is the target and right is the key so the linked detector is distinguishable in the mix.
+        kit.pans[0] = -100;
+        kit.pans[1] = 100;
+        kit.updateMix();
+        RoutDrumPatch key = withLegacyDecay(1, 110);
+        RoutDrumPatch heldTarget = withLegacyDecay(0, 1800);
+        drySynth = new RoutDrumSynth(rate);
+        drySynth.strike(heldTarget, 1, .6f, kit.mix[0]);
+        drySynth.strike(key, 1, .55f, kit.mix[1]);
+        drySynth.render(dry, 0, rate);
+        kit.sends[1][RoutPercussionMix.DUCK] = 100;
+        kit.updateMix();
+        wetSynth = new RoutDrumSynth(rate);
+        wetSynth.configureEffects(RoutPercussionMix.Settings.DEFAULT
+                .edit(RoutPercussionMix.Bus.DUCK, 0, 90).edit(RoutPercussionMix.Bus.DUCK, 1, -42), 120);
+        wetSynth.strike(heldTarget, 1, .6f, kit.mix[0]);
+        wetSynth.strike(key, 1, .55f, kit.mix[1]);
+        wetSynth.render(wet, 0, rate);
+        check(energy(wet, 480, 1440, 0) < .7 * energy(dry, 480, 1440, 0), "key ducks the target dry level");
+        near(energy(wet, 0, 8000, 1), energy(dry, 0, 8000, 1), 1e-6, "key stays in the foreground");
+        check(energy(wet, 42_000, 48_000, 0) > .98 * energy(dry, 42_000, 48_000, 0), "target recovers");
+    }
+
+    private static double energy(float[] stereo, int start, int end, int side) {
+        double sum = 0;
+        for (int i = start; i < end; i++) {
+            float sample = stereo[2 * i + side];
+            check(Float.isFinite(sample) && Math.abs(sample) <= 1, "effect output is finite and bounded");
+            sum += sample * sample;
+        }
+        return sum;
+    }
+
+    private static void percussionBeforeSends() throws Exception {
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        DataOutputStream out = new DataOutputStream(bytes);
+        out.writeInt(0x524f5554);
+        out.writeInt(14);
+        out.writeByte(1);
+        out.writeByte(0);
+        out.writeShort(134);
+        out.writeByte(76);
+        out.writeInt(40);
+        for (int i = 0; i < GestureEngine.LANES; i++) out.writeBoolean(false);
+        for (int i = 0; i < GestureEngine.GROUPS; i++) out.writeBoolean(false);
+        for (int i = 0; i < GestureEngine.GROUPS; i++) {
+            out.writeByte(-1);
+            out.writeByte(-1);
+            out.writeFloat(0);
+        }
+        out.writeBoolean(true);
+        out.writeBoolean(true);
+        out.writeByte(84);
+        out.writeByte(0);
+        out.writeByte(0);
+        for (int i = 0; i < RoutPercussion.PADS; i++) out.writeByte(i % RoutPercussion.GRIDS.length);
+        for (int i = 0; i < RoutPercussion.PADS; i++) {
+            out.writeFloat(.15f * i);
+            out.writeFloat(.5f);
+            out.writeByte(73);
+            out.writeByte(-29);
+            RoutDrumPatch oldPatch = RoutDrumPatch.preset(i, RoutDrumPatch.Engine.WT).editTone(2, -40);
+            writeLegacyPatch(out, oldPatch);
+            out.writeBoolean(false);
+        }
+        GestureScenes.Scene saved = GestureScenes.read(new DataInputStream(new ByteArrayInputStream(bytes.toByteArray())));
+        check(saved.bpm == 134 && saved.master == 76 && saved.percussion.bankLevel == 84
+                && saved.percussion.patches[3].tone(2) == -40 && saved.percussion.grids[3] == 3
+                && saved.percussion.pans[3] == -29 && saved.percussion.levels[3] == 73,
+                "v14 retains timing, patch and mix data");
+        check(saved.effects == RoutPercussionMix.Settings.DEFAULT && !saved.percussion.mix[3].route.hasSends(),
+                "v14 scenes load without activating sends");
+    }
+
+    private static void legacyPercussion() throws Exception {
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        DataOutputStream out = new DataOutputStream(bytes);
+        out.writeInt(0x524f5554);
+        out.writeInt(13);
+        out.writeByte(1);
+        out.writeByte(0);
+        out.writeInt(40);
+        for (int i = 0; i < GestureEngine.LANES; i++) out.writeBoolean(false);
+        for (int i = 0; i < GestureEngine.GROUPS; i++) out.writeBoolean(false);
+        for (int i = 0; i < GestureEngine.GROUPS; i++) {
+            out.writeByte(-1); out.writeByte(-1); out.writeFloat(0);
+        }
+        out.writeBoolean(true);
+        out.writeBoolean(true);
+        out.writeShort(147);
+        out.writeByte(2);
+        for (int i = 0; i < RoutPercussion.PADS; i++) {
+            out.writeFloat(.15f * i); out.writeFloat(.5f); out.writeByte(i);
+        }
+        GestureScenes.Scene migrated = GestureScenes.read(new DataInputStream(
+                new ByteArrayInputStream(bytes.toByteArray())));
+        check(migrated.bpm == 147 && migrated.percussion.grids[0] == 2
+                && migrated.percussion.grids[5] == 2 && migrated.percussion.patches[5].sound == 5,
+                "v13 PERC scene migrates BPM and spreads the old grid to each path");
+    }
+
+    private static void legacyEffectSettingsAndNodeMotion() throws Exception {
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        DataOutputStream out = new DataOutputStream(bytes);
+        out.writeInt(0x524f5554);
+        out.writeInt(15);
+        out.writeByte(1);
+        out.writeByte(0);
+        out.writeShort(134);
+        out.writeByte(76);
+        int[] oldEffects = {65, 83, 25, 50, 55, -30, 4, 25, 150, 40, 4, 42, 58, 70, 45, 1350, 55, 80};
+        for (int value : oldEffects) out.writeShort(value);
+        out.writeInt(40);
+        for (int i = 0; i < GestureEngine.LANES; i++) out.writeBoolean(false);
+        for (int i = 0; i < GestureEngine.GROUPS; i++) out.writeBoolean(false);
+        for (int i = 0; i < GestureEngine.GROUPS; i++) {
+            out.writeByte(-1); out.writeByte(-1); out.writeFloat(0);
+        }
+        out.writeBoolean(true);
+        out.writeBoolean(true);
+        out.writeByte(84);
+        out.writeByte(0);
+        out.writeByte(0);
+        for (int i = 0; i < RoutPercussion.PADS; i++) out.writeByte(0);
+        for (int i = 0; i < RoutPercussion.PADS; i++) {
+            out.writeFloat(.15f * i); out.writeFloat(.5f);
+            out.writeByte(73); out.writeByte(-29);
+            writeLegacyPatch(out, RoutDrumPatch.preset(i));
+            out.writeByte(91); out.writeByte(0); out.writeByte(0); out.writeByte(0);
+            out.writeBoolean(i == 0);
+            if (i == 0) {
+                out.writeBoolean(true); out.writeFloat(1); out.writeByte(0);
+                out.writeInt(200); out.writeInt(2);
+                out.writeInt(0); out.writeFloat(.1f); out.writeFloat(.2f);
+                out.writeInt(200); out.writeFloat(.2f); out.writeFloat(.3f);
+            }
+        }
+        GestureScenes.Scene old = GestureScenes.read(new DataInputStream(new ByteArrayInputStream(bytes.toByteArray())));
+        check(old.percussion.x[0] == 0 && old.percussion.y[0] == .5f
+                && old.percussion.patches[5].sound == 5 && old.percussion.sends[0][0] == 91,
+                "legacy node motion is consumed without moving the stored nodes or misaligning following patches");
+        check(old.effects.value(RoutPercussionMix.Bus.DRUM, 1) == 83
+                && old.effects.value(RoutPercussionMix.Bus.DELAY, 1) == 4
+                && old.effects.value(RoutPercussionMix.Bus.DRUM, 4) == 0,
+                "v15 effects retain existing fields and gain defaults for the new controls");
+    }
+
+    private static void expandedEffects() {
+        float[][] signals = new float[3][2400];
+        for (int circuit = 0; circuit < signals.length; circuit++) {
+            RoutDrumBus bus = new RoutDrumBus(48_000);
+            bus.configure(circuit, 100, 30, -22, 40, 60, 75);
+            for (int frame = 0; frame < 4800; frame++) {
+                float input = .21f * (float) Math.sin(frame * .071);
+                bus.process(input, -.38f * input);
+                if (frame >= 2400) signals[circuit][frame - 2400] = bus.left;
+            }
+        }
+        for (int circuit = 1; circuit < signals.length; circuit++) {
+            double difference = 0;
+            for (int i = 0; i < signals[circuit].length; i++) {
+                difference += Math.abs(signals[circuit][i] - signals[circuit - 1][i]);
+            }
+            check(difference > 5, "soft, clip and fold produce distinct signals");
+        }
+        RoutReverb room = new RoutReverb(48_000);
+        RoutReverb plate = new RoutReverb(48_000);
+        room.configure(1, 900, 80, 65, 95);
+        plate.configure(0, 900, 80, 65, 95);
+        double roomEnergy = 0, plateEnergy = 0, difference = 0;
+        for (int frame = 0; frame < 16_000; frame++) {
+            float impulse = frame == 0 ? .6f : 0;
+            room.process(impulse, 0);
+            plate.process(impulse, 0);
+            if (frame < 3840) check(room.left == 0 && plate.left == 0, "reverb respects pre-delay");
+            roomEnergy += room.left * room.left;
+            plateEnergy += plate.left * plate.left;
+            difference += Math.abs(room.left - plate.left);
+        }
+        check(roomEnergy > 0 && plateEnergy > 0 && difference > .01, "both reverb networks are audible and distinct");
+    }
+
+    private static void waveRecording() throws Exception {
+        File folder = Files.createTempDirectory("rout-wav-test").toFile();
+        File target = new File(folder, "take.wav");
+        File[] result = new File[1];
+        Exception[] error = new Exception[1];
+        CountDownLatch done = new CountDownLatch(1);
+        try {
+            RoutWaveCapture take = new RoutWaveCapture(target, 4, (file, failure) -> {
+                result[0] = file;
+                error[0] = failure;
+                done.countDown();
+            });
+            take.offer(new short[] {1234, -4321, 32767, -32768}, 4, 48000);
+            take.offer(new short[] {76, -81, 0, 0}, 2, 48000);
+            take.stop();
+            check(done.await(3, TimeUnit.SECONDS) && error[0] == null && target.equals(result[0]),
+                    "WAV capture drains the queue and commits the file");
+            byte[] data = Files.readAllBytes(target.toPath());
+            ByteBuffer pcm = ByteBuffer.wrap(data).order(ByteOrder.LITTLE_ENDIAN);
+            check(data.length == 56 && pcm.getInt(4) == 48 && pcm.getShort(22) == 2
+                    && pcm.getInt(24) == 48000 && pcm.getShort(34) == 16 && pcm.getInt(40) == 12,
+                    "WAV size, channels, native sample rate, and format are correct");
+            check(pcm.getShort(44) == 1234 && pcm.getShort(46) == -4321
+                    && pcm.getShort(52) == 76 && pcm.getShort(54) == -81, "WAV preserves interleaved PCM order");
+        } finally {
+            Files.deleteIfExists(target.toPath());
+            Files.deleteIfExists(folder.toPath());
+        }
+    }
+
+    private static void chains() throws Exception {
+        List<RoutSceneChain.Step> steps = new ArrayList<>();
+        steps.add(new RoutSceneChain.Step("intro", "Intro", 4));
+        steps.add(new RoutSceneChain.Step("fill", "Fill", 2));
+        RoutSceneChain chain = new RoutSceneChain(steps, true);
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        chain.write(new DataOutputStream(bytes));
+        RoutSceneChain restored = RoutSceneChain.read(new DataInputStream(new ByteArrayInputStream(bytes.toByteArray())));
+        check(restored.steps.get(1).beats == 2 && restored.loop, "stored chain retains its beat lengths and loop flag");
+        RoutSceneChain.Cursor cursor = new RoutSceneChain.Cursor(restored, 2);
+        check(cursor.advance(2) && cursor.step == 0 && !cursor.advance(5.99), "chain holds its first step for four beats");
+        check(cursor.advance(6) && cursor.step == 1 && cursor.stepBeat == 6, "chain switches at the beat boundary");
+        check(cursor.advance(8) && cursor.step == 0 && cursor.stepBeat == 8, "chain loops on tempo");
+        RoutSceneChain.Cursor once = new RoutSceneChain.Cursor(new RoutSceneChain(steps, false), 0);
+        check(!once.advance(6) && once.finished, "one-shot chain stops at the end");
+        check(restored.remap(java.util.Collections.singletonMap("intro", "imported-intro")).steps.get(0)
+                .scene.equals("imported-intro"), "project import reconnects chain references");
+    }
+
+    private static void near(double actual, double expected, double tolerance, String message) {
+        check(Math.abs(actual - expected) <= tolerance, message + " (got " + actual + ", expected " + expected + ")");
+    }
+
+    private static void check(boolean result, String message) {
+        if (!result) throw new AssertionError(message);
+    }
+}

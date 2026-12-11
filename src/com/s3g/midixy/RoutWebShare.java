@@ -267,7 +267,7 @@ final class RoutWebShare implements AutoCloseable {
         }
         String uploadId = headers.getOrDefault("x-rout-upload", "");
         if (!validName(name) || !uploadId.matches("[0-9a-f]{32}") || length <= 0 || headers.containsKey("transfer-encoding")) {
-            respond(out, "400 Bad Request", "Choose a .routproject or .mp4 file with a valid filename.");
+            respond(out, "400 Bad Request", "Choose a .routproject, .wav or .mp4 file with a valid filename.");
             return;
         }
         if (length > (isProject(name) ? PROJECT_LIMIT : RECORDING_LIMIT)) {
@@ -300,7 +300,7 @@ final class RoutWebShare implements AutoCloseable {
 
     static boolean isRecording(String name) {
         String suffix = name.toLowerCase(Locale.ROOT);
-        return suffix.endsWith(".mp4");
+        return suffix.endsWith(".mp4") || suffix.endsWith(".wav");
     }
 
     static boolean validName(String name) {

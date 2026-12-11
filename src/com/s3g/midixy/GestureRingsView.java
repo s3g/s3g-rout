@@ -34,6 +34,7 @@ final class GestureRingsView extends View {
     private final float density;
     private float centerX, centerY, outerRadius, spacing;
     private int selected = -1;
+    private boolean help = true;
 
     private static final class RingTouch {
         float x, y, angle;
@@ -61,6 +62,8 @@ final class GestureRingsView extends View {
         engine = bank;
         invalidate();
     }
+
+    void setHelp(boolean enabled) { help = enabled; invalidate(); }
 
     void select(int lane) {
         selected = lane;
@@ -106,13 +109,13 @@ final class GestureRingsView extends View {
         paint.setColor(MUTED);
         paint.setTextAlign(Paint.Align.CENTER);
         paint.setTextSize(dp(12));
-        canvas.drawText(hasPath ? "Tap to cue  ·  Grab and drag to scrub" : "Record a path in Field",
+        if (help) canvas.drawText(hasPath ? "Tap to cue  ·  Grab and drag to scrub" : "Record a path in Field",
                 centerX, dp(19), paint);
         if (focused >= 0 && engine.lanes[focused].duration > 0 && inner >= dp(31)) {
             GestureEngine.Lane lane = engine.lanes[focused];
             paint.setColor(colors[focused]);
             paint.setTextSize(dp(16));
-            canvas.drawText("LANE " + (focused + 1), centerX, centerY - dp(3), paint);
+            canvas.drawText(RoutPercussion.pathName(focused), centerX, centerY - dp(3), paint);
             paint.setColor(INK);
             paint.setTextSize(dp(12));
             canvas.drawText(String.format(Locale.US, "%.1f / %.1fs",
@@ -136,6 +139,10 @@ final class GestureRingsView extends View {
             paint.setColor(alpha(color, held || index == selected ? 210 : 125));
             paint.setStrokeWidth(dp(held ? 2 : 1.4f));
             canvas.drawPath(traces[index], paint);
+            if (engine.percussionMode()) {
+                if (lane.direction != GestureEngine.Direction.REVERSE) drawStrikes(canvas, lane, radius, false);
+                if (lane.direction != GestureEngine.Direction.FORWARD) drawStrikes(canvas, lane, radius, true);
+            }
             double angle = engine.playhead(lane) * TURN;
             float x = centerX + radius * (float) Math.sin(angle);
             float y = centerY - radius * (float) Math.cos(angle);
@@ -152,7 +159,41 @@ final class GestureRingsView extends View {
         paint.setColor(empty ? MUTED : color);
         paint.setTextAlign(Paint.Align.LEFT);
         paint.setTextSize(dp(10));
-        canvas.drawText(Integer.toString(index + 1), centerX + dp(5), centerY - radius + dp(12), paint);
+        canvas.drawText(RoutPercussion.pathName(index), centerX + dp(5), centerY - radius + dp(12), paint);
+    }
+
+    /** Strike marks are entrances in the current field geometry, in each travel direction. */
+    private void drawStrikes(Canvas canvas, GestureEngine.Lane lane, float radius, boolean reverse) {
+        RoutPercussion kit = engine.percussion;
+        int inside = -1;
+        int count = Math.min(256, Math.max(TRACE_STEPS, lane.duration / 8));
+        boolean labels = lane.index == selected && !reverse;
+        for (int i = 0; i <= count; i++) {
+            float phase = (reverse ? count - i : i) / (float) count;
+            GestureEngine.Sample point = engine.loopSample(lane, lane.duration * phase, 0);
+            int pad = kit.nearest(point.x, point.y);
+            float distance = kit.distanceSquared(pad, point.x, point.y);
+            float limit = RoutPercussion.RADIUS * RoutPercussion.RADIUS;
+            if (pad == inside && distance <= limit * 1.28f) continue;
+            inside = distance <= limit ? pad : -1;
+            if (inside < 0) continue;
+            double angle = phase * TURN;
+            float x = (float) Math.sin(angle), y = -(float) Math.cos(angle);
+            float inner = radius - dp(reverse ? 7 : 2.5f);
+            float outer = inner + dp(6);
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setColor(0xffe6eceb);
+            paint.setStrokeWidth(dp(1.65f));
+            canvas.drawLine(centerX + x * inner, centerY + y * inner,
+                    centerX + x * outer, centerY + y * outer, paint);
+            if (labels) {
+                paint.setTextAlign(Paint.Align.CENTER);
+                paint.setStyle(Paint.Style.FILL);
+                paint.setTextSize(dp(8));
+                float at = outer + dp(6);
+                canvas.drawText(RoutPercussion.nodeName(pad), centerX + x * at, centerY + y * at, paint);
+            }
+        }
     }
 
     private void rebuildTrace(GestureEngine.Lane lane, int index, float radius) {

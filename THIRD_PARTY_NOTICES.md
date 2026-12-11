@@ -17,6 +17,29 @@ The Thor APK bundles the Shizuku API, provider, shared, and AIDL libraries
 The libraries use the [MIT License](assets/licenses/Shizuku-API-LICENSE.txt).
 [Shizuku API source](https://github.com/RikkaApps/Shizuku-API)
 
+## Drum and sustained synthesis
+
+The PERC voices adapt FM LITE, RESON LITE, NOISE LITE, and WT LITE from
+[s3g TRKR](https://github.com/s3g/s3g-trkr). Copyright © 2026 Shawn Greenlee.
+The FULL versions reuse TRKR’s native engine adapters and Thru’s FM, NOISE,
+RESON, and TABLE synthesis cores. The preset and parameter-page data also come
+from TRKR. The SYNTH voices also use TRKR’s LOWFORM adapter and Thru’s
+LOWFORM oscillator, filter, and parameter sources. These components are distributed under the
+[BSD 3-Clause License](LICENSE). [Thru notice](native/thru/LICENSE) ·
+[Source revisions](native/README.md)
+
+## Android NDK runtime
+
+The Thor APK statically links the Android NDK C++ runtime. Builds whose NDK
+provides `NOTICE.toolchain` include it in
+`assets/licenses/Android-NDK-NOTICE.toolchain.txt` inside the APK.
+
+## Percussion mix effects
+
+The Drum Bus and duck processor adapt s3g TRKR's mixer. Plate and Room
+adapt s3g Thru's reverb, distributed under its
+[BSD 3-Clause notice](assets/licenses/Thru-Reverb-LICENSE.txt).
+
 ## Manual assets
 
 The stylesheet, image viewer, and AYN Thor drawing adapt the

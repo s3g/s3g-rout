@@ -15,6 +15,8 @@ import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
@@ -28,8 +30,9 @@ final class RoutSceneLibrary {
     static final String PROJECT_EXTENSION = ".routproject";
     static final int MAX_NAME = 72;
     private static final String SCENE_EXTENSION = ".routscene";
+    private static final String CHAIN_EXTENSION = ".routchain";
     private static final int PROJECT_MAGIC = 0x5254504a; // RTPJ
-    private static final int PROJECT_VERSION = 1;
+    private static final int PROJECT_VERSION = 2;
     private final File files, library;
     private boolean initialized;
 
@@ -49,13 +52,14 @@ final class RoutSceneLibrary {
         final GestureScenes.Scene working;
         final GestureMidiMap midi;
         final boolean spatialMidi;
-        final int scenes;
+        final int scenes, chains;
 
-        Project(GestureScenes.Scene working, GestureMidiMap midi, boolean spatialMidi, int scenes) {
+        Project(GestureScenes.Scene working, GestureMidiMap midi, boolean spatialMidi, int scenes, int chains) {
             this.working = working;
             this.midi = midi;
             this.spatialMidi = spatialMidi;
             this.scenes = scenes;
+            this.chains = chains;
         }
     }
 
@@ -67,11 +71,8 @@ final class RoutSceneLibrary {
     List<Entry> list() throws IOException {
         initialize();
         List<Entry> entries = new ArrayList<>();
-        listDirectory(library, entries, true);
-        Collections.sort(entries, (a, b) -> {
-            int recent = Long.compare(b.file.lastModified(), a.file.lastModified());
-            return recent == 0 ? String.CASE_INSENSITIVE_ORDER.compare(a.name, b.name) : recent;
-        });
+        listDirectory(library, entries, SCENE_EXTENSION, true);
+        entries.sort((a, b) -> String.CASE_INSENSITIVE_ORDER.compare(a.name, b.name));
         return entries;
     }
 
@@ -108,15 +109,59 @@ final class RoutSceneLibrary {
         }
     }
 
+    List<Entry> listChains() throws IOException {
+        initialize();
+        List<Entry> entries = new ArrayList<>();
+        listDirectory(library, entries, CHAIN_EXTENSION, true);
+        Collections.sort(entries, (a, b) -> String.CASE_INSENSITIVE_ORDER.compare(a.name, b.name));
+        return entries;
+    }
+
+    Entry saveChain(Entry old, String requested, RoutSceneChain chain) throws IOException {
+        File path = old == null ? new File(library, UUID.randomUUID() + CHAIN_EXTENSION) : old.file;
+        String name = availableName(validateName(requested), names(listChains(), path));
+        Entry entry = new Entry(path, name);
+        writeChain(entry, chain);
+        return entry;
+    }
+
+    RoutSceneChain readChain(Entry entry) throws IOException {
+        try (DataInputStream in = open(entry.file)) {
+            validateName(in.readUTF());
+            return RoutSceneChain.read(in);
+        }
+    }
+
+    List<GestureScenes.Scene> prepareChain(RoutSceneChain chain) throws IOException {
+        Map<String, Entry> available = new HashMap<>();
+        for (Entry entry : list()) available.put(entry.file.getName(), entry);
+        Map<String, GestureScenes.Scene> loaded = new HashMap<>();
+        List<GestureScenes.Scene> result = new ArrayList<>(chain.steps.size());
+        for (RoutSceneChain.Step step : chain.steps) {
+            Entry entry = available.get(step.scene);
+            if (entry == null) throw new IOException("Missing scene " + step.label);
+            GestureScenes.Scene scene = loaded.get(step.scene);
+            if (scene == null) {
+                scene = read(entry);
+                loaded.put(step.scene, scene);
+            }
+            result.add(scene);
+        }
+        return result;
+    }
+
     void exportProject(File target, GestureScenes.Scene working, GestureMidiMap midi,
                        boolean spatialMidi) throws IOException {
         List<Entry> entries = list();
+        List<Entry> chains = listChains();
+        int version = chains.isEmpty() ? 1 : PROJECT_VERSION;
         try (ZipOutputStream zip = new ZipOutputStream(new BufferedOutputStream(new FileOutputStream(target)))) {
             DataOutputStream out = new DataOutputStream(zip);
             zip.putNextEntry(new ZipEntry("project.bin"));
             out.writeInt(PROJECT_MAGIC);
-            out.writeInt(PROJECT_VERSION);
+            out.writeInt(version);
             out.writeInt(entries.size());
+            if (version >= 2) out.writeInt(chains.size());
             out.writeBoolean(midi.paired);
             out.writeBoolean(spatialMidi);
             for (int cc : midi.standardCopy()) out.writeByte(cc);
@@ -127,8 +172,16 @@ final class RoutSceneLibrary {
             for (int i = 0; i < entries.size(); i++) {
                 Entry entry = entries.get(i);
                 zip.putNextEntry(new ZipEntry(scenePath(i)));
+                if (version >= 2) out.writeUTF(entry.file.getName());
                 out.writeUTF(entry.name);
                 GestureScenes.write(out, read(entry));
+                zip.closeEntry();
+            }
+            for (int i = 0; i < chains.size(); i++) {
+                Entry entry = chains.get(i);
+                zip.putNextEntry(new ZipEntry(chainPath(i)));
+                out.writeUTF(entry.name);
+                readChain(entry).write(out);
                 zip.closeEntry();
             }
         }
@@ -136,6 +189,7 @@ final class RoutSceneLibrary {
 
     Project importProject(InputStream input) throws IOException {
         Set<String> used = names(list(), null);
+        Set<String> usedChains = names(listChains(), null);
         String id = UUID.randomUUID().toString();
         File staging = new File(library, ".import-" + id);
         ensureDirectory(staging);
@@ -144,11 +198,13 @@ final class RoutSceneLibrary {
             try (ZipInputStream zip = new ZipInputStream(new BufferedInputStream(input))) {
                 DataInputStream in = new DataInputStream(zip);
                 requireEntry(zip, "project.bin");
-                if (in.readInt() != PROJECT_MAGIC || in.readInt() != PROJECT_VERSION) {
-                    throw new IOException("Unsupported ROUT project format");
+                if (in.readInt() != PROJECT_MAGIC) throw new IOException("Unsupported ROUT project format");
+                int version = in.readInt();
+                if (version < 1 || version > PROJECT_VERSION) throw new IOException("Unsupported ROUT project format");
+                int count = in.readInt(), chainCount = version >= 2 ? in.readInt() : 0;
+                if (count < 0 || chainCount < 0 || chainCount > 4096) {
+                    throw new IOException("Invalid project entry count");
                 }
-                int count = in.readInt();
-                if (count < 0) throw new IOException("Invalid project scene count");
                 boolean paired = in.readBoolean();
                 boolean spatialMidi = in.readBoolean();
                 int[] ccs = new int[GestureEngine.LANES * GestureMidiMap.SIGNALS];
@@ -158,18 +214,30 @@ final class RoutSceneLibrary {
                 }
                 requireEntry(zip, "working.rout");
                 GestureScenes.Scene working = GestureScenes.read(in);
+                Map<String, String> remap = new HashMap<>();
                 for (int i = 0; i < count; i++) {
                     requireEntry(zip, scenePath(i));
+                    String source = version >= 2 ? in.readUTF() : "";
                     String name = availableName(validateName(in.readUTF()), used);
                     GestureScenes.Scene scene = GestureScenes.read(in);
-                    write(new Entry(new File(staging, UUID.randomUUID() + SCENE_EXTENSION), name), scene);
+                    String target = UUID.randomUUID() + SCENE_EXTENSION;
+                    if (version >= 2 && remap.put(source, target) != null) {
+                        throw new IOException("Duplicate scene identifier");
+                    }
+                    write(new Entry(new File(staging, target), name), scene);
+                }
+                for (int i = 0; i < chainCount; i++) {
+                    requireEntry(zip, chainPath(i));
+                    String name = availableName(validateName(in.readUTF()), usedChains);
+                    RoutSceneChain chain = RoutSceneChain.read(in).remap(remap);
+                    writeChain(new Entry(new File(staging, UUID.randomUUID() + CHAIN_EXTENSION), name), chain);
                 }
                 if (zip.getNextEntry() != null) throw new IOException("Unexpected project entry");
-                project = new Project(working, new GestureMidiMap(paired, ccs), spatialMidi, count);
+                project = new Project(working, new GestureMidiMap(paired, ccs), spatialMidi, count, chainCount);
             }
 
             // All entries and their ZIP checksums are read before exposing the imported library.
-            if (project.scenes > 0 && !staging.renameTo(new File(library, "import-" + id))) {
+            if ((project.scenes > 0 || project.chains > 0) && !staging.renameTo(new File(library, "import-" + id))) {
                 throw new IOException("Could not add the restored scenes");
             }
         } finally {
@@ -206,7 +274,7 @@ final class RoutSceneLibrary {
         initialized = true;
     }
 
-    private static void listDirectory(File directory, List<Entry> entries, boolean includeImports)
+    private static void listDirectory(File directory, List<Entry> entries, String extension, boolean includeImports)
             throws IOException {
         File[] files = directory.listFiles();
         if (files == null) throw new IOException("Cannot list scenes");
@@ -214,12 +282,12 @@ final class RoutSceneLibrary {
         for (File file : files) {
             String name = file.getName();
             if (file.isDirectory()) {
-                if (includeImports && name.startsWith("import-")) listDirectory(file, entries, false);
+                if (includeImports && name.startsWith("import-")) listDirectory(file, entries, extension, false);
                 continue;
             }
-            if (name.endsWith(SCENE_EXTENSION + ".bak")) {
+            if (name.endsWith(extension + ".bak")) {
                 file = new File(directory, name.substring(0, name.length() - 4));
-            } else if (!name.endsWith(SCENE_EXTENSION)) {
+            } else if (!name.endsWith(extension)) {
                 continue;
             }
             if (found.add(file)) {
@@ -252,6 +320,23 @@ final class RoutSceneLibrary {
             throw error;
         }
     }
+
+    private static void writeChain(Entry entry, RoutSceneChain chain) throws IOException {
+        AtomicFile atomic = new AtomicFile(entry.file);
+        FileOutputStream stream = atomic.startWrite();
+        try {
+            DataOutputStream out = new DataOutputStream(new BufferedOutputStream(stream));
+            out.writeUTF(entry.name);
+            chain.write(out);
+            out.flush();
+            atomic.finishWrite(stream);
+        } catch (IOException | RuntimeException error) {
+            atomic.failWrite(stream);
+            throw error;
+        }
+    }
+
+    private static String chainPath(int index) { return "chains/" + index + ".rout"; }
 
     private static void ensureDirectory(File directory) throws IOException {
         if (!directory.isDirectory() && !directory.mkdirs()) throw new IOException("Cannot create scene storage");

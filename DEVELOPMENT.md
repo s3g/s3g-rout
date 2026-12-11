@@ -18,6 +18,10 @@ This creates `build-thor/s3g-rout-thor.apk`. The primary THOR package is
 fixed, non-scrolling page console on the lower display. Lane editors are child
 pages of the selected lane rather than a separate top-level destination.
 
+The Thor build compiles the FULL drum engines for arm64 using Android NDK
+30.0.16248370. Set `ROUT_NDK_VERSION` to choose another installed NDK or
+`ROUT_NDK_ROOT` to point to its directory.
+
 The Thor build uses AIDL and the Shizuku SDK for its optional USB MIDI
 switch. The first build uses `curl`, `unzip`, and `shasum` to fetch and
 verify the pinned SDK files. Verified downloads are cached in
@@ -36,8 +40,8 @@ default design constraints for new ROUT features.
 
 ## Checks
 
-Run the engine regression suite and build both variants before publishing a
-THOR change:
+Run the regression suite with a host C++17 compiler and build both variants
+before publishing a THOR change. Set `CXX` to select the host compiler.
 
 ```sh
 ./scripts/test.sh

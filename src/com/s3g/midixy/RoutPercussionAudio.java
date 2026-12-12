@@ -36,6 +36,8 @@ final class RoutPercussionAudio {
     private Worker worker;
     private boolean requested;
     private int requestedBurst, sampleRate;
+    private volatile RoutOutputBuffer buffer = RoutOutputBuffer.STANDARD;
+    private RoutOutputBuffer liveBuffer;
     private volatile boolean metersEnabled;
     private final AtomicIntegerArray bankPeaks = new AtomicIntegerArray(2 * GestureEngine.MIDI_BANKS);
 
@@ -141,6 +143,10 @@ final class RoutPercussionAudio {
     }
 
     boolean canRestart() { return requested && state != State.STARTING; }
+
+    RoutOutputBuffer buffer() { return buffer; }
+    void setBuffer(RoutOutputBuffer choice) { buffer = choice; }
+    boolean bufferChangePending() { return state == State.LIVE && liveBuffer != buffer; }
 
     private void status(State next) {
         state = next;
@@ -275,7 +281,7 @@ final class RoutPercussionAudio {
             }
         }
 
-        private AudioTrack openTrack(int rate) {
+        private AudioTrack openTrack(int rate, RoutOutputBuffer profile) {
             AudioTrack track = new AudioTrack.Builder()
                     .setAudioAttributes(new AudioAttributes.Builder()
                             .setUsage(AudioAttributes.USAGE_MEDIA)
@@ -283,7 +289,7 @@ final class RoutPercussionAudio {
                     .setAudioFormat(new AudioFormat.Builder().setSampleRate(rate)
                             .setChannelMask(AudioFormat.CHANNEL_OUT_STEREO)
                             .setEncoding(AudioFormat.ENCODING_PCM_16BIT).build())
-                    .setBufferSizeInBytes(burst * 6 * CHANNELS * Short.BYTES)
+                    .setBufferSizeInBytes(profile.requestedCapacity(burst) * CHANNELS * Short.BYTES)
                     .setTransferMode(AudioTrack.MODE_STREAM)
                     .setPerformanceMode(AudioTrack.PERFORMANCE_MODE_LOW_LATENCY).build();
             if (track.getState() == AudioTrack.STATE_INITIALIZED) return track;
@@ -293,13 +299,14 @@ final class RoutPercussionAudio {
 
         // A dead stream can occur when Android changes output routes. Reopen once.
         private boolean stream() {
+            RoutOutputBuffer profile = buffer;
             AudioTrack track;
             try {
-                track = openTrack(RATE);
+                track = openTrack(RATE, profile);
             } catch (IllegalArgumentException | IllegalStateException unavailable) {
                 int nativeRate = AudioTrack.getNativeOutputSampleRate(AudioManager.STREAM_MUSIC);
                 if (nativeRate <= 0 || nativeRate == RATE) throw unavailable;
-                track = openTrack(nativeRate);
+                track = openTrack(nativeRate, profile);
             }
             final AudioTrack playingTrack = track;
             activeTrack = playingTrack;
@@ -311,8 +318,8 @@ final class RoutPercussionAudio {
                 boolean fast = track.getPerformanceMode() == AudioTrack.PERFORMANCE_MODE_LOW_LATENCY;
                 int minimumBytes = AudioTrack.getMinBufferSize(rate, AudioFormat.CHANNEL_OUT_STEREO,
                         AudioFormat.ENCODING_PCM_16BIT);
-                int initial = fast ? burst * 2 : Math.min(Math.max(BLOCK, minimumBytes / 4), burst * 5);
-                int queue = resize(track, Math.min(capacity, initial));
+                int minimumFrames = minimumBytes / (CHANNELS * Short.BYTES);
+                int queue = resize(track, profile.startingFrames(burst, BLOCK, minimumFrames, fast, capacity));
                 RoutDrumSynth synth = new RoutDrumSynth(rate, full, new RoutSynthVoices(rate, synthTargets, synthRoutes, synthPatches, full, synthEffects));
                 RoutDrumSynth.BankPeaks meters = new RoutDrumSynth.BankPeaks(rate);
                 boolean wasMetering = false;
@@ -331,11 +338,13 @@ final class RoutPercussionAudio {
                 ui.post(() -> {
                     if (worker != this || activeTrack != playingTrack || !running) return;
                     sampleRate = rate;
+                    liveBuffer = profile;
                     updateOutputRoute(this, playingTrack);
                     status(State.LIVE);
                 });
                 Log.i(TAG, "PCM16 " + rate + " Hz, " + BLOCK + " frame blocks, FAST=" + fast
-                        + ", queue=" + queue + ", capacity=" + capacity + ", prime=" + submitted);
+                        + ", queue=" + queue + ", capacity=" + capacity + ", prime=" + submitted
+                        + ", buffer=" + profile.name());
                 AudioTimestamp stamp = new AudioTimestamp();
                 boolean timed = false;
                 int blocks = 0, lastUnderruns = 0, trimRevision = Integer.MIN_VALUE;

@@ -7,6 +7,7 @@
     <meta name="description" content="Set up s3g ROUT, a USB MIDI controller app for the AYN Thor, and record your first gesture loop.">
     <link rel="stylesheet" href="assets/styles.css">
     <script src="assets/lightbox.js" defer></script>
+    <script src="assets/performance-player.js" defer></script>
   </head>
   <body>
     <a class="skip" href="#content">Skip to content</a>
@@ -17,6 +18,8 @@
         <a href="interface.html">Interface</a>
         <a href="lanes.html">Lanes</a>
         <a href="groups.html">Groups</a>
+        <a href="perc.html">PERC</a>
+        <a href="synth.html">SYNTH</a>
         <a href="midi.html">MIDI</a>
         <a href="projects.html">Projects</a>
         <a href="https://github.com/s3g/s3g-rout">GitHub</a>
@@ -26,7 +29,12 @@
       <main class="content" id="content">
         <h1 class="home-title">s3g ROUT</h1>
         <hr class="home-title-rule">
-        <p class="lead">s3g ROUT is a USB MIDI controller app for the AYN Thor. Draw and loop gestures on the upper screen. A computer or dedicated USB MIDI host routes their MIDI Control Change (CC) messages to a software synth, effect, or hardware instrument. The receiving instrument produces the sound.</p>
+        <p class="lead">s3g ROUT is a path-based instrument and USB MIDI controller for the
+        dual-screen AYN Thor. Draw and loop paths to play drums and synths on the Thor or control
+        external gear over USB MIDI.</p>
+        <p>ROUT has <a href="interface.html#bank-modes">eight banks, A–H</a>. Set each bank
+        independently to <strong>PERC</strong>, <strong>SYNTH</strong>, or <strong>MIDI CC</strong>.
+        You can repeat or mix modes in any combination, and all eight banks can play together.</p>
         <figure class="screen screen-narrow">
           <a class="figure-link" href="images/field-performance.webp">
             <img src="images/field-performance.webp" width="1080" height="1080" alt="ROUT’s upper Field with six colored paths, lower Lanes panel, and virtual Thor controls." decoding="async">
@@ -34,28 +42,37 @@
           <figcaption>Six playing paths in Field, with the lower console and virtual controls in the both-screen recording.</figcaption>
         </figure>
         <figure class="screen screen-narrow">
-          <iframe class="performance-video" width="560" height="560"
-            src="https://www.youtube-nocookie.com/embed/eP0oDLDQROU"
-            title="s3g ROUT performance teaser with LOWFORM ACID" loading="lazy"
-            referrerpolicy="strict-origin-when-cross-origin"
-            allow="encrypted-media; picture-in-picture; web-share" allowfullscreen></iframe>
-          <figcaption>The soundtrack uses recorded ROUT MIDI to drive LOWFORM ACID in s3g TRKR. <a href="https://www.youtube.com/shorts/eP0oDLDQROU">Watch on YouTube</a>.</figcaption>
+          <template id="performance-player">
+            <iframe class="performance-video" width="560" height="560"
+              src="https://www.youtube-nocookie.com/embed/eP0oDLDQROU"
+              title="s3g ROUT performance teaser with LOWFORM ACID" loading="lazy"
+              referrerpolicy="strict-origin-when-cross-origin"
+              allow="encrypted-media; picture-in-picture; web-share" allowfullscreen></iframe>
+          </template>
+          <figcaption><a href="https://www.youtube.com/shorts/eP0oDLDQROU">Watch the performance teaser on YouTube</a>.
+            The soundtrack uses recorded ROUT MIDI to drive LOWFORM ACID in s3g TRKR.</figcaption>
         </figure>
+
+        <p>See the <a href="perc.html#preview">PERC performance preview</a> for ROUT’s standalone drum mode.</p>
 
         <h2 id="install">Install</h2>
         <p><strong>Compatibility</strong> The dual-screen AYN Thor is the tested device. The current APK requires a second display for the control panel, so single-screen Android devices are unsupported. Android 8.0 or later is required.</p>
         <ol>
           <li>Download the signed Thor APK from <a href="https://github.com/s3g/s3g-rout/releases">GitHub Releases</a>. For a source build, follow the <a href="https://github.com/s3g/s3g-rout/blob/main/DEVELOPMENT.md">development guide</a>.</li>
           <li>Open the APK on the Thor and follow Android’s install prompts. Launch <strong>s3g ROUT</strong>.</li>
-          <li>Connect the Thor to a computer or dedicated USB MIDI host with a USB data cable. Select <strong>MIDI</strong> in Android’s <strong>Use USB for</strong> menu if available. <a href="midi.html#usb-mode">Route the Thor’s MIDI output</a> to the instrument or effect you want to control.</li>
+          <li>For USB MIDI, connect the Thor to a computer or dedicated USB MIDI host with a USB data cable. Select <strong>MIDI</strong> in Android’s <strong>Use USB for</strong> menu if available. <a href="midi.html#usb-mode">Route the Thor’s MIDI output</a> to the instrument or effect you want to control.</li>
         </ol>
         <p>Download the APK and optionally donate to support the project on <a href="https://s3g-dsp.itch.io/s3g-rout">itch.io</a>.</p>
         <p>On AYN Thor firmware 1.0.0.377, <strong>MIDI</strong> is missing from Android’s <strong>Use USB for</strong> menu. Follow the <a href="midi.html#missing-midi">Shizuku setup steps</a> to enable USB MIDI in s3g ROUT.</p>
         <p>If you installed a local debug build, export a <a href="projects.html#backup">project backup</a> before removing it. Then install the release APK and restore the backup. Android requires the same signing key for in-place updates.</p>
 
+        <p>For standalone sound, open <strong>BANK</strong> and choose <strong>PERC</strong> or
+        <strong>SYNTH</strong>. Both instruments use the shared output. In ROUT 0.48 and later,
+        set the <a href="interface.html#audio-buffer">output buffer</a> from <strong>FX → OUTPUT</strong>.</p>
+
         <h2 id="first-loop">First loop</h2>
         <ol>
-          <li>Open <strong>LANES</strong> and choose <strong>FIELD</strong> on the lower screen.</li>
+          <li>Use <strong>BANK</strong> to select a <strong>MIDI CC</strong> bank, then choose <strong>LANES → FIELD</strong> on the lower screen.</li>
           <li>Set the footer mode to <strong>PATH</strong> and tap <strong>CAPTURE OFF</strong> to arm it. Tap an empty lane trace if you want to choose the slot.</li>
           <li>Draw for a second or two on the upper screen and lift your finger. The path starts looping in its lane. Use the button below its trace to pause or resume.</li>
           <li>Open <strong>SETUP → MIDI</strong> and look for changing CC values. Map an incoming CC to a parameter in your host or on the receiving instrument.</li>
@@ -67,6 +84,8 @@
           <div><dt><a href="interface.html">Interface</a></dt><dd>Two screens, three views, and the six lane players.</dd></div>
           <div><dt><a href="lanes.html">Lanes</a></dt><dd>Record, scrub, generate, and overdub gestures.</dd></div>
           <div><dt><a href="groups.html">Groups</a></dt><dd>Move several lanes and blend between existing paths.</dd></div>
+          <div><dt><a href="perc.html">PERC</a></dt><dd>Draw drum rhythms, edit a kit, and mix the six nodes.</dd></div>
+          <div><dt><a href="synth.html">SYNTH</a></dt><dd>Draw melodies, record chords, and shape six synth sounds.</dd></div>
           <div><dt><a href="midi.html">MIDI</a></dt><dd>USB setup, controller maps, and the monitor.</dd></div>
           <div><dt><a href="projects.html">Projects</a></dt><dd>Named scenes, backups, and restore.</dd></div>
         </dl>

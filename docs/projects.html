@@ -17,6 +17,8 @@
         <a href="interface.html">Interface</a>
         <a href="lanes.html">Lanes</a>
         <a href="groups.html">Groups</a>
+        <a href="perc.html">PERC</a>
+        <a href="synth.html">SYNTH</a>
         <a href="midi.html">MIDI</a>
         <a href="projects.html" aria-current="page">Projects</a>
         <a href="https://github.com/s3g/s3g-rout">GitHub</a>
@@ -35,14 +37,38 @@
         the session and scene library to another device.</p>
 
         <h2 id="scenes">Save and recall scenes</h2>
+        <figure class="screen screen-native">
+          <a class="figure-link" href="images/scenes-first.png">
+            <img src="images/scenes-first.png" width="1240" height="1080" alt="Six blue scene buttons on page 1 of 2, with the current scene and next-page arrow highlighted." loading="lazy" decoding="async">
+          </a>
+          <figcaption>Each page shows six scene slots. The current scene has a brighter background and green text. The lit arrow opens the next page.</figcaption>
+        </figure>
         <ol>
           <li>Open <strong>SCENES</strong> on the lower screen. Tap <strong>SAVE</strong> to name and save the working scene.</li>
           <li>Tap any scene to recall it. The current scene is highlighted. Use the arrows to page through the alphabetical list, or open <strong>LIBRARY</strong> to search and recall by name. On the SCENES tab, <strong>L1/R1</strong> recalls the previous or next scene.</li>
           <li>Tap <strong>UPDATE</strong> to store edits in the highlighted scene, <strong>SAVE AS</strong> to store the working state under a new name, or <strong>DUPLICATE</strong> to copy the saved scene.</li>
         </ol>
         <p>To remove scenes, open <strong>LIBRARY</strong>, check the boxes next to the scene names, and tap <strong>DELETE</strong>. Confirm the selection to remove it from the library. A recalled scene can be deleted while its paths stay in the working session.</p>
-        <p>Hold a scene name for Duplicate, Rename, and Delete. Open <strong>CHAINS</strong> to arrange saved scenes for sequential playback. The scene library has no fixed number of slots.</p>
+        <p>Hold a scene name for <strong>DUPLICATE</strong>, <strong>RENAME</strong>, and <strong>DELETE</strong>.
+        The library can grow beyond the six visible slots. The arrows browse pages of slots. <strong>L1/R1</strong>
+        recalls scenes in library order.</p>
         <p>A scene stores all eight banks and their paths, automation, group motion and blends, and the selected bank and contact-size calibration. PERC note assignments and SYNTH scales are saved per bank in each scene. MIDI CC assignments and output format apply across scenes. A project backup carries those settings too. Older six-lane scenes open in Bank A.</p>
+
+        <h3 id="chains">Arrange scenes in a chain</h3>
+        <ol>
+          <li>Save the scenes you need, then open <strong>SCENES → CHAINS → NEW CHAIN</strong>.</li>
+          <li>Name the chain and tap <strong>ADD SCENE</strong> for each step. You can add the same scene more than once.</li>
+          <li>Set each step to 1–128 beats. Use the up and down arrows to reorder the steps or tap <strong>REMOVE</strong> to take a step out.</li>
+          <li>Choose <strong>LOOP</strong> to repeat the chain or <strong>ONCE</strong> for one pass. Tap <strong>SAVE</strong> to keep the chain, then <strong>PLAY</strong> to start it.</li>
+        </ol>
+        <p>The chain uses the current global BPM and recalls each scene at its step boundary. To
+        stop, use <strong>STOP</strong> in the editor or <strong>STOP CHAIN</strong> in the chain library.</p>
+        <figure class="screen">
+          <a class="figure-link" href="images/scenes-chain.png">
+            <img src="images/scenes-chain.png" width="1920" height="1080" alt="Scene chain editor with Intro, Drums, and Keys steps set to 8, 16, and 8 beats." loading="lazy" decoding="async">
+          </a>
+          <figcaption>This three-step chain repeats. Each row has its own beat length, move arrows, and Remove button.</figcaption>
+        </figure>
 
         <h2 id="backup">Back up a project</h2>
         <ol>
@@ -80,6 +106,7 @@
         <h2>On this page</h2>
         <ul>
           <li><a href="#scenes">Save and recall scenes</a></li>
+          <li><a href="#chains">Arrange scenes in a chain</a></li>
           <li><a href="#backup">Back up a project</a></li>
           <li><a href="#restore">Restore and move files</a></li>
           <li><a href="#video">Record a performance</a></li>

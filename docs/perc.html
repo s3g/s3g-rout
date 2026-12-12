@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>PERC · s3g ROUT manual</title>
+    <meta name="description" content="Build a six-node drum kit, draw percussion loops, and mix internal or MIDI drums in ROUT.">
+    <link rel="stylesheet" href="assets/styles.css">
+    <script src="assets/lightbox.js" defer></script>
+    <script src="assets/performance-player.js" defer></script>
+  </head>
+  <body>
+    <a class="skip" href="#content">Skip to content</a>
+    <header class="site-header">
+      <a class="brand" href="index.html">s3g ROUT <span>MANUAL</span></a>
+      <nav class="top-nav" aria-label="Manual chapters">
+        <a href="index.html">Start</a>
+        <a href="interface.html">Interface</a>
+        <a href="lanes.html">Lanes</a>
+        <a href="groups.html">Groups</a>
+        <a href="perc.html" aria-current="page">PERC</a>
+        <a href="synth.html">SYNTH</a>
+        <a href="midi.html">MIDI</a>
+        <a href="projects.html">Projects</a>
+        <a href="https://github.com/s3g/s3g-rout">GitHub</a>
+      </nav>
+    </header>
+    <div class="page-shell">
+      <main class="content" id="content">
+        <h1>PERC</h1>
+        <p class="lead">Play six drum sounds by drawing paths through strike zones. A PERC bank has six
+        sound nodes, N1–N6, and six independent paths, P1–P6. One path can trigger several nodes, and
+        several paths can hit the same drum.</p>
+
+        <h2 id="preview">Percussion mode preview</h2>
+        <figure class="screen screen-narrow">
+          <template id="performance-player">
+            <iframe class="performance-video" width="560" height="560"
+              src="https://www.youtube-nocookie.com/embed/RTGlD-dHK_0"
+              title="s3g ROUT percussion mode preview" loading="lazy"
+              referrerpolicy="strict-origin-when-cross-origin"
+              allow="encrypted-media; picture-in-picture; web-share" allowfullscreen></iframe>
+          </template>
+          <figcaption><a href="https://www.youtube.com/shorts/RTGlD-dHK_0">Watch the percussion mode preview on YouTube</a>.</figcaption>
+        </figure>
+
+        <h2 id="first-beat">Play and record a beat</h2>
+        <ol>
+          <li>Open <strong>BANK</strong>, choose a bank, and tap <strong>PERC</strong>. Choose <strong>FIELD</strong> for the upper screen.</li>
+          <li>Tap the bright center of a node to hear its drum. Drag through two or more centers to play a phrase.</li>
+          <li>Select an empty path if you want a specific slot. Set the footer to <strong>PATH</strong>, switch <strong>CAPTURE</strong> on, and draw through the strike zones.</li>
+          <li>Lift your finger to start looping the recorded path. Use the transport below a path’s trace to pause or resume it.</li>
+        </ol>
+        <p>A path triggers a hit when it enters a strike zone. To hit the same drum twice, take the path
+        out of its zone and back in. Holding inside the zone plays one hit. Faster crossings and larger
+        fingertip contacts increase strike velocity. The internal drum engine also uses contact size to
+        shape the sound.</p>
+        <figure class="screen">
+          <a class="figure-link" href="images/perc-field.png">
+            <img src="images/perc-field.png" width="1920" height="1080" alt="Six running paths cross the PERC Field with colored playheads and lit drum strike zones." loading="lazy" decoding="async">
+          </a>
+          <figcaption>Six paths play across the drum field. Strike zones flash when a path hits them.</figcaption>
+        </figure>
+        <figure class="screen screen-native">
+          <a class="figure-link" href="images/perc-sound.png">
+            <img src="images/perc-sound.png" width="1240" height="1080" alt="Lower PERC SOUND panel with six moving playheads and pause buttons above nodes N1–N6." loading="lazy" decoding="async">
+          </a>
+          <figcaption>The lane players show six running paths. Select a drum sound in the N1–N6 row.</figcaption>
+        </figure>
+
+        <h2 id="cells-and-timing">Move cells and set timing</h2>
+        <p>Use <strong>PERC → SOUND → MOVE CELLS</strong> to drag the node centers on the upper
+        screen. Tap <strong>DONE</strong> to play again. The positions determine where existing paths
+        trigger the drums, so moving a node can change the rhythm of a saved gesture. The kit, cell
+        positions, and paths are stored in the scene.</p>
+        <p>Open <strong>PERC → BPM</strong> to set the shared tempo and set <strong>GRID</strong> and
+        <strong>RATE</strong> for each path. <strong>AS DRAWN</strong> follows the timing of your
+        crossings at the current tempo and rate. A subdivision from <strong>1/4</strong> to
+        <strong>1/32</strong> moves loop hits to that grid. Live taps respond immediately.</p>
+        <figure class="screen">
+          <a class="figure-link" href="images/perc-bpm.png">
+            <img src="images/perc-bpm.png" width="1920" height="1080" alt="PERC tempo panel for Bank A with global BPM and separate grid and rate controls for six paths." loading="lazy" decoding="async">
+          </a>
+          <figcaption>This kit uses a shared tempo of 124 BPM. Each path chooses its own grid and playback rate.</figcaption>
+        </figure>
+        <p><strong>RINGS</strong> shows strike positions around each loop and lets you scrub a path.
+        In <strong>SPACE</strong>, orbit around the strike zones to see where the paths cross them.
+        See the <a href="synth.html#timing">shared tempo panel</a> and the
+        <a href="lanes.html#playback">path controls</a>.</p>
+        <figure class="screen">
+          <a class="figure-link" href="images/perc-space.png">
+            <img src="images/perc-space.png" width="1920" height="1080" alt="PERC SPACE shows six translucent strike columns with active colored playheads at different heights." loading="lazy" decoding="async">
+          </a>
+          <figcaption>PERC SPACE shows the strike zones in three dimensions. The height of a path represents contact size.</figcaption>
+        </figure>
+
+        <h2 id="sounds">Choose a sound</h2>
+        <ol>
+          <li>Under <strong>PERC → SOUND</strong>, select a node and open <strong>BROWSE SOUNDS</strong>.</li>
+          <li>Open the engine picker and choose a drum category such as <strong>KICK</strong>, <strong>SNARE</strong>, or <strong>CLOSED HAT</strong>.</li>
+          <li>Select a factory or user preset. Tap <strong>AUDITION</strong> or enable <strong>AUTO</strong> to preview while browsing. <strong>KEEP SETTINGS</strong> previews the current node.</li>
+          <li>Tap <strong>LOAD</strong> to assign the sound. Use <strong>CANCEL</strong> to return to the node.</li>
+        </ol>
+        <figure class="screen">
+          <a class="figure-link" href="images/perc-browser.png">
+            <img src="images/perc-browser.png" width="1920" height="1080" alt="PERC Sound Browser for A:N1 on FM LITE, showing Kick presets and the Audition and Load buttons." loading="lazy" decoding="async">
+          </a>
+          <figcaption>Choose an engine and a drum category, then audition a preset. LOAD applies it to the selected node.</figcaption>
+        </figure>
+        <div class="table-scroll"><table>
+          <thead><tr><th scope="col">Engine family</th><th scope="col">Starting points</th></tr></thead>
+          <tbody>
+            <tr><td>FM LITE / FULL</td><td>Pitched punches, metallic hits, and drums with moving overtones.</td></tr>
+            <tr><td>NOISE LITE / FULL</td><td>Hats, snares, claps, and textured transients.</td></tr>
+            <tr><td>RESON LITE / FULL</td><td>Toms, bells, and percussion with a ringing body.</td></tr>
+            <tr><td>WT LITE / FULL</td><td>Wave-shaped kicks and pitched or metallic drum bodies.</td></tr>
+          </tbody>
+        </table></div>
+        <p>With the browser open, <strong>SELECT</strong> opens the engine picker. Use the D-pad and
+        <strong>A</strong> to choose an engine. In the preset list, <strong>L1/R1</strong> cycles engines.
+        D-pad left/right changes the category, and up/down selects a preset. <strong>A</strong> loads,
+        <strong>B</strong> goes back, <strong>X</strong> auditions, and <strong>Y</strong> toggles auto-audition.</p>
+
+        <h2 id="edit">Edit envelopes and the engine</h2>
+        <p>Choose <strong>EDIT N1</strong> or the corresponding node number on the lower screen.
+        <strong>AMP ADSR</strong> shapes the volume of the hit. <strong>GATE</strong> sets when the
+        amplitude and filter envelopes start their release, and <strong>TUNE</strong> shifts pitch in
+        semitones. Presets retain their original amplitude curve until you edit an AMP ADSR or GATE value.</p>
+        <figure class="screen">
+          <a class="figure-link" href="images/perc-amp.png">
+            <img src="images/perc-amp.png" width="1920" height="1080" alt="PERC Amp ADSR editor with an amplitude graph, a Gate control, and the Audition and Save buttons." loading="lazy" decoding="async">
+          </a>
+          <figcaption>The amplitude editor shapes one drum hit. GATE sets when its release starts.</figcaption>
+        </figure>
+        <p><strong>FILTER ADSR</strong> shapes the low-pass cutoff. <strong>PEAK CUTOFF</strong> sets
+        the frequency at the top of the envelope. Set it to <strong>OFF</strong> to use positive or
+        negative <strong>ENV AMOUNT</strong>. <strong>RESONANCE</strong> emphasizes frequencies near
+        the cutoff. Both graphs follow hits and auditions. <strong>ATTACK CURVE</strong> sets how
+        quickly the envelope rises within the attack time.</p>
+        <figure class="screen">
+          <a class="figure-link" href="images/perc-filter.png">
+            <img src="images/perc-filter.png" width="1920" height="1080" alt="PERC Filter ADSR for node A:N1 with a plotted cutoff envelope, resonance, and peak cutoff." loading="lazy" decoding="async">
+          </a>
+          <figcaption>The kick’s filter sweeps from its base cutoff to PEAK CUTOFF during attack.</figcaption>
+        </figure>
+        <p>The third tab is <strong>HIT</strong> for LITE engines. FULL engines use their own name and
+        parameter pages. On a FULL engine, tap the arrows or press <strong>L2/R2</strong> to change
+        parameter pages. The available pages follow the selected engine mode.</p>
+        <figure class="screen">
+          <a class="figure-link" href="images/perc-engine.png">
+            <img src="images/perc-engine.png" width="1920" height="1080" alt="FM LITE Hit editor with bend, sweep, ratio, index, impact, and noise controls." loading="lazy" decoding="async">
+          </a>
+          <figcaption>The HIT page edits the FM LITE kick’s pitch sweep, impact, and noise.</figcaption>
+        </figure>
+        <p>Drag a slider or its value label. Tap a choice field to open its options. With the
+        controller, use the D-pad to select a field and <strong>SELECT</strong> to enter adjustment.
+        Left/right changes the value by one and up/down changes it by ten. <strong>L1/R1</strong>
+        switches editor tabs and <strong>X</strong> auditions. <strong>RESET</strong> restores the
+        focused value. <strong>RANDOM</strong> changes the active parameter page, and
+        <strong>SAVE</strong> adds the sound and both envelopes to the PERC preset library.</p>
+
+        <h2 id="mix-and-fx">Mix and send effects</h2>
+        <p><strong>PERC → MIX</strong> has level, pan, mute, and solo for each node. Use the bank
+        fader to change the level of the kit. <strong>EQ</strong> has a low shelf, sweepable mid band,
+        and high shelf for each node. <strong>SENDS</strong> controls how much each node feeds the
+        effects. Use <a href="interface.html#bank-mix">BANK → MIX ALL</a> for bank levels and meters.</p>
+        <figure class="screen">
+          <a class="figure-link" href="images/perc-mix.png">
+            <img src="images/perc-mix.png" width="1920" height="1080" alt="Upper PERC mixer with six node strips, pan knobs, level faders, mute and solo buttons, and a bank fader." loading="lazy" decoding="async">
+          </a>
+          <figcaption>The six node strips mix drum sounds from every path that hits them. The last fader sets the whole bank level.</figcaption>
+        </figure>
+        <h3 id="eq-sends">EQ and sends</h3>
+        <figure class="screen">
+          <a class="figure-link" href="images/perc-eq.png">
+            <img src="images/perc-eq.png" width="1920" height="1080" alt="PERC EQ with one strip per drum node and separate low, mid gain, mid frequency, and high controls." loading="lazy" decoding="async">
+          </a>
+          <figcaption>On each drum node, set the low and high shelves and tune the mid band with MID FREQ.</figcaption>
+        </figure>
+        <figure class="screen">
+          <a class="figure-link" href="images/perc-sends.png">
+            <img src="images/perc-sends.png" width="1920" height="1080" alt="PERC sends for all six nodes with Delay, Reverb, Drum, and Duck Key knobs." loading="lazy" decoding="async">
+          </a>
+          <figcaption>The kick can key DUCK while other nodes send to delay, reverb, or the drum bus.</figcaption>
+        </figure>
+        <h3 id="effects">Effect controls</h3>
+        <figure class="screen screen-native">
+          <a class="figure-link" href="images/perc-fx.png">
+            <img src="images/perc-fx.png" width="1240" height="1080" alt="Lower PERC FX page with Duck, Drum Bus, Delay, Reverb, and Output." loading="lazy" decoding="async">
+          </a>
+          <figcaption>The lower FX row opens one processor or the output settings at a time.</figcaption>
+        </figure>
+        <div class="table-scroll"><table>
+          <thead><tr><th scope="col">FX page</th><th scope="col">What it controls</th></tr></thead>
+          <tbody>
+            <tr><td>DUCK</td><td>Use selected hits as the key signal. For example, send the kick to DUCK to make room for it. Set the depth, threshold, and recovery on the FX page.</td></tr>
+            <tr><td>DRUM BUS</td><td>Send nodes to a shared parallel drum return. Choose the drive circuit and adjust the return, glue, and tone.</td></tr>
+            <tr><td>DELAY / REVERB</td><td>Control the shared returns. Individual sends stay on each node and each SYNTH path.</td></tr>
+          </tbody>
+        </table></div>
+
+        <figure class="screen">
+          <a class="figure-link" href="images/perc-fx-detail.png">
+            <img src="images/perc-fx-detail.png" width="1920" height="1080" alt="PERC Drum Bus editor with Soft, Clip, and Fold circuits and drive, glue, room, tone, and return controls." loading="lazy" decoding="async">
+          </a>
+          <figcaption>DRUM BUS colors the parallel drum return. Raise a node’s DRUM send to feed it.</figcaption>
+        </figure>
+
+        <h2 id="output">Internal sound and MIDI drums</h2>
+        <p>Open <strong>PERC → FX → OUTPUT</strong>. Choose <strong>INTERNAL</strong> for ROUT’s drum
+        engines, <strong>MIDI NOTE</strong> for an external drum instrument, or <strong>BOTH</strong>
+        to layer them. <strong>BANK</strong> and <strong>MAIN</strong> control the internal signal.
+        See the <a href="interface.html#output">shared output and headphone settings</a>.</p>
+        <p><strong>SETUP → SETTINGS → PERC MIDI NOTES</strong> assigns a MIDI note to each node for the
+        current bank. <strong>AUTO GM</strong> uses the General MIDI note for the sound category.
+        The bank uses its odd MIDI channel, such as channel 1 for A and 3 for B. If your drum instrument
+        expects channel 10, remap the bank at the host. See the <a href="midi.html#note-banks">MIDI note
+        setup</a>.</p>
+
+        <nav class="chapter-nav" aria-label="Adjacent chapters">
+          <a href="groups.html" rel="prev">← Groups</a>
+          <a href="synth.html" rel="next">SYNTH →</a>
+        </nav>
+      </main>
+      <nav class="toc" aria-label="On this page">
+        <h2>On this page</h2>
+        <ul>
+          <li><a href="#preview">Percussion mode preview</a></li>
+          <li><a href="#first-beat">Play and record a beat</a></li>
+          <li><a href="#cells-and-timing">Cells and timing</a></li>
+          <li><a href="#sounds">Choose a sound</a></li>
+          <li><a href="#edit">Edit a sound</a></li>
+          <li><a href="#mix-and-fx">Mix and effects</a></li>
+          <li><a href="#output">Output and MIDI</a></li>
+        </ul>
+      </nav>
+    </div>
+    <dialog class="lightbox" aria-label="Enlarged manual figure">
+      <form method="dialog"><button type="submit" autofocus>Close image</button></form>
+      <img alt="">
+    </dialog>
+  </body>
+</html>

@@ -17,6 +17,8 @@
         <a href="interface.html">Interface</a>
         <a href="lanes.html" aria-current="page">Lanes</a>
         <a href="groups.html">Groups</a>
+        <a href="perc.html">PERC</a>
+        <a href="synth.html">SYNTH</a>
         <a href="midi.html">MIDI</a>
         <a href="projects.html">Projects</a>
         <a href="https://github.com/s3g/s3g-rout">GitHub</a>
@@ -35,9 +37,9 @@
         </ol>
         <figure class="screen">
           <a class="figure-link" href="images/live-path-capture.webp">
-            <img src="images/live-path-capture.webp" width="1080" height="1080" alt="Field shows a blue stroke being drawn. In the lower panel, Capture On is lit and Lane 6 is marked REC." loading="lazy" decoding="async">
+            <img src="images/live-path-capture.webp" width="1080" height="1080" alt="Field shows a blue stroke in progress. In the lower panel, Capture On is lit and P6 is marked REC." loading="lazy" decoding="async">
           </a>
-          <figcaption>CAPTURE ON is lit and lane 6 shows REC. Lanes 1–5 keep playing while the sixth path is drawn.</figcaption>
+          <figcaption>CAPTURE ON is lit and P6 shows REC. P1–P5 keep playing while the sixth path is drawn.</figcaption>
         </figure>
 
         <p>With capture off, a touch on a free lane sends a live gesture. Tap a recorded lane’s trace to see its editor and current position.</p>
@@ -60,9 +62,9 @@
         <h2 id="automation">Record automation</h2>
         <figure class="screen screen-native">
           <a class="figure-link" href="images/automation.webp">
-            <img src="images/automation.webp" width="578" height="504" alt="Lane 4 Scale / Rotate tab with recorded Scale and Angle curves and a shared playhead." loading="lazy" decoding="async">
+            <img src="images/automation.webp" width="1240" height="1080" alt="P4 Scale / Rotate tab with recorded Scale and Angle curves and a shared playhead." loading="lazy" decoding="async">
           </a>
-          <figcaption>Lane 4’s Scale and Angle curves play together. Rate, direction, and the Scale and Angle sliders sit below the timeline.</figcaption>
+          <figcaption>P4’s Scale and Angle curves play together. Rate, direction, and the Scale and Angle sliders sit below the timeline.</figcaption>
         </figure>
         <ol>
           <li>In <strong>LANES</strong>, select a recorded lane. Choose <strong>CONTROLS</strong> in the footer and turn capture on.</li>
@@ -72,14 +74,41 @@
         </ol>
         <p>Each automation tab has its own <strong>PLAY / PAUSE</strong>, <strong>CLEAR</strong>, rate, and direction. Pausing a loop holds its playhead. Overdubbing a paused loop writes from that held position and leaves it paused. With capture off, moving an automated slider pauses its track so you can edit the base value.</p>
 
-        <h2 id="generate">Generate paths</h2>
-        <p>Open <strong>CREATE</strong> and tap a path strip to choose the target. <strong>FILL P1</strong> or the corresponding path number generates one random loop for that path. For a custom loop, choose a shape and plot its points in the upper Field.</p>
-        <ul>
-          <li><strong>RANDOM PATH</strong> curves through two or more points. Use <strong>WANDER</strong> and <strong>SEED</strong> to change the curve.</li>
-          <li><strong>LINE</strong> runs out and back along the segment between two endpoints.</li>
-          <li><strong>POLYGON</strong> follows straight edges between three or more vertices and closes at the first point.</li>
-        </ul>
-        <p>Set <strong>NEXT Z</strong> before placing each point. The playhead interpolates between those values. Set the loop duration, then tap <strong>MAKE</strong> to start it. On a recorded path, <strong>REPLACE</strong> replaces its gesture and motion edits. The path’s sound and mix stay assigned. Use <strong>UNDO</strong> to recover the previous take.</p>
+        <h2 id="generate">Build a path with CREATE</h2>
+        <p>Open <strong>CREATE</strong> and tap one of the six path strips to pick a target.
+        <strong>FILL P1</strong> generates one random path in the selected empty slot. On a recorded
+        path, the button reads <strong>REPLACE P1</strong> or the corresponding path number.</p>
+        <table>
+          <thead><tr><th scope="col">Shape</th><th scope="col">How it plays</th></tr></thead>
+          <tbody>
+            <tr><td>RANDOM PATH</td><td>Place at least two points. WANDER controls how far the curve strays between them. Tap SEED to generate a new variation.</td></tr>
+            <tr><td>LINE</td><td>Place two endpoints. The playhead travels out and back along the same segment.</td></tr>
+            <tr><td>POLYGON</td><td>Place three or more vertices in playing order. The last edge closes the shape at the first vertex.</td></tr>
+          </tbody>
+        </table>
+        <h3 id="create-example">Make a four-point loop</h3>
+        <ol>
+          <li>Pick an empty path, then choose <strong>POLYGON</strong>. ROUT opens the upper Field for plotting.</li>
+          <li>Set <strong>NEXT Z</strong> before tapping each point. Try a low value at the first point and a high value at the third. ROUT interpolates Z along the edges.</li>
+          <li>Tap the duration button to choose 2, 4, or 8 seconds. <strong>UNDO POINT</strong> removes the last vertex. <strong>CANCEL</strong> exits the builder.</li>
+          <li>Tap <strong>MAKE P1</strong> or the selected path number to commit the shape and start its loop.</li>
+        </ol>
+        <figure class="screen">
+          <a class="figure-link" href="images/create-polygon-upper.png">
+            <img src="images/create-polygon-upper.png" width="1920" height="1080" alt="Upper Field previews a four-point polygon with dots of different sizes at its vertices." loading="lazy" decoding="async">
+          </a>
+          <figcaption>Place the vertices in playback order. The outline previews the closed path.</figcaption>
+        </figure>
+        <figure class="screen screen-native">
+          <a class="figure-link" href="images/create-polygon-lower.png">
+            <img src="images/create-polygon-lower.png" width="1240" height="1080" alt="CREATE lower panel with P1 selected, the Next Z slider, four-second duration, Undo Point, Make P1, and Cancel." loading="lazy" decoding="async">
+          </a>
+          <figcaption>Set the Z value for the next vertex, choose the duration, then commit with MAKE P1.</figcaption>
+        </figure>
+        <p><strong>REPLACE</strong> swaps the selected path’s gesture and motion edits while keeping
+        its assigned sound and mix. Use the footer’s <strong>UNDO</strong> to recover the previous take.
+        In PERC or SYNTH, the generated path uses that bank’s cells and its own <a href="perc.html#cells-and-timing">grid and rate</a>.</p>
+
         <h2 id="clipboard">Undo and clipboard</h2>
         <p><strong>UNDO</strong> and <strong>REDO</strong> step through up to 32 session edits. One drag, one capture, or one paste counts as one edit. Unedited playheads keep their transport position. A fresh edit clears the redo history.</p>
         <p>Select a path, sound, or bank, open <strong>CLIPBOARD</strong>, and choose what to copy. Select the destination and reopen the clipboard to paste. The available paste button shows its destination. Use <strong>UNDO</strong> to recover material replaced by a paste.</p>
@@ -99,7 +128,7 @@
           <li><a href="#capture">Capture a path</a></li>
           <li><a href="#playback">Playback</a></li>
           <li><a href="#automation">Record automation</a></li>
-          <li><a href="#generate">Generate paths</a></li>
+          <li><a href="#generate">Build a path with CREATE</a></li>
           <li><a href="#clipboard">Undo and clipboard</a></li>
         </ul>
       </nav>

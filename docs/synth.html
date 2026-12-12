@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>SYNTH · s3g ROUT manual</title>
+    <meta name="description" content="Play and record melodic paths with DRAW and KEYS, edit synth presets, and mix six voices per bank in ROUT.">
+    <link rel="stylesheet" href="assets/styles.css">
+    <script src="assets/lightbox.js" defer></script>
+  </head>
+  <body>
+    <a class="skip" href="#content">Skip to content</a>
+    <header class="site-header">
+      <a class="brand" href="index.html">s3g ROUT <span>MANUAL</span></a>
+      <nav class="top-nav" aria-label="Manual chapters">
+        <a href="index.html">Start</a>
+        <a href="interface.html">Interface</a>
+        <a href="lanes.html">Lanes</a>
+        <a href="groups.html">Groups</a>
+        <a href="perc.html">PERC</a>
+        <a href="synth.html" aria-current="page">SYNTH</a>
+        <a href="midi.html">MIDI</a>
+        <a href="projects.html">Projects</a>
+        <a href="https://github.com/s3g/s3g-rout">GitHub</a>
+      </nav>
+    </header>
+    <div class="page-shell">
+      <main class="content" id="content">
+        <h1>SYNTH</h1>
+        <p class="lead">Draw melodies through a field of pitch and rest cells, or play the cells as a
+        touch keyboard. A SYNTH bank has six paths, P1–P6. Each path has its own monophonic synth
+        sound, mixer strip, and phrase.</p>
+
+        <h2 id="field">Set up the pitch field</h2>
+        <ol>
+          <li>Open <strong>BANK</strong>, choose a bank, and tap <strong>SYNTH</strong>.</li>
+          <li>On <strong>SYNTH → SOUND</strong>, set <strong>ROOT</strong>, <strong>LOW OCT</strong>, the range, and the scale. You can use two to four octaves.</li>
+          <li>Choose <strong>FIELD</strong> on the lower screen. Pick <strong>DRAW</strong> or <strong>KEYS</strong> on SOUND and try a few labeled cells.</li>
+        </ol>
+        <p>Notes generally rise within each octave from bottom to top. Touch or pass through a dark
+        <strong>REST</strong> cell to leave space in a phrase. Use <strong>MOVE CELLS</strong> to drag
+        a pitch or rest cell to a new position. Use <strong>SIZE</strong> to give the selected cell more
+        or less space, then tap <strong>DONE</strong>. <strong>RESET</strong> restores that cell’s
+        position and size.</p>
+        <figure class="screen">
+          <a class="figure-link" href="images/synth-field.png">
+            <img src="images/synth-field.png" width="1920" height="1080" alt="Running SYNTH paths light up the pitch cells they are playing. Rest cells are dark." loading="lazy" decoding="async">
+          </a>
+          <figcaption>The lit pitch cells show the notes sounding across three octaves. Dark REST cells leave space between them.</figcaption>
+        </figure>
+        <figure class="screen screen-native">
+          <a class="figure-link" href="images/synth-sound.png">
+            <img src="images/synth-sound.png" width="1240" height="1080" alt="Lower SYNTH SOUND panel with five moving playheads above the root, octave, scale, and KEYS controls." loading="lazy" decoding="async">
+          </a>
+          <figcaption>The lane players show which paths are running. The SOUND page sets the pitch field and input mode.</figcaption>
+        </figure>
+
+        <h2 id="draw">Record a DRAW loop</h2>
+        <ol>
+          <li>On <strong>SYNTH → SOUND</strong>, set the input mode to <strong>DRAW</strong>.</li>
+          <li>Choose <strong>PATH</strong> in the footer, turn on <strong>CAPTURE</strong>, and draw through pitch and rest cells. Select an empty path first to record to a specific slot.</li>
+          <li>Hold inside a pitch for a longer note, and draw into a rest for silence. Lift your finger to finish the path and begin looping it.</li>
+        </ol>
+        <p>DRAW playback reads the cell beneath the moving cursor. That lets you revoice an existing
+        loop by moving cells, changing the scale, or transforming its path. Crossing into a note
+        faster gives it a stronger attack. The internal synth uses fingertip contact size to shape the
+        sound as it sustains.</p>
+
+        <h2 id="keys">Record a KEYS phrase</h2>
+        <ol>
+          <li>Switch the SOUND input mode to <strong>KEYS</strong>. Play the pitch cells by tapping or holding them like keys. Lifting releases the note.</li>
+          <li>Set the footer to <strong>NOTES</strong> and switch <strong>CAPTURE</strong> on. The first key press starts the take.</li>
+          <li>Play single notes or chords. ROUT records when each note starts and ends, including rests before the next press.</li>
+          <li>Tap <strong>CAPTURE</strong> again or press the Thor’s <strong>START</strong> button to finish the take. The recorded paths loop from a shared start.</li>
+        </ol>
+        <p>Up to six held notes can use the six path sounds. Select a path to set which sound the next
+        key uses. Key presses then cycle through the available paths, prioritizing idle ones. To mix
+        capture styles, record a DRAW loop first and switch to KEYS for the remaining empty paths.
+        Existing loops keep their own playback mode. KEYS takes store the played pitches and note lengths.</p>
+
+        <h2 id="timing">Set tempo and inspect playback</h2>
+        <p>Open <strong>SYNTH → BPM</strong>. <strong>GLOBAL BPM</strong> changes the tempo for all banks.
+        Set the grid and rate for each recorded path. <strong>AS DRAWN</strong> uses the recorded
+        timing at that tempo and rate. A grid from <strong>1/4</strong> to <strong>1/32</strong>
+        samples a DRAW path on the subdivision and holds that pitch until the next one. For KEYS
+        takes, the grid snaps note presses and releases. Live touches sound as you play.</p>
+        <figure class="screen">
+          <a class="figure-link" href="images/synth-bpm.png">
+            <img src="images/synth-bpm.png" width="1920" height="1080" alt="Tempo panel with a global BPM slider and a separate grid and rate row for P1 through P6." loading="lazy" decoding="async">
+          </a>
+          <figcaption>The top slider sets the tempo for every bank. The rows set the grid and rate for this bank’s paths.</figcaption>
+        </figure>
+        <p>Open <strong>SPACE → PITCH</strong> to see the pitches above the note field, with rests as
+        gaps. Line width shows contact size and dots indicate attacks. KEYS notes appear as bars
+        scaled to their held time. Switch to <strong>PRESSURE</strong> to use contact size as height.
+        Drag to orbit and pinch to zoom.</p>
+        <figure class="screen">
+          <a class="figure-link" href="images/synth-pitch-space.png">
+            <img src="images/synth-pitch-space.png" width="1920" height="1080" alt="Playing SYNTH notes appear as raised colored playheads above the pitch and rest cells in SPACE." loading="lazy" decoding="async">
+          </a>
+          <figcaption>PITCH uses height for the played note. Rests leave gaps in the trails.</figcaption>
+        </figure>
+
+        <h2 id="sounds">Choose and edit a synth sound</h2>
+        <p>Tap a path strip on <strong>SYNTH → SOUND</strong> and open <strong>BROWSE SOUNDS</strong>.
+        Choose an engine and a <strong>BASS</strong> or <strong>PAD</strong> preset. Tap
+        <strong>AUDITION</strong> to hear the sound and <strong>LOAD</strong> to assign it to that
+        path. Each path can use a different engine.</p>
+        <figure class="screen">
+          <a class="figure-link" href="images/synth-browse.png">
+            <img src="images/synth-browse.png" width="1920" height="1080" alt="SYNTH Sound Browser for B:P1 showing the FM FULL Pad category and FM Pad selected." loading="lazy" decoding="async">
+          </a>
+          <figcaption>Browse Bass or Pad sounds inside each engine. LOAD applies the selected preset to the path.</figcaption>
+        </figure>
+        <div class="table-scroll"><table>
+          <thead><tr><th scope="col">Engine</th><th scope="col">Starting points</th></tr></thead>
+          <tbody>
+            <tr><td>FM FULL</td><td>Operator-based basses and bright, evolving pads.</td></tr>
+            <tr><td>LOWFORM</td><td>Resonant basses such as Lowform Acid, and wider sounds such as Lowform Swarm.</td></tr>
+            <tr><td>NOISE FULL</td><td>Harmonic noise for breathy pads and textured low tones.</td></tr>
+            <tr><td>RESON FULL</td><td>Tuned resonators for ringing or woody sounds.</td></tr>
+            <tr><td>WT FULL</td><td>Wavetable basses and pads with pulse, shape, or spline changes.</td></tr>
+          </tbody>
+        </table></div>
+        <p>Choose <strong>EDIT P1</strong> or the selected path’s number. In <strong>AMP ADSR</strong>,
+        set how the note comes in, holds, and fades after release. <strong>FILTER ADSR</strong> shapes
+        the low-pass cutoff over the note. <strong>ATTACK CURVE</strong> changes the shape of the rise
+        and <strong>PEAK CUTOFF</strong> sets the top of the filter envelope. Setting the peak below the
+        base cutoff makes the attack close the filter.</p>
+        <figure class="screen">
+          <a class="figure-link" href="images/synth-amp.png">
+            <img src="images/synth-amp.png" width="1920" height="1080" alt="SYNTH Amp ADSR for FM Pad with a rising attack, a sustained level, and a release slope." loading="lazy" decoding="async">
+          </a>
+          <figcaption>AMP ADSR shapes the level while the note plays and after it releases.</figcaption>
+        </figure>
+        <figure class="screen">
+          <a class="figure-link" href="images/synth-filter.png">
+            <img src="images/synth-filter.png" width="1920" height="1080" alt="SYNTH Filter ADSR for FM Pad with cutoff, resonance, peak cutoff, and a playback cursor." loading="lazy" decoding="async">
+          </a>
+          <figcaption>FILTER ADSR plots the cutoff over the note. The cursor follows the active envelope.</figcaption>
+        </figure>
+        <p>The named engine tab has the synthesis parameters for the current sound. Use the arrows
+        or <strong>L2/R2</strong> where the engine has multiple pages. <strong>RANDOM</strong> changes the page you are
+        editing. <strong>SAVE</strong> adds the sound to the SYNTH preset library. While a path is
+        playing, you can edit its envelopes and hear the changes on the held note. See the
+        <a href="perc.html#edit">shared sound-editor controls</a>.</p>
+
+        <figure class="screen">
+          <a class="figure-link" href="images/synth-engine.png">
+            <img src="images/synth-engine.png" width="1920" height="1080" alt="FM FULL synthesis editor with a page selector, mode, algorithm, ratio, index, and feedback controls." loading="lazy" decoding="async">
+          </a>
+          <figcaption>Use the page arrows to reach the rest of the FM FULL parameters.</figcaption>
+        </figure>
+
+        <h2 id="mix-and-fx">Mix paths and effects</h2>
+        <p><strong>SYNTH → MIX</strong> has a level fader, pan, mute, and solo for each path plus a
+        bank fader. Use <strong>EQ</strong> on individual paths. In <strong>SENDS</strong>, set each
+        path’s delay, reverb, and ensemble send. <strong>DELAY</strong> and <strong>REVERB</strong>
+        are shared with PERC. <strong>ENSEMBLE</strong> is a stereo return local to this SYNTH bank.</p>
+        <figure class="screen">
+          <a class="figure-link" href="images/synth-mix.png">
+            <img src="images/synth-mix.png" width="1920" height="1080" alt="Upper SYNTH mixer with six path strips and a Bank B output fader." loading="lazy" decoding="async">
+          </a>
+          <figcaption>Mix six independent synth paths. The rightmost fader adjusts their bank output.</figcaption>
+        </figure>
+        <h3 id="eq-sends">EQ and sends</h3>
+        <figure class="screen">
+          <a class="figure-link" href="images/synth-eq.png">
+            <img src="images/synth-eq.png" width="1920" height="1080" alt="SYNTH EQ with low and high shelves and a sweepable mid band on each of six paths." loading="lazy" decoding="async">
+          </a>
+          <figcaption>Each path has its own EQ. MID FREQ sets the center of the mid band.</figcaption>
+        </figure>
+        <figure class="screen">
+          <a class="figure-link" href="images/synth-sends.png">
+            <img src="images/synth-sends.png" width="1920" height="1080" alt="SYNTH sends for P1 through P6 with Delay, Reverb, and Ensemble knobs." loading="lazy" decoding="async">
+          </a>
+          <figcaption>Delay and reverb feed the shared returns. Ensemble feeds the return in this bank.</figcaption>
+        </figure>
+        <h3 id="effects">Effect controls</h3>
+        <figure class="screen screen-native">
+          <a class="figure-link" href="images/synth-fx.png">
+            <img src="images/synth-fx.png" width="1240" height="1080" alt="Lower SYNTH FX page with Drive, Ensemble, Delay, Reverb, and Output." loading="lazy" decoding="async">
+          </a>
+          <figcaption>Use the lower FX row to open a processor or the output settings.</figcaption>
+        </figure>
+        <p>Under <strong>FX</strong>, shape the bank with <strong>DRIVE</strong> and choose soft clipping
+        or folding. For <strong>ENSEMBLE</strong>, raise a path’s send, then adjust the return, rate,
+        depth, and width. Open <strong>OUTPUT</strong> for bank level, <strong>MAIN</strong>, and the
+        <a href="interface.html#audio-buffer">shared audio buffer</a>.</p>
+        <figure class="screen">
+          <a class="figure-link" href="images/synth-fx-detail.png">
+            <img src="images/synth-fx-detail.png" width="1920" height="1080" alt="SYNTH Bank B Ensemble editor with return, rate, depth, and width sliders." loading="lazy" decoding="async">
+          </a>
+          <figcaption>ENSEMBLE shapes the bank’s stereo return. Set the amount from each path on SENDS.</figcaption>
+        </figure>
+        <p>A <a href="midi.html#mod-map">MIDI CC bank</a> can use its recorded paths to modulate SYNTH
+        level, pan, sends, or filter cutoff. In <strong>MOD MAP</strong>, select a wire and use
+        <strong>GO TO TARGET</strong> to open the destination. With the source playing, the destination
+        shows the live value in turquoise.</p>
+
+        <h2 id="output">Internal sound and MIDI notes</h2>
+        <p>In <strong>SYNTH → FX → OUTPUT</strong>, select <strong>INTERNAL</strong> for ROUT’s synth
+        engines, <strong>MIDI NOTE</strong> for an external synth, or <strong>BOTH</strong> to play
+        them together. SYNTH sends notes and strike velocity on the bank’s odd MIDI channel, such as
+        channel 3 for Bank B. For USB setup and the channel map, see
+        <a href="midi.html#note-banks">MIDI note output</a>.</p>
+
+        <nav class="chapter-nav" aria-label="Adjacent chapters">
+          <a href="perc.html" rel="prev">← PERC</a>
+          <a href="midi.html" rel="next">MIDI →</a>
+        </nav>
+      </main>
+      <nav class="toc" aria-label="On this page">
+        <h2>On this page</h2>
+        <ul>
+          <li><a href="#field">The pitch field</a></li>
+          <li><a href="#draw">Record DRAW</a></li>
+          <li><a href="#keys">Record KEYS</a></li>
+          <li><a href="#timing">Timing and SPACE</a></li>
+          <li><a href="#sounds">Sounds and envelopes</a></li>
+          <li><a href="#mix-and-fx">Mix and effects</a></li>
+          <li><a href="#output">Output and MIDI</a></li>
+        </ul>
+      </nav>
+    </div>
+    <dialog class="lightbox" aria-label="Enlarged manual figure">
+      <form method="dialog"><button type="submit" autofocus>Close image</button></form>
+      <img alt="">
+    </dialog>
+  </body>
+</html>

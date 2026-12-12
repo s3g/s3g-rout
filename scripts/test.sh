@@ -20,6 +20,7 @@ javac --release 8 -encoding UTF-8 -d "$BUILD_DIR" \
     "$APP_DIR/src/com/s3g/midixy/RoutReverb.java" \
     "$APP_DIR/src/com/s3g/midixy/RoutDrumBus.java" \
     "$APP_DIR/src/com/s3g/midixy/RoutDrumSynth.java" \
+    "$APP_DIR/src/com/s3g/midixy/RoutOutputBuffer.java" \
     "$APP_DIR/src/com/s3g/midixy/RoutOutputTrim.java" \
     "$APP_DIR/src/com/s3g/midixy/RoutNativeDrums.java" \
     "$APP_DIR/src/com/s3g/midixy/TonePages.java" \

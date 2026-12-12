@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1032" viewBox="0 0 1200 1032" role="img" aria-labelledby="title desc">
-  <title id="title">s3g ROUT display layout on the AYN Thor</title>
-  <desc id="desc">An open AYN Thor with the gesture field on the upper display and ROUT’s six lane players and controls on the lower display.</desc>
+  <title id="title">s3g ROUT control map on the AYN Thor</title>
+  <desc id="desc">An open AYN Thor with eleven numbered callouts for the performance display, lower panel, path players, shoulder buttons, Select, left stick, D-pad, Start, face buttons, and right stick.</desc>
   <defs>
     <style>
       .shell{fill:#eeeeec;stroke:#252525;stroke-width:2}
@@ -14,13 +14,15 @@
       .num{fill:#ffffff;font-family:Arial,Helvetica,sans-serif;font-size:18px;font-weight:700;text-anchor:middle;dominant-baseline:central}
       .label{fill:#252525;font-family:Arial,Helvetica,sans-serif;font-size:14px;font-weight:700;letter-spacing:.6px}
       .glyph{fill:#252525;font-family:Arial,Helvetica,sans-serif;font-size:18px;font-weight:700;text-anchor:middle;dominant-baseline:central}
-      .screen-text{fill:#252525;font-family:Menlo,Monaco,monospace;font-size:15px}
+      .call-label{fill:#252525;font-family:Arial,Helvetica,sans-serif;font-size:15px;font-weight:700}
+      .call-detail{fill:#555;font-family:Arial,Helvetica,sans-serif;font-size:13px}
+      .footer{fill:#555;font-family:Menlo,Monaco,monospace;font-size:12px}
       .tiny{fill:#252525;font-family:Menlo,Monaco,monospace;font-size:11px;text-anchor:middle}
     </style>
   </defs>
 
   <rect width="1200" height="1032" fill="#ffffff"/>
-  <text x="55" y="55" class="label">AYN THOR · s3g ROUT DISPLAY LAYOUT</text>
+  <text x="55" y="55" class="label">AYN THOR · s3g ROUT CONTROL MAP</text>
   <path d="M55 72H1145" class="leader"/>
 
   <!-- Lid, lower chassis and hinge. The active displays retain their front-facing proportions. -->
@@ -45,18 +47,42 @@
     <circle cx="498" cy="302" r="9" /><circle cx="661" cy="344" r="9" /><circle cx="875" cy="304" r="9" />
   </g>
   <g class="tiny">
-    <text x="461" y="614">LANES</text><text x="551" y="614">GROUPS</text><text x="642" y="614">CREATE</text><text x="735" y="614">SETUP</text>
-    <text x="600" y="718">PATH        SCALE/ROTATE        XY</text>
-    <text x="600" y="892">CAPTURE        PATH          CLEAR ALL</text>
+    <text x="448" y="610">LANES</text><text x="496" y="610">GROUPS</text><text x="545" y="610">CREATE</text>
+    <text x="598" y="610">SCENES</text><text x="646" y="610">SETUP</text><text x="704" y="610">MIDI CC</text><text x="757" y="610">BANK A</text>
+    <text x="600" y="718">PATH          SCALE / ROTATE          XY</text>
+    <text x="600" y="892">CAPTURE   PATH   UNDO   REDO   CLIPBOARD</text>
   </g>
-  <path d="M425 624H775M425 730H775M425 862H775M425 786H775" class="seam" />
+  <path d="M425 617H775M425 730H775M425 862H775M425 786H775" class="seam" />
+  <path d="M425 778H691M449 764V781M516 774V781M583 774V781M650 774V781" class="seam"/>
+  <g class="tiny">
+    <text x="477" y="764">POSITION</text><text x="738" y="767">DELETE LANE</text>
+    <text x="452" y="817">RATE</text><text x="452" y="847">Z</text>
+    <text x="733" y="817">FORWARD</text><text x="733" y="847">NORMALIZE Z</text>
+  </g>
+  <path d="M509 814H669M594 805V823M509 844H669M566 835V853" class="seam"/>
   <g fill="#fff" stroke="#555">
     <rect x="426" y="639" width="51" height="50"/><rect x="485" y="639" width="51" height="50"/>
     <rect x="544" y="639" width="51" height="50"/><rect x="603" y="639" width="51" height="50"/>
     <rect x="662" y="639" width="51" height="50"/><rect x="721" y="639" width="51" height="50"/>
   </g>
-  <path d="M433 666L447 656L465 669M492 670L507 655L529 661M550 662L569 668L585 652M611 651L629 674L647 659M671 666L687 652L705 667M731 655L746 668L765 658"
+  <path d="M433 671L447 663L465 676M492 671L507 661L529 668M550 668L569 675L585 662M611 655L629 679L647 664M671 671L687 661L705 671M731 661L746 673L765 663"
         class="seam" />
+  <g class="tiny">
+    <text x="452" y="653">P1</text><text x="511" y="653">P2</text><text x="570" y="653">P3</text>
+    <text x="629" y="653">P4</text><text x="688" y="653">P5</text><text x="747" y="653">P6</text>
+  </g>
+  <!-- The rear shoulder buttons are indicated schematically along the hinge. -->
+  <g>
+    <rect x="237" y="552" width="49" height="21" rx="6" class="key"/>
+    <rect x="293" y="552" width="49" height="21" rx="6" class="key"/>
+    <rect x="858" y="552" width="49" height="21" rx="6" class="key"/>
+    <rect x="914" y="552" width="49" height="21" rx="6" class="key"/>
+    <g class="tiny">
+      <text x="261" y="567">L2</text><text x="317" y="567">L1</text>
+      <text x="882" y="567">R1</text><text x="938" y="567">R2</text>
+      <text x="600" y="555">REAR BUTTONS</text>
+    </g>
+  </g>
   <!-- Physical controls, player-facing. -->
   <circle cx="357" cy="608" r="13" class="key"/>
   <circle cx="843" cy="608" r="13" class="key"/>
@@ -86,9 +112,70 @@
   <text x="600" y="959" class="tiny">AYN</text>
 
   <g>
-    <path d="M249 248H132M793 780H816V895H1068M425 664H402V610H132" class="leader" />
-    <circle cx="115" cy="248" r="17" class="call"/><text x="115" y="248" class="num">1</text>
-    <circle cx="1085" cy="895" r="17" class="call"/><text x="1085" y="895" class="num">2</text>
-    <circle cx="115" cy="610" r="17" class="call"/><text x="115" y="610" class="num">3</text>
+    <path d="M249 248H213" class="leader"/>
+    <circle cx="196" cy="248" r="17" class="call"/><text x="196" y="248" class="num">1</text>
+    <text x="173" y="245" text-anchor="end" class="call-label">UPPER DISPLAY</text>
+    <text x="173" y="262" text-anchor="end" class="call-detail">Play and inspect paths</text>
   </g>
+  <g>
+    <path d="M793 907H987" class="leader"/>
+    <circle cx="1004" cy="907" r="17" class="call"/><text x="1004" y="907" class="num">2</text>
+    <text x="1027" y="904" text-anchor="start" class="call-label">LOWER CONSOLE</text>
+    <text x="1027" y="921" text-anchor="start" class="call-detail">Pages and parameters</text>
+  </g>
+  <g>
+    <path d="M774 670H815V784H987" class="leader"/>
+    <circle cx="1004" cy="784" r="17" class="call"/><text x="1004" y="784" class="num">3</text>
+    <text x="1027" y="781" text-anchor="start" class="call-label">PATH PLAYERS</text>
+    <text x="1027" y="798" text-anchor="start" class="call-detail">Select, pause, scrub</text>
+  </g>
+  <g>
+    <path d="M317 550V525H213" class="leader"/>
+    <circle cx="196" cy="525" r="17" class="call"/><text x="196" y="525" class="num">4</text>
+    <text x="173" y="522" text-anchor="end" class="call-label">L1 / R1</text>
+    <text x="173" y="539" text-anchor="end" class="call-detail">Path, strip or scene</text>
+  </g>
+  <g>
+    <path d="M237 563H213" class="leader"/>
+    <circle cx="196" cy="563" r="17" class="call"/><text x="196" y="563" class="num">5</text>
+    <text x="173" y="560" text-anchor="end" class="call-label">L2 / R2</text>
+    <text x="173" y="577" text-anchor="end" class="call-detail">Change banks</text>
+  </g>
+  <g>
+    <path d="M344 608H213" class="leader"/>
+    <circle cx="196" cy="608" r="17" class="call"/><text x="196" y="608" class="num">6</text>
+    <text x="173" y="605" text-anchor="end" class="call-label">SELECT</text>
+    <text x="173" y="622" text-anchor="end" class="call-detail">Activate or adjust</text>
+  </g>
+  <g>
+    <path d="M262 705H213" class="leader"/>
+    <circle cx="196" cy="705" r="17" class="call"/><text x="196" y="705" class="num">7</text>
+    <text x="173" y="702" text-anchor="end" class="call-label">LEFT STICK / L3</text>
+    <text x="173" y="719" text-anchor="end" class="call-detail">Scrub / press to rewind</text>
+  </g>
+  <g>
+    <path d="M261 835H213" class="leader"/>
+    <circle cx="196" cy="835" r="17" class="call"/><text x="196" y="835" class="num">8</text>
+    <text x="173" y="832" text-anchor="end" class="call-label">D-PAD</text>
+    <text x="173" y="849" text-anchor="end" class="call-detail">Move panel focus</text>
+  </g>
+  <g>
+    <path d="M856 608H987" class="leader"/>
+    <circle cx="1004" cy="608" r="17" class="call"/><text x="1004" y="608" class="num">9</text>
+    <text x="1027" y="605" text-anchor="start" class="call-label">START</text>
+    <text x="1027" y="622" text-anchor="start" class="call-detail">Run / pause all banks</text>
+  </g>
+  <g>
+    <path d="M952 707H987" class="leader"/>
+    <circle cx="1004" cy="707" r="17" class="call"/><text x="1004" y="707" class="num">10</text>
+    <text x="1027" y="704" text-anchor="start" class="call-label">A / B / X / Y</text>
+    <text x="1027" y="721" text-anchor="start" class="call-detail">Play, back, view, page</text>
+  </g>
+  <g>
+    <path d="M938 836H987" class="leader"/>
+    <circle cx="1004" cy="836" r="17" class="call"/><text x="1004" y="836" class="num">11</text>
+    <text x="1027" y="833" text-anchor="start" class="call-label">RIGHT STICK / R3</text>
+    <text x="1027" y="850" text-anchor="start" class="call-detail">Offset / blend</text>
+  </g>
+  <text x="55" y="1013" class="footer">Player-facing view · see the control table for mappings that change by page.</text>
 </svg>

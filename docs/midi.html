@@ -17,6 +17,8 @@
         <a href="interface.html">Interface</a>
         <a href="lanes.html">Lanes</a>
         <a href="groups.html">Groups</a>
+        <a href="perc.html">PERC</a>
+        <a href="synth.html">SYNTH</a>
         <a href="midi.html" aria-current="page">MIDI</a>
         <a href="projects.html">Projects</a>
         <a href="https://github.com/s3g/s3g-rout">GitHub</a>
@@ -77,7 +79,11 @@
         </figure>
 
         <h2 id="banks">MIDI banks</h2>
-        <p>ROUT on the Thor has eight banks of six lanes. Tap <strong>BANK</strong> beside the lower tabs and choose the bank to edit. Every bank can keep playing while you switch. Each pair uses the odd channel for the six lanes and the even channel for their spatial MIDI. The CC assignments and 7-bit or 14-bit format apply to every bank.</p>
+        <p>ROUT has eight banks, A–H, with six paths each. You can <a href="interface.html#bank-modes">assign
+        any number of banks to MIDI CC</a> and use the others for PERC or SYNTH. Each bank has a
+        reserved channel pair. In MIDI CC mode, the odd channel carries the six paths’ CCs and
+        the even channel carries their optional spatial CCs. CC assignments and the 7-bit or
+        14-bit format are shared across MIDI CC banks.</p>
         <div class="table-scroll"><table>
           <thead><tr><th scope="col">Bank</th><th scope="col">Lane channel</th><th scope="col">Spatial channel</th></tr></thead>
           <tbody>
@@ -134,12 +140,15 @@
         <p>For PERC, choose <strong>INTERNAL</strong>, <strong>MIDI NOTE</strong>, or <strong>BOTH</strong> in <strong>PERC → FX → OUTPUT</strong>. Set note assignments in <strong>SETUP → SETTINGS → PERC MIDI NOTES</strong>. Each node follows its General MIDI drum assignment with <strong>AUTO GM</strong> or can use any note number from 0 to 127. If a drum instrument requires channel 10, route the bank to that channel in your MIDI host.</p>
         <p>For SYNTH, choose the output in <strong>SYNTH → FX → OUTPUT</strong>. <strong>MIDI NOTE</strong> and <strong>BOTH</strong> send Note On with the strike velocity and Note Off on the bank’s odd channel. In DRAW mode, crossing a pitch boundary changes the note and crossing into a rest sends Note Off. In KEYS mode, lifting the finger releases its held note. The bank and <strong>MAIN</strong> levels control ROUT’s internal audio.</p>
 
+        <p>For on-device workflows, see <a href="perc.html#output">PERC drum output</a> and
+        <a href="synth.html#output">SYNTH note output</a>.</p>
+
         <h2 id="lane-cc">Lane CC map</h2>
-        <figure class="screen">
+        <figure class="screen screen-native">
           <a class="figure-link" href="images/settings.webp">
-            <img src="images/settings.webp" width="1248" height="752" alt="ROUT Settings shows the Spatial MIDI Even CH and 14-bit CC switches above CC Assignments." loading="lazy" decoding="async">
+            <img src="images/settings.webp" width="1240" height="1080" alt="The MIDI CC page shows Bank A path channel 1, spatial channel 2, 14-bit CC, and the CC Assignments button." loading="lazy" decoding="async">
           </a>
-          <figcaption>14-bit CC is enabled. CC ASSIGNMENTS opens the controller map for the selected format.</figcaption>
+          <figcaption>Bank A shows 14-bit CC and SPATIAL ON. CC ASSIGNMENTS opens the controller map for the selected format.</figcaption>
         </figure>
         <p>On the <strong>MIDI CC</strong> page, choose <strong>7-bit CC</strong> to use one CC per control. Open <strong>CC ASSIGNMENTS</strong>, pick a path, and edit its numbers. Use 0–119 or leave a field blank to disable it. Keep assignments unique across all six paths. Tap <strong>DONE</strong> to apply the map. Resolution, assignments, and spatial enable apply to all MIDI CC banks.</p>
         <p>With 14-bit CC enabled, the five continuous lane signals use automatic pairs on the bank’s lane channel. The low seven bits use CC MSB + 32. The monitor shows the two bytes as separate messages. In a host that reads the pairs separately, assemble the value as <code>(MSB × 128) + LSB</code>.</p>
@@ -171,7 +180,7 @@
           </tbody>
         </table></div>
         <nav class="chapter-nav" aria-label="Adjacent chapters">
-          <a href="groups.html" rel="prev">← Groups</a>
+          <a href="synth.html" rel="prev">← SYNTH</a>
           <a href="projects.html" rel="next">Projects →</a>
         </nav>
       </main>

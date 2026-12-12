@@ -35,6 +35,7 @@ final class RoutPercussionTest {
         bankMixer();
         ensembleDelayWrap();
         outputTrim();
+        outputBuffer();
         randomizePage();
         synthMixer();
         mixerEq();
@@ -1154,6 +1155,27 @@ final class RoutPercussionTest {
         near(RoutSynthBankFx.readDelay(ring, head, head + .5f), .25f, .000001,
                 "halfway between the first and last samples");
         near(RoutSynthBankFx.readDelay(ring, head, head + 1f), -.25f, .000001, "exact last sample");
+    }
+
+    private static void outputBuffer() {
+        RoutOutputBuffer standard = RoutOutputBuffer.STANDARD;
+        RoutOutputBuffer stability = RoutOutputBuffer.STABILITY;
+        check(RoutOutputBuffer.fromPreference(null) == standard
+                && RoutOutputBuffer.fromPreference("invalid") == standard,
+                "existing installations and unknown preferences start with the standard buffer");
+        check(RoutOutputBuffer.fromPreference(stability.name()) == stability,
+                "the saved stability setting is restored");
+        check(standard.startingFrames(192, 192, 1440, false, 2886) == 960,
+                "standard keeps the Thor headphone queue");
+        check(stability.startingFrames(192, 192, 1440, false, 2886) == 1152,
+                "stability adds one burst to the Thor headphone queue");
+        check(standard.startingFrames(192, 192, 192, true, 1152) == 384
+                && stability.startingFrames(192, 192, 192, true, 1344) == 576,
+                "the fast path also keeps its standard queue and can add a burst");
+        check(stability.startingFrames(192, 192, 1440, false, 1024) == 1024,
+                "the profile respects the capacity supplied by Android");
+        check(standard.requestedCapacity(192) == 1152 && stability.requestedCapacity(192) == 1344,
+                "stability keeps an extra burst of requested capacity for underrun recovery");
     }
 
     private static void outputTrim() {

@@ -93,6 +93,7 @@ public final class GestureActivity extends Activity implements RoutModEditor.Hos
     private static final int CHOOSE_ROUT_FOLDER = 420, OPEN_ROUT_PROJECT = 421;
     private static final int FOLDER_ACCESS = Intent.FLAG_GRANT_READ_URI_PERMISSION
             | Intent.FLAG_GRANT_WRITE_URI_PERMISSION;
+    private static final String OUTPUT_BUFFER = "outputBuffer";
     private static final String PROJECT_TREE = "projectTree", PROJECT_FOLDER = "projectFolder";
     private static final ExecutorService SCENE_FILES = Executors.newSingleThreadExecutor();
     private static RoutSceneLibrary.Working pendingWorking; // Accessed by the UI thread.
@@ -111,6 +112,8 @@ public final class GestureActivity extends Activity implements RoutModEditor.Hos
     private static final int THOR_SETUP = 4, THOR_PERC = 5, THOR_SYNTH = 6, THOR_MIDI_CC = 7, THOR_PAGE_COUNT = 8;
     private enum BankInstrument { MIDI_CC, PERC, SYNTH }
     private static final int SCENES_PER_PAGE = 6;
+    private static final int SCENE_SLOT = 0xff293747, SCENE_CURRENT = 0xff3d5368;
+    private static final int SCENE_NAV = 0xff33475a, SCENE_INACTIVE = 0xff202930;
     private static final int THOR_LANE_GAP_DP = 4, THOR_BUTTON_HEIGHT_DP = 42;
     private static final int EDIT_PATH = 0, EDIT_ROTATE = 1, EDIT_XY = 2;
     private static final int[] COLORS = {
@@ -134,12 +137,13 @@ public final class GestureActivity extends Activity implements RoutModEditor.Hos
     private final RoutPercussion.HitSink[] strikeSinks = new RoutPercussion.HitSink[GestureEngine.MIDI_BANKS];
     private GestureMidiMap midiMap;
     private final Handler handler = new Handler(Looper.getMainLooper());
-    private final RoutPercussionAudio percussionAudio = new RoutPercussionAudio(handler, this::refreshOutputTrim,
+    private final RoutPercussionAudio percussionAudio = new RoutPercussionAudio(handler, this::refreshAudioOutput,
             () -> handler.post(() -> { if (this.started) toast("ROUT audio output stopped"); }));
     private final RoutPercussion.Clock tempoClock = new RoutPercussion.Clock();
     private int masterLevel = 100;
     private TextView audioStatus;
     private Button audioRestart;
+    private Button[] outputBufferButtons;
     private enum PercPage { SOUND, MIX, EQ, SENDS, FX }
     private PercPage percPage = PercPage.SOUND, synthPage = PercPage.SOUND, previousNotePage = PercPage.MIX;
     private final java.util.EnumMap<PercPage, RoutMixerNavigation.Position> mixerFocus =
@@ -420,6 +424,8 @@ public final class GestureActivity extends Activity implements RoutModEditor.Hos
                 .getInt("globalBpm", RoutPercussion.DEFAULT_BPM));
         masterLevel = getPreferences(MODE_PRIVATE).getInt("percMaster", 100);
         percussionAudio.setMaster(masterLevel);
+        percussionAudio.setBuffer(RoutOutputBuffer.fromPreference(
+                getPreferences(MODE_PRIVATE).getString(OUTPUT_BUFFER, null)));
         for (RoutOutputTrim.Preset preset : RoutOutputTrim.Preset.values()) {
             percussionAudio.outputTrim.setDb(preset, getPreferences(MODE_PRIVATE)
                     .getInt("outputTrim." + preset.name(), preset.defaultDb));
@@ -2559,14 +2565,38 @@ public final class GestureActivity extends Activity implements RoutModEditor.Hos
             percussionAudio.restart();
         });
         addPanelBelow(panel, stream, -1);
+
+        LinearLayout buffer = controlPanel(LinearLayout.HORIZONTAL);
+        buffer.setGravity(Gravity.CENTER_VERTICAL);
+        buffer.addView(label("BUFFER", 13, MUTED), new LinearLayout.LayoutParams(dp(140), -2));
+        outputBufferButtons = new Button[RoutOutputBuffer.values().length];
+        for (RoutOutputBuffer choice : RoutOutputBuffer.values()) {
+            Button option = action(buffer, choice.name(), () -> {
+                percussionAudio.setBuffer(choice);
+                getPreferences(MODE_PRIVATE).edit().putString(OUTPUT_BUFFER, choice.name()).apply();
+                refreshAudioOutput();
+            });
+            option.setContentDescription("Audio buffer " + choice.name().toLowerCase(Locale.ROOT));
+            outputBufferButtons[choice.ordinal()] = option;
+        }
+        addPanelBelow(panel, buffer, -1);
         outputTrimControls = new MenuTrim(panel);
-        refreshOutputTrim();
+        refreshAudioOutput();
     }
 
-    private void refreshOutputTrim() {
+    private void refreshAudioOutput() {
         if (outputTrimControls != null) outputTrimControls.refresh();
-        if (audioStatus != null) audioStatus.setText(percussionAudio.status());
+        if (audioStatus != null) {
+            String pending = percussionAudio.bufferChangePending() ? "  ·  RESTART TO APPLY" : "";
+            setText(audioStatus, percussionAudio.status() + pending);
+        }
         if (audioRestart != null) audioRestart.setEnabled(percussionAudio.canRestart());
+        if (outputBufferButtons != null) {
+            for (RoutOutputBuffer choice : RoutOutputBuffer.values()) {
+                PanelStyle.tab(outputBufferButtons[choice.ordinal()], percussionAudio.buffer() == choice,
+                        PanelStyle.ACCENT);
+            }
+        }
     }
 
     private static String trimDb(int db) { return (db > 0 ? "+" : "") + db + " dB"; }
@@ -2683,6 +2713,7 @@ public final class GestureActivity extends Activity implements RoutModEditor.Hos
         outputTrimControls = null;
         audioStatus = null;
         audioRestart = null;
+        outputBufferButtons = null;
         refreshPercTabs();
         chainOverlay = false;
         chainEditorVisible = false;
@@ -4850,6 +4881,8 @@ public final class GestureActivity extends Activity implements RoutModEditor.Hos
         sceneEmpty.setVisibility(empty ? View.VISIBLE : View.GONE);
         previousScenePage.setEnabled(scenePageIndex > 0);
         nextScenePage.setEnabled(scenePageIndex + 1 < pages);
+        PanelStyle.action(previousScenePage, previousScenePage.isEnabled() ? SCENE_NAV : SCENE_INACTIVE, PanelStyle.TEXT);
+        PanelStyle.action(nextScenePage, nextScenePage.isEnabled() ? SCENE_NAV : SCENE_INACTIVE, PanelStyle.TEXT);
         setText(scenePageNumber, (scenePageIndex + 1) + "/" + pages);
         for (int i = 0; i < scenePads.length; i++) {
             Button pad = scenePads[i];
@@ -4859,8 +4892,8 @@ public final class GestureActivity extends Activity implements RoutModEditor.Hos
             pad.setContentDescription(entry == null ? null : "Recall " + entry.name);
             boolean selected = isCurrentScene(entry);
             pad.setSelected(selected);
-            PanelStyle.action(pad, selected ? PanelStyle.ACTIVE_PANEL : PanelStyle.PANEL,
-                    selected ? PanelStyle.ACCENT : PanelStyle.TEXT);
+            int fill = entry == null ? SCENE_INACTIVE : selected ? SCENE_CURRENT : SCENE_SLOT;
+            PanelStyle.action(pad, fill, selected ? PanelStyle.ACCENT : PanelStyle.TEXT);
         }
         setText(saveSceneButton, currentScene == null ? "Save" : "Save as");
         updateSceneButton.setEnabled(currentScene != null);

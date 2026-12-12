@@ -1,0 +1,17 @@
+cff-version: 1.2.0
+message: "If this software supports your project, publication, research, workshop, or teaching material, citation or attribution is appreciated."
+title: "s3g ROUT"
+authors:
+  - family-names: "Greenlee"
+    given-names: "Shawn"
+version: "0.21"
+date-released: 2026-12-10
+repository-code: "https://github.com/s3g/s3g-rout"
+url: "https://s3g.github.io/s3g-rout/"
+license: "BSD-3-Clause"
+keywords:
+  - "music software"
+  - "gesture sequencing"
+  - "percussion synthesis"
+  - "USB MIDI"
+  - "AYN Thor"

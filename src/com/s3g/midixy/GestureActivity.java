@@ -310,6 +310,7 @@ public final class GestureActivity extends Activity implements RoutModEditor.Hos
     private PathShape pathShape;
     private View pathBuilder, randomPathSettings;
     private Button makePathButton, fillSelectedPath, pathSeedButton, undoPathPoint;
+    private static final int PATH_DURATION_STEP_MS = 100;
     private int pathDuration = 4000, pathSeed = 1, pathZ = 65;
     private float pathWander = .4f;
     private View monitorPanel;
@@ -4157,15 +4158,23 @@ public final class GestureActivity extends Activity implements RoutModEditor.Hos
             setText(depth, "NEXT Z " + progress + "%");
         });
         z.setProgress(pathZ);
-        Button length = button(pathDuration / 1000 + "s");
-        fixButtonWidth(length, "2s", "4s", "8s");
-        length.setContentDescription("Generated path duration");
-        length.setOnClickListener(view -> {
-            pathDuration = pathDuration >= 8000 ? 2000 : 2 * pathDuration;
-            length.setText(pathDuration / 1000 + "s");
-        });
-        appendButton(settings, length);
         panel.addView(settings);
+
+        LinearLayout duration = controlPanel(LinearLayout.HORIZONTAL);
+        TextView durationValue = addPercentLabel(duration);
+        durationValue.getLayoutParams().width = dp(128);
+        SliderChange updateDuration = progress -> {
+            pathDuration = (progress + 1) * PATH_DURATION_STEP_MS;
+            setText(durationValue, String.format(Locale.US, "DURATION %.1f s", pathDuration / 1000f));
+        };
+        int durationMax = GestureEngine.MAX_CAPTURE_MS / PATH_DURATION_STEP_MS - 1;
+        SeekBar length = slider(durationMax, updateDuration);
+        length.setContentDescription("Generated path duration");
+        int durationProgress = pathDuration / PATH_DURATION_STEP_MS - 1;
+        length.setProgress(durationProgress);
+        updateDuration.update(durationProgress);
+        duration.addView(length, new LinearLayout.LayoutParams(0, dp(36), 1));
+        addPanelBelow(panel, duration, -1);
 
         LinearLayout random = controlPanel(LinearLayout.HORIZONTAL);
         randomPathSettings = random;

@@ -31,7 +31,7 @@ Save scenes, arrange them in chains, and record stereo WAV audio or both
 screens with animated controls.
 
 [Thor control map](https://s3g.github.io/s3g-rout/interface.html#displays) ·
-[Performance teaser](https://www.youtube.com/shorts/eP0oDLDQROU) ·
+[Performance teaser](https://www.youtube.com/shorts/FsuRG6mKREk) ·
 [Percussion preview](https://www.youtube.com/shorts/RTGlD-dHK_0)
 
 To use USB MIDI, connect the Thor to a MIDI host. On AYN Thor

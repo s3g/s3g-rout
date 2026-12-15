@@ -36,6 +36,11 @@ struct FullNoiseVoice {
         model.reset(fullNoiseConfig(words), seed, rate, hz);
     }
 
+    void update(const int* words) {
+        model.target = fullNoiseConfig(words);
+        model.smoothing = true;
+    }
+
     std::array<float, 2> tick(float hz, float rate) {
         auto signal = model.tick(hz, rate, true);
         for (auto& sample : signal) sample *= model.current.v[s3g_thru_noise::level] * .0075f;

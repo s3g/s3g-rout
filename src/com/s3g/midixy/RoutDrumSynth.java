@@ -32,8 +32,12 @@ final class RoutDrumSynth {
     private final int rate, fadeFrames, clapPeriod;
     private final float noiseSmoothing, mixSlew, dcSlew, msPerSample;
     private final RoutPercussionMix effects;
+    private final RoutHighPass highPass;
     static final int VOICES = POLYPHONY + 1;
     private final Voice[] voices = new Voice[VOICES];
+    private final RoutSliceVoice[] slices = new RoutSliceVoice[16];
+    private final RoutMedium[] bodies = new RoutMedium[GestureEngine.MIDI_BANKS + 1];
+    private final RoutMedium previewBody;
     private static final float VOICE_HEADROOM = .46f;
     private final RoutNativeDrums fullDrums;
     private final RoutSynthVoices synthVoices;
@@ -55,6 +59,7 @@ final class RoutDrumSynth {
         msPerSample = 1000f / rate;
         previewMix.route = RoutPercussion.Route.PREVIEW;
         effects = new RoutPercussionMix(rate);
+        highPass = new RoutHighPass(rate);
         fadeFrames = Math.max(1, rate / 250);
         clapPeriod = Math.max(1, rate / 126);
         noiseSmoothing = onePole(rate, 1900);
@@ -62,13 +67,18 @@ final class RoutDrumSynth {
         dcSlew = onePole(rate, 18);
         resonGroups = new ResonGroup[fullDrums == null ? 0 : voices.length];
         RoutMixerEq.Table eq = new RoutMixerEq.Table(rate);
+        Arrays.setAll(slices, i -> new RoutSliceVoice(rate, eq));
+        Arrays.setAll(bodies, i -> new RoutMedium(rate, eq));
+        previewBody = bodies[GestureEngine.MIDI_BANKS];
         for (int i = 0; i < voices.length; i++) {
-            voices[i] = new Voice(i, fullDrums != null, eq);
+            voices[i] = new Voice(i, fullDrums != null, eq, rate);
             if (i < resonGroups.length) resonGroups[i] = new ResonGroup(i);
         }
     }
 
     void setMaster(float gain) { master = gain; }
+
+    void setHighPass(int hz) { highPass.setCutoff(hz); }
 
     void setOutputTrim(float gain, boolean routeChanged) {
         outputTrim = gain;
@@ -84,26 +94,69 @@ final class RoutDrumSynth {
         RoutPercussion.Route route = hit.mix.route;
         RoutPercussion.Route modulated = hit.mix.currentRoute();
         if (route.left == 0 && route.right == 0 && modulated.left == 0 && modulated.right == 0) return;
-        strike(hit.patch, hit.velocity, hit.size, hit.mix);
+        if (hit.slice != null) {
+            strikeSlice(hit);
+        } else if (hit.patch.engine == RoutDrumPatch.Engine.MEDIUM) {
+            body(hit.mix.bank).strike(hit.pad, hit.patch, hit.velocity, hit.size, hit.mix, hit,
+                    strikeSeed += 0x6d2b79f5);
+        } else {
+            strike(hit.patch, hit.velocity, hit.size, hit.mix, hit.strikeX, hit.strikeY);
+        }
+    }
+
+    private void strikeSlice(RoutPercussion.Hit hit) {
+        RoutSliceVoice next = slices[0], restart = null;
+        for (RoutSliceVoice voice : slices) {
+            RoutPercussion.Hit active = voice.hit;
+            if (active != null && active.mix != hit.mix && active.mix.bank == hit.mix.bank
+                    && hit.slice.choke != 0 && active.slice.choke == hit.slice.choke) voice.release();
+            if (!hit.slice.overlap && active != null && active.mix == hit.mix) {
+                if (restart == null) restart = voice;
+                else voice.release();
+            }
+            if (next.hit != null && (voice.hit == null
+                    || Math.abs(voice.left) + Math.abs(voice.right) < Math.abs(next.left) + Math.abs(next.right))) {
+                next = voice;
+            }
+        }
+        (restart == null ? next : restart).start(hit);
     }
 
     void strike(RoutDrumPatch patch, float velocity, float size, RoutPercussion.Channel mix) {
+        if (patch.engine == RoutDrumPatch.Engine.MEDIUM) {
+            body(mix.bank).strike(0, patch, velocity, size, mix, null, strikeSeed += 0x6d2b79f5);
+        } else {
+            strike(patch, velocity, size, mix, 0, 0);
+        }
+    }
+
+    private RoutMedium body(int bank) { return bank < 0 ? previewBody : bodies[bank]; }
+
+    private void strike(RoutDrumPatch patch, float velocity, float size, RoutPercussion.Channel mix,
+                        float strikeX, float strikeY) {
         Voice v = voices[0];
         for (int i = 0; i < POLYPHONY; i++) {
             Voice voice = voices[i];
             if (voice.patch == null || voice.priority() < v.priority()) v = voice;
             if (voice.patch == null) break;
         }
-        trigger(v, patch, velocity, size, mix, strikeSeed += 0x6d2b79f5);
+        trigger(v, patch, velocity, size, mix, strikeSeed += 0x6d2b79f5, strikeX, strikeY);
     }
 
     void preview(RoutDrumPatch patch) {
         Voice preview = voices[POLYPHONY];
-        if (patch != null) {
-            trigger(preview, patch, .76f, .55f, previewMix, previewSeed += 0x6d2b79f5);
-        } else if (preview.patch != null) {
+        if (patch != null && patch.engine == RoutDrumPatch.Engine.MEDIUM) {
             fadeVoice(preview);
             preview.patch = null;
+            previewBody.strike(0, patch, .76f, .55f, previewMix, null, previewSeed += 0x6d2b79f5);
+        } else {
+            previewBody.release();
+            if (patch != null) {
+                trigger(preview, patch, .76f, .55f, previewMix, previewSeed += 0x6d2b79f5, 0, 0);
+            } else if (preview.patch != null) {
+                fadeVoice(preview);
+                preview.patch = null;
+            }
         }
     }
 
@@ -119,7 +172,7 @@ final class RoutDrumSynth {
     }
 
     private void trigger(Voice v, RoutDrumPatch patch, float velocity, float size,
-                         RoutPercussion.Channel mix, int seed) {
+                         RoutPercussion.Channel mix, int seed, float strikeX, float strikeY) {
         fadeVoice(v);
         v.patch = patch;
         v.mix = mix;
@@ -147,7 +200,16 @@ final class RoutDrumSynth {
         v.brightness = .58f + .42f * size;
         if (patch.engine.pages != null) {
             if (fullDrums == null) throw new IllegalStateException("FULL engine pool is unavailable");
-            fullDrums.strike(v.slot, patch, seed, v.step * rate);
+            if (patch.engine == RoutDrumPatch.Engine.MEMBRANE_KICK) {
+                // Velocity excites the membrane itself. Its physical decay sets the default tail.
+                v.level = VOICE_HEADROOM;
+                v.bodyFall = 1;
+                v.membraneHighPass.reset(RoutHighPass.cutoffHz(patch.tone(MembraneKickPatch.HIGH_PASS)));
+                float fundamental = patch.tone(MembraneKickPatch.TUNE) * tune;
+                fullDrums.strike(v.slot, patch, seed, fundamental, velocity, strikeX, strikeY);
+            } else {
+                fullDrums.strike(v.slot, patch, seed, v.step * rate);
+            }
             return;
         }
         switch (patch.engine) {
@@ -273,6 +335,13 @@ final class RoutDrumSynth {
             }
             wet |= v.tailFrames > 0 && hasSends(v.tailSends);
         }
+        for (RoutSliceVoice voice : slices) {
+            voice.prepare();
+            wet |= voice.wet();
+        }
+        for (RoutMedium body : bodies) {
+            if (body.active()) wet |= body.prepare();
+        }
         prepareResonGroups(end - start);
         if (wet) effects.begin(end - start);
         else Arrays.fill(stereo, 2 * start, 2 * end, 0);
@@ -286,7 +355,10 @@ final class RoutDrumSynth {
                 ResonGroup group = v.patch.engine == RoutDrumPatch.Engine.RESON_FULL ? resonGroup(v.mix) : null;
                 v.resonGroup = group;
                 v.resonFrames = 0;
-                if (full) fullDrums.render(v.slot, fullStereo, end - start);
+                boolean ringing = !full || fullDrums.render(v.slot, fullStereo, end - start);
+                if (v.patch.engine == RoutDrumPatch.Engine.MEMBRANE_KICK) {
+                    v.membraneHighPass.process(fullStereo, 0, end - start);
+                }
                 for (int frame = start; frame < end && v.patch != null; frame++) {
                     RoutDrumPatch patch = v.patch;
                     float ms = v.age * msPerSample;
@@ -355,6 +427,10 @@ final class RoutDrumSynth {
                         v.lastL = v.lastR = v.gain = 0;
                     }
                 }
+                if (!ringing && v.patch != null) {
+                    v.patch = null;
+                    v.lastL = v.lastR = v.gain = 0;
+                }
             }
             for (int frame = start; frame < end && v.tailFrames > 0; frame++) {
                 float fade = (float) v.tailFrames-- / fadeFrames;
@@ -367,10 +443,29 @@ final class RoutDrumSynth {
                 if (v.tailFrames == 0) v.tailL = v.tailR = 0;
             }
         }
+        for (RoutSliceVoice voice : slices) {
+            if (voice.hit == null && voice.tailLeft == 0 && voice.tailRight == 0) continue;
+            for (int frame = start; frame < end; frame++) {
+                voice.tick();
+                if (voice.left != 0 || voice.right != 0) {
+                    addOutput(stereo, start, frame, voice.left, voice.right, voice.route, voice.sends, wet, voice.bank);
+                }
+                if (voice.tailLeft != 0 || voice.tailRight != 0) {
+                    if (meters != null) meters.add(voice.tailBank, frame, voice.tailLeft, voice.tailRight);
+                    if (wet) effects.add(frame - start, voice.tailLeft, voice.tailRight, voice.tailSends);
+                    else {
+                        stereo[2 * frame] += voice.tailLeft;
+                        stereo[2 * frame + 1] += voice.tailRight;
+                    }
+                }
+            }
+        }
         renderResonGroups(stereo, start, end, wet);
+        renderBodies(stereo, start, end, wet);
         if (synthVoices != null) synthVoices.mix(stereo, start, end, wet ? effects : null);
         if (wet) effects.render(stereo, start, end - start);
         if (synthVoices != null) synthVoices.mixEnsemble(stereo, start, end);
+        highPass.process(stereo, start, end);
         for (int frame = start; frame < end; frame++) {
             currentMaster += mixSlew * (master - currentMaster);
             currentOutputTrim += mixSlew * (outputTrim - currentOutputTrim);
@@ -382,6 +477,22 @@ final class RoutDrumSynth {
             if (recording != null) {
                 recording[sample] = limit(left);
                 recording[sample + 1] = limit(right);
+            }
+        }
+    }
+
+    private void renderBodies(float[] stereo, int start, int end, boolean wet) {
+        for (int i = 0; i < bodies.length; i++) {
+            RoutMedium body = bodies[i];
+            int bank = i == GestureEngine.MIDI_BANKS ? -1 : i;
+            for (int frame = start; frame < end && body.active(); frame++) {
+                body.tick();
+                for (int node = 0; node < RoutPercussion.PADS; node++) {
+                    float left = body.left[node], right = body.right[node];
+                    if (left != 0 || right != 0) {
+                        addOutput(stereo, start, frame, left, right, body.route(node), body.sends(node), wet, bank);
+                    }
+                }
             }
         }
     }
@@ -473,7 +584,7 @@ final class RoutDrumSynth {
         voice.a3 = g * voice.a2;
     }
 
-    private static boolean hasSends(float[] sends) {
+    static boolean hasSends(float[] sends) {
         return sends[0] + sends[1] + sends[2] + sends[3] > .0001f;
     }
 
@@ -672,6 +783,7 @@ final class RoutDrumSynth {
     private static final class Voice {
         final int slot;
         final float[] resonStereo;
+        final RoutHighPass membraneHighPass;
         final RoutMixerEq.Filter eq;
         ResonGroup resonGroup;
         int resonFrames;
@@ -689,10 +801,11 @@ final class RoutDrumSynth {
         float bendEnvelope, fmEnvelope, noiseEnvelope, side;
         float color, damping, density, edge, width, noiseCoefficient, band, low, held, dust;
 
-        Voice(int slot, boolean full, RoutMixerEq.Table table) {
+        Voice(int slot, boolean full, RoutMixerEq.Table table, int rate) {
             this.slot = slot;
             eq = new RoutMixerEq.Filter(table);
             resonStereo = full ? new float[2 * RoutPercussionMix.BLOCK] : null;
+            membraneHighPass = new RoutHighPass(rate);
         }
 
         int density() {
@@ -700,6 +813,11 @@ final class RoutDrumSynth {
                     ? patch.tone(FullResonPatch.DENSITY - FullResonPatch.FIRST) : 0;
         }
 
-        float priority() { return patch != null && patch.ampAdsr ? gain : level; }
+        float priority() {
+            if (patch != null && patch.engine == RoutDrumPatch.Engine.MEMBRANE_KICK && age > 0) {
+                return Math.max(Math.abs(lastL), Math.abs(lastR));
+            }
+            return patch != null && patch.ampAdsr ? gain : level;
+        }
     }
 }

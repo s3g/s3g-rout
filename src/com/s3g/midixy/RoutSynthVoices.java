@@ -149,7 +149,8 @@ final class RoutSynthVoices {
             int desiredPitch = note(pair.state);
             boolean needNote = desiredPitch >= 0 && (desiredPitch != voice.pitch
                     || articulation(pair.state) != voice.articulation || voice.releasing
-                    || voice.patch != pair.patch && (voice.patch == null || !voice.patch.sameVoiceSource(pair.patch)));
+                    || voice.patch != pair.patch && (voice.patch == null
+                            || !voice.patch.sameVoiceSource(pair.patch) && !voice.patch.canRetarget(pair.patch)));
             if (pair.overlap == 0) {
                 if (needNote) {
                     if (voice.level > 0) {
@@ -193,7 +194,11 @@ final class RoutSynthVoices {
 
     private void adoptShape(Voice voice, int state, RoutDrumPatch patch) {
         voice.state = state;
-        if (voice.patch != null && voice.patch != patch && voice.patch.sameVoiceSource(patch)) {
+        if (voice.patch == null || voice.patch == patch || patch == null) return;
+        if (voice.patch.sameVoiceSource(patch)) {
+            retargetShape(voice, patch);
+        } else if (voice.patch.canRetarget(patch)) {
+            patch.retarget(nativePool, voice.nativeSlot, patchFrequency(voice.pitch, patch));
             retargetShape(voice, patch);
         }
     }
@@ -258,8 +263,11 @@ final class RoutSynthVoices {
             return;
         }
         int nativeStart = frame;
-        nativePool.render(voice.nativeSlot, nativeSamples, end - frame);
         RoutDrumPatch patch = voice.patch;
+        if (patch.engine == RoutDrumPatch.Engine.SCANNED) {
+            nativePool.contact(voice.nativeSlot, voice.releasing ? -1 : size);
+        }
+        nativePool.render(voice.nativeSlot, nativeSamples, end - frame);
         double ampReleaseStep = 1d / Math.max(rate * .005, patch.amp.release * rate * .001);
         double filterReleaseStep = 1d / Math.max(1, patch.filter.release * rate * .001);
         float millis = 1000f / rate;
@@ -357,9 +365,11 @@ final class RoutSynthVoices {
             voice.bite = .45f * strike * strike;
             return;
         }
-        int tuned = pitch + voice.patch.tune;
-        float frequency = (float) Math.min(rate * .42, 440 * Math.pow(2, (tuned - 69) / 12d));
-        nativePool.strike(voice.nativeSlot, voice.patch, seed += 0x9e3779b9, frequency);
+        nativePool.strike(voice.nativeSlot, voice.patch, seed += 0x9e3779b9, patchFrequency(pitch, voice.patch));
+    }
+
+    private float patchFrequency(int pitch, RoutDrumPatch patch) {
+        return (float) Math.min(rate * .42, 440 * Math.pow(2, (pitch + patch.tune - 69) / 12d));
     }
 
     private static float strike(int state) { return ((state >>> VELOCITY_SHIFT) & 127) / 127f; }
@@ -442,7 +452,7 @@ final class RoutSynthVoices {
         }
     }
 
-    private static final class LowPass {
+    static final class LowPass {
         private float a1, a2, a3, band, low;
 
         void reset() { band = low = 0; }
@@ -453,6 +463,12 @@ final class RoutSynthVoices {
             a1 = 1 / (1 + g * (g + damping));
             a2 = g * a1;
             a3 = g * a2;
+        }
+
+        void copyTuning(LowPass tuned) {
+            a1 = tuned.a1;
+            a2 = tuned.a2;
+            a3 = tuned.a3;
         }
 
         float tick(float value) {

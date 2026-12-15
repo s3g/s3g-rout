@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>MIDI setup and routing · s3g ROUT manual</title>
-    <meta name="description" content="Connect ROUT to a MIDI host, select 7-bit or 14-bit CCs, and use the outgoing monitor.">
+    <meta name="description" content="Connect MIDI controllers and destinations, select inputs and outputs, and monitor MIDI activity in ROUT.">
     <link rel="stylesheet" href="assets/styles.css">
     <script src="assets/lightbox.js" defer></script>
   </head>
@@ -18,6 +18,7 @@
         <a href="lanes.html">Lanes</a>
         <a href="groups.html">Groups</a>
         <a href="perc.html">PERC</a>
+        <a href="sample.html">SAMPLE</a>
         <a href="synth.html">SYNTH</a>
         <a href="midi.html" aria-current="page">MIDI</a>
         <a href="projects.html">Projects</a>
@@ -27,7 +28,7 @@
     <div class="page-shell">
       <main class="content" id="content">
         <h1>MIDI setup and routing</h1>
-        <p class="lead">ROUT sends MIDI Control Change (CC) messages over USB. Each lane sends position, contact size, velocity, gate, and ready status. A computer or dedicated USB MIDI host routes those values to the software or hardware you want to control.</p>
+        <p class="lead">ROUT can receive MIDI Learn CCs and send gesture CCs or instrument notes at the same time. Choose which ports ROUT listens to and sends through in <strong>SETUP → MIDI I/O</strong>.</p>
 
         <h2 id="usb-mode">Connect over USB</h2>
         <ol>
@@ -37,6 +38,28 @@
           <li>Route the CCs to a software synth, effect, or hardware instrument that responds to them. Play a lane in ROUT or touch the Field with a free lane available, then map a CC to the parameter you want to control.</li>
         </ol>
         <p><a href="https://source.android.com/docs/core/audio/midi">Android USB MIDI</a> · <a href="https://support.apple.com/guide/audio-midi-setup/set-up-midi-devices-ams875bae1e0/mac">macOS MIDI Studio</a></p>
+        <p>To use the Thor as the USB host, connect a class-compliant controller or interface directly
+        to it, or use a powered USB hub. Choose the ports Android exposes in <strong>MIDI I/O</strong>.
+        <strong>Enable USB MIDI</strong> is for the reverse connection, where the Thor is plugged into
+        a computer or another USB host.</p>
+
+        <h2 id="midi-io">Select MIDI inputs and outputs</h2>
+        <table>
+          <thead><tr><th scope="col">Row</th><th scope="col">Choices</th></tr></thead>
+          <tbody>
+            <tr><td>IN</td><td><strong>All inputs</strong> listens for MIDI Learn CCs on every available source. Select a named port to listen only to that source, or choose <strong>Off</strong> to stop listening.</td></tr>
+            <tr><td>OUT</td><td><strong>Auto (USB)</strong> prefers the Thor’s USB peripheral port and tries other USB MIDI destinations when needed. Select a named port to send only to that destination, or choose <strong>Off</strong> to stop external output.</td></tr>
+          </tbody>
+        </table>
+        <p><strong>RX</strong> counts received CCs and <strong>TX</strong> counts sent MIDI messages.
+        The counter lights up on recent activity. Move the external controller to check RX, then draw
+        on a MIDI CC bank to check TX. The separate <a href="#monitor">MIDI monitor</a> shows individual
+        outgoing messages.</p>
+        <p>Each selection is saved on the Thor and applies across banks and scenes. If a named port
+        disconnects, ROUT waits for it to return. If Android lists identical matching ports, use one
+        device at a time or select a distinct port. For a computer setup, route the controller to
+        ROUT and ROUT’s output to the intended instrument. Leave the host’s echo back to ROUT off
+        unless you intend to control a learned parameter with that signal.</p>
 
         <h2 id="missing-midi">When MIDI is missing</h2>
         <p>On AYN Thor firmware 1.0.0.377, <strong>MIDI</strong> is missing from Android’s <strong>Use USB for</strong> menu. Follow the steps below to run Shizuku and use ROUT’s <strong>Enable USB MIDI</strong> button, available in ROUT 0.18 and later.</p>
@@ -188,6 +211,7 @@
         <h2>On this page</h2>
         <ul>
           <li><a href="#usb-mode">Connect over USB</a></li>
+          <li><a href="#midi-io">Select MIDI inputs and outputs</a></li>
           <li><a href="#missing-midi">When MIDI is missing</a></li>
           <li><a href="#monitor">Monitor output</a></li>
           <li><a href="#banks">MIDI banks</a></li>

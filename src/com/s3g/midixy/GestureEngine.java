@@ -221,7 +221,7 @@ final class GestureEngine {
         void articulateKey() { keyPress = keyPress % 1023 + 1; }
         final RoutPercussion.Contact percussionContact = new RoutPercussion.Contact();
         int phase;
-        int startPhase;
+        double startPhase;
         float speed = 1f;
         Direction direction = Direction.FORWARD;
         boolean retrigger = true;
@@ -251,6 +251,7 @@ final class GestureEngine {
     private final GroupBlend[] groupBlends = new GroupBlend[GROUPS];
     int activeGroup;
     RoutPercussion percussion;
+    RoutParameterClips clips = new RoutParameterClips();
     RoutSynth synth;
     private long keyCaptureStart = -1;
     private int keyCaptureBpm;
@@ -611,6 +612,42 @@ final class GestureEngine {
         for (GestureGroupMotion motion : groupMotions) motion.load(null, 0);
     }
 
+    static final class PausedLoops {
+        private int paths, shape, xy, groups;
+    }
+
+    PausedLoops pauseForChain(long time) {
+        PausedLoops paused = new PausedLoops();
+        for (Lane lane : lanes) {
+            int bit = 1 << lane.index;
+            if (lane.playing) paused.paths |= bit;
+            if (lane.controls.playing) paused.shape |= bit;
+            if (lane.translation.playing) paused.xy |= bit;
+        }
+        for (int group = 0; group < groupMotions.length; group++) {
+            if (groupMotions[group].playing()) paused.groups |= 1 << group;
+        }
+        pause(time);
+        clips.suspend(time);
+        return paused;
+    }
+
+    void resumeForChain(PausedLoops paused, long time) {
+        for (int group = 0; group < groupMotions.length; group++) {
+            GestureGroupMotion motion = groupMotions[group];
+            if ((paused.groups & 1 << group) != 0 && !motion.playing()) motion.toggle(time);
+        }
+        updateGroupPlayback(time);
+        for (Lane lane : lanes) {
+            int bit = 1 << lane.index;
+            if ((paused.shape & bit) != 0 && !lane.controls.playing) lane.controls.toggle(time);
+            if ((paused.xy & bit) != 0 && !lane.translation.playing) lane.translation.toggle(time);
+            updateLaneTransform(lane, time);
+            if ((paused.paths & bit) != 0 && !lane.playing) toggle(lane, time);
+        }
+        clips.resume(time);
+    }
+
     void pause(long time) {
         keyCaptureStart = -1;
         for (Lane lane : lanes) lane.recordedKeys = null;
@@ -758,6 +795,20 @@ final class GestureEngine {
         if (lane.playing) advance(lane, time);
     }
 
+    void restartPhrase(long time) {
+        for (GestureGroupMotion motion : groupMotions) motion.rewindPlaying(time);
+        for (Lane lane : lanes) {
+            lane.controls.rewindPlaying(time);
+            lane.translation.rewindPlaying(time);
+            updateControlTransform(lane);
+            if (lane.playing && lane.pointer < 0 && lane.scrubPointer < 0) {
+                if (synthMode()) release(lane);
+                rewind(lane, time);
+            }
+        }
+        if (clips.playing && !clips.recording) clips.restart(time);
+    }
+
     void setTransport(Lane lane, float speed, Direction direction, boolean retrigger, long time) {
         if (lane.duration == 0) return;
         if (lane.playing && lane.scrubPointer < 0) updateCursor(lane, time);
@@ -775,24 +826,44 @@ final class GestureEngine {
 
     private static void anchor(Lane lane, long time, int phase) {
         lane.percussionContact.cancel();
+        setPlaybackAnchor(lane, time, phase);
+    }
+
+    private static void setPlaybackAnchor(Lane lane, long time, int phase) {
         lane.phase = phase;
         lane.startPhase = phase;
         lane.playStart = time;
     }
 
     private static int motionLength(Lane lane) {
-        return lane.duration * (lane.direction == Direction.PING_PONG ? 2 : 1);
+        return motionLength(lane.duration, lane.direction);
+    }
+
+    private static int motionLength(int duration, Direction direction) {
+        return duration * (direction == Direction.PING_PONG ? 2 : 1);
     }
 
     private int cycleLength(Lane lane) {
-        if (noteMode()) return motionLength(lane);
-        int seam = lane.retrigger || lane.direction != Direction.PING_PONG
-                ? Math.round(LOOP_GAP_MS * lane.speed) : 0;
-        return motionLength(lane) + seam;
+        return cycleLength(lane.duration, lane.direction, lane.retrigger, lane.speed, noteMode());
+    }
+
+    private static int cycleLength(int duration, Direction direction, boolean retrigger, float speed, boolean notes) {
+        int seam = !notes && (retrigger || direction != Direction.PING_PONG) ? Math.round(LOOP_GAP_MS * speed) : 0;
+        return motionLength(duration, direction) + seam;
+    }
+
+    static double takeCycleBeats(Take take, boolean notes, int grid, int bpm) {
+        int length = cycleLength(take.duration, take.direction, take.retrigger, take.speed, notes);
+        float speed = notes ? RoutPercussion.loopSpeed(take.speed, take.recordedBpm, take.duration, grid, bpm) : take.speed;
+        return (length / (double) speed) * bpm / 60000d;
     }
 
     private long elapsedPosition(Lane lane, long time) {
-        return lane.startPhase + (long) (Math.max(0L, time - lane.playStart) * (double) playbackSpeed(lane));
+        return (long) preciseElapsedPosition(lane, time);
+    }
+
+    private double preciseElapsedPosition(Lane lane, long time) {
+        return lane.startPhase + Math.max(0L, time - lane.playStart) * (double) playbackSpeed(lane);
     }
 
     private void updateCursor(Lane lane, long time) {
@@ -800,6 +871,7 @@ final class GestureEngine {
     }
 
     boolean percussionMode() { return percussion != null && percussion.enabled; }
+    boolean sampleMode() { return percussionMode() && percussion.sampler.enabled; }
     boolean synthMode() { return synth != null && synth.enabled; }
     boolean noteMode() { return percussionMode() || synthMode(); }
 
@@ -894,7 +966,7 @@ final class GestureEngine {
             rate = playbackSpeed(lane);
             divisions = RoutPercussion.divisions(synth.grids[lane.index]);
             long cycle = lane.playing ? elapsedPosition(lane, now) / length : 0;
-            double start = lane.playStart + (cycle * length - (double) lane.startPhase) / rate;
+            double start = lane.playStart + (cycle * length - lane.startPhase) / rate;
             firstPulse = percussionClock.beat(start) * divisions;
             pulsesPerPhase = divisions * percussionClock.bpm / (60000d * rate);
         }
@@ -936,7 +1008,7 @@ final class GestureEngine {
 
     private float playbackSpeed(Lane lane) {
         return !noteMode() ? lane.speed : RoutPercussion.loopSpeed(lane.speed, lane.recordedBpm,
-                lane.duration, synthMode() && lane.keys != null ? 0 : laneGrid(lane), percussionClock);
+                lane.duration, synthMode() && lane.keys != null ? 0 : laneGrid(lane), percussionClock.bpm);
     }
 
     void setPercussion(boolean enabled, long now) {
@@ -956,6 +1028,23 @@ final class GestureEngine {
                 updateCursor(lane, now);
             }
         }
+    }
+
+    void prepareTempoChange(long now, RoutPercussion.HitSink output) {
+        // Finish the old-rate segment while its crossings can still be scheduled on the old clock.
+        playPercussion(now, output);
+        for (Lane lane : lanes) {
+            if (lane.playing && lane.scrubPointer < 0 && (!lane.overriding || lane.keyNote != RoutSynth.REST)) {
+                // Re-anchor at the exact running position without resetting contact or the kit.
+                lane.startPhase = preciseElapsedPosition(lane, now);
+                lane.playStart = now;
+                updateCursor(lane, now);
+            }
+        }
+    }
+
+    void updateAfterTempoChange(long now) {
+        for (Lane lane : lanes) updatePlayback(lane, now);
     }
 
     void rebaseNoteClock(long now) {
@@ -1481,6 +1570,22 @@ final class GestureEngine {
         }
         updateControlTransform(lane);
         updatePlayback(lane, time);
+    }
+
+    void setLaneOffset(Lane lane, float offset, int axis, long time) {
+        Placement base = lane.placement;
+        GestureAutomation xy = lane.translation;
+        boolean xAxis = axis == GestureAutomation.FIRST;
+        float current = xAxis ? base.dx : base.dy;
+        float relative = bounded(offset - current, -2, 2);
+        if (xy.recording()) {
+            xy.record(time, xAxis ? relative : xy.first, xAxis ? xy.second : relative, axis);
+            updateLaneTransform(lane, time);
+        } else {
+            setPlacement(lane, new Placement(xAxis ? offset - xy.first : base.dx,
+                    xAxis ? base.dy : offset - xy.second, base.scale, base.angle,
+                    base.zGain, base.zLow, base.zHigh), time);
+        }
     }
 
     void setPlacement(Lane lane, Placement placement, long time) {

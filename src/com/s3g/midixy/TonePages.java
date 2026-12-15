@@ -79,7 +79,7 @@ final class TonePages {
         }
     }
 
-    static final class Parameter {
+    static class Parameter {
         final String label, shortLabel, unit;
         final int min, max, initial, step, scale;
         final boolean logarithmic;

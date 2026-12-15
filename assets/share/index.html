@@ -22,11 +22,24 @@
       <section aria-labelledby="send-heading">
         <h2 id="send-heading">Send to ROUT</h2>
         <p id="folder"></p>
-        <form id="upload" class="actions">
-          <input id="selection" aria-label="Files to send" type="file" multiple accept=".routproject,.wav,.mp4">
+        <form id="upload">
+          <label class="upload-choice">Projects or recordings
+            <input id="selection" type="file" multiple accept=".routproject,.wav,.mp4">
+          </label>
+          <label class="upload-choice">WAV samples
+            <input id="sample-selection" type="file" multiple accept=".wav,audio/wav">
+          </label>
+          <label id="folder-choice" class="upload-choice">Sample folder
+            <input id="sample-folder" type="file" webkitdirectory multiple>
+          </label>
           <button id="send" disabled>Send</button>
         </form>
         <progress id="progress" max="1" value="0" aria-label="Upload progress" hidden></progress>
+      </section>
+      <section aria-labelledby="samples-heading">
+        <h2 id="samples-heading">Samples</h2>
+        <p>Select a Sample bank on the Thor, then load a shared bank WAV from this list.</p>
+        <ul id="samples"></ul>
       </section>
       <section aria-labelledby="projects-heading">
         <h2 id="projects-heading">Projects</h2>

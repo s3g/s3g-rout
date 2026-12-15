@@ -83,7 +83,10 @@ final class RoutDrumPatch {
         RESON_FULL("RESON FULL", FullResonPatch.DEFINITION),
         WT_FULL("WT FULL", FullTablePatch.DEFINITION),
         NOISE_FULL("NOISE FULL", FullNoisePatch.DEFINITION),
-        LOWFORM("LOWFORM", LowformPatch.PAGES);
+        LOWFORM("LOWFORM", LowformPatch.PAGES),
+        MEMBRANE_KICK("MEMBRANE KICK", MembraneKickPatch.PAGES),
+        SCANNED("SCANNED", ScannedPatch.PAGES),
+        MEDIUM("MEDIUM", MediumPatch.PAGES);
 
         final String label;
         final TonePages pages;
@@ -102,8 +105,11 @@ final class RoutDrumPatch {
         }
     }
 
-    private static final Engine[] ALL_ENGINES = Engine.values();
-    static final Engine[] ENGINES = java.util.Arrays.copyOf(ALL_ENGINES, Engine.LOWFORM.ordinal());
+    static final Engine[] ALL_ENGINES = Engine.values();
+    static final Engine[] ENGINES = {
+        Engine.FM, Engine.RESON, Engine.NOISE, Engine.WT, Engine.FM_FULL,
+        Engine.RESON_FULL, Engine.WT_FULL, Engine.NOISE_FULL, Engine.MEMBRANE_KICK, Engine.MEDIUM
+    };
     private static final float[] FREQUENCIES = {51, 176, 3011, 3011, 98, 637, 813};
     private static final float[] FULL_FREQUENCIES = {65.406f, 73.416f, 92.499f, 103.826f, 87.307f, 77.782f, 138.591f};
     private static final int[] RESON_BODIES = {1, 2, 5, 6, 3, 2, 4};
@@ -136,7 +142,7 @@ final class RoutDrumPatch {
 
     final int sound, tune, attack, decay, cutoff, gate, resonance;
     final Engine engine;
-    final boolean ampAdsr;
+    final boolean ampAdsr, automated;
     final Envelope amp, filter;
     final float filterDepth;
     private final int[] tone, shape;
@@ -148,11 +154,16 @@ final class RoutDrumPatch {
     }
 
     private RoutDrumPatch(int sound, Engine engine, int[] tone, int[] shape, boolean ampAdsr) {
+        this(sound, engine, tone, shape, ampAdsr, false);
+    }
+
+    private RoutDrumPatch(int sound, Engine engine, int[] tone, int[] shape, boolean ampAdsr, boolean automated) {
         this.sound = sound;
         this.engine = engine;
         this.tone = tone;
         this.shape = shape;
         this.ampAdsr = ampAdsr;
+        this.automated = automated;
         tune = shape[TUNE];
         attack = shape[0];
         decay = shape[1];
@@ -171,10 +182,14 @@ final class RoutDrumPatch {
         private final float attackCurve;
 
         Envelope(int[] fields, int offset, int gate, int attackCurve) {
-            attack = fields[offset];
-            decay = fields[offset + 1];
-            sustain = fields[offset + 2] * .01f;
-            release = fields[offset + 3];
+            this(fields[offset], fields[offset + 1], fields[offset + 2], fields[offset + 3], gate, attackCurve);
+        }
+
+        Envelope(int attack, int decay, int sustain, int release, int gate, int attackCurve) {
+            this.attack = attack;
+            this.decay = decay;
+            this.sustain = sustain * .01f;
+            this.release = release;
             this.gate = gate;
             this.attackCurve = attackCurve * .01f;
             atGate = held(gate);
@@ -214,6 +229,8 @@ final class RoutDrumPatch {
     }
 
     static RoutDrumPatch preset(int sound, Engine engine) {
+        if (engine == Engine.MEMBRANE_KICK) return fullPreset(RoutPercussion.Sound.KICK.ordinal(), engine);
+        if (engine == Engine.MEDIUM) return fullPreset(sound, engine);
         if (engine.pages != null) {
             RoutDrumPatch base = fullPreset(sound, engine);
             int[] tone = base.tone.clone();
@@ -261,7 +278,8 @@ final class RoutDrumPatch {
         int[] tone = new int[pages.fields.length];
         for (int i = 0; i < tone.length; i++) tone[i] = pages.parameter(pages.first + i).initial;
         for (int i = 0; i < changes.length; i += 2) tone[changes[i] - pages.first] = changes[i + 1];
-        return new RoutDrumPatch(sound, engine, 0, 1, BODY_MS[sound], 20000, tone);
+        int decay = engine == Engine.MEMBRANE_KICK ? Math.min(4000, tone[MembraneKickPatch.DECAY]) : BODY_MS[sound];
+        return new RoutDrumPatch(sound, engine, 0, 1, decay, 20000, tone);
     }
 
     private RoutDrumPatch withTone(int[] values) {
@@ -273,50 +291,144 @@ final class RoutDrumPatch {
                 && (tone == other.tone || java.util.Arrays.equals(tone, other.tone));
     }
 
-    void startFull(RoutNativeDrums nativeDrums, int slot, int seed, float frequency) {
-        nativeDrums.strike(slot, engine.ordinal() - Engine.FM_FULL.ordinal(), tone, seed, frequency);
+    boolean canRetarget(RoutDrumPatch next) {
+        if (next == null || engine != next.engine) return false;
+        if (engine == Engine.SCANNED) return tone[ScannedPatch.MODEL] == next.tone[ScannedPatch.MODEL];
+        if (!(automated || next.automated)) return false;
+        switch (engine) {
+            case FM_FULL: return tone[0] == next.tone[0];
+            case RESON_FULL:
+                int seed = FullResonPatch.SEED - FullResonPatch.FIRST;
+                return tone[0] == next.tone[0] && tone[seed] == next.tone[seed];
+            case WT_FULL: case NOISE_FULL: case LOWFORM: return true;
+            default: return false;
+        }
+    }
+
+    void recordChanges(RoutParameterClips clips, boolean synth, int strip, RoutDrumPatch next, long at, int touched) {
+        if (!clips.recording) return;
+        int start = RoutParameterClips.sound(synth, strip, engine, false, 0);
+        recordFields(clips, start, shape, next.shape, at, touched);
+        recordFields(clips, start + RoutParameterClips.SOUND_TONE_OFFSET, tone, next.tone, at, touched);
+    }
+
+    private static void recordFields(RoutParameterClips clips, int start, int[] before, int[] after, long at, int touched) {
+        for (int i = 0; i < after.length; i++) {
+            int key = start + i;
+            if (before[i] != after[i] || key == touched) {
+                clips.record(key, at, clips.value(key, at, before[i]), after[i]);
+            }
+        }
+    }
+
+    void retarget(RoutNativeDrums nativeDrums, int slot, float frequency) {
+        nativeDrums.update(slot, tone, frequency);
+    }
+
+    boolean hasMembraneHighPass() {
+        return engine == Engine.MEMBRANE_KICK && tone[MembraneKickPatch.HIGH_PASS] != 0;
+    }
+
+    RoutDrumPatch automate(RoutParameterClips clips, boolean synth, int target, double at, RoutDrumPatch cached) {
+        int start = RoutParameterClips.sound(synth, target, engine, false, 0);
+        int[] shapeValues = shape, toneValues = tone;
+        boolean adsr = ampAdsr;
+        for (java.util.Map.Entry<Integer, java.util.TreeMap<Integer, Integer>> lane : clips.soundCurves(start)) {
+            int field = lane.getKey() - start;
+            if (field < RoutParameterClips.SOUND_TONE_OFFSET) {
+                int value = clips.value(lane.getKey(), lane.getValue(), at, shape[field]);
+                if (field == PEAK && value > 0 && value < 40) value = 40;
+                adsr |= field < TUNE || field == AMP_ATTACK_CURVE;
+                if (value != shape[field]) {
+                    if (shapeValues == shape) shapeValues = shape.clone();
+                    shapeValues[field] = value;
+                }
+            } else {
+                int index = field - RoutParameterClips.SOUND_TONE_OFFSET;
+                int value = clips.value(lane.getKey(), lane.getValue(), at, tone[index]);
+                if (value != tone[index]) {
+                    if (toneValues == tone) toneValues = tone.clone();
+                    toneValues[index] = value;
+                }
+            }
+        }
+        if (cached != null && cached.automated && cached.sound == sound && cached.engine == engine && cached.ampAdsr == adsr
+                && java.util.Arrays.equals(cached.tone, toneValues) && java.util.Arrays.equals(cached.shape, shapeValues)) {
+            return cached;
+        }
+        return new RoutDrumPatch(sound, engine, toneValues, shapeValues, adsr, true);
+    }
+
+    void startFull(RoutNativeDrums nativeDrums, int slot, int seed, float frequency, float velocity,
+                   float strikeX, float strikeY) {
+        nativeDrums.strike(slot, engine.ordinal() - Engine.FM_FULL.ordinal(), tone, seed, frequency, velocity,
+                strikeX, strikeY);
     }
 
     boolean hasAttackCurves() {
         return shape[AMP_ATTACK_CURVE] != 0 || shape[FILTER_ATTACK_CURVE] != 0;
     }
 
-    void write(DataOutputStream out, boolean attackCurves) throws IOException {
+    boolean hasPhysicalSettings() { return physicalEngine(engine); }
+
+    static boolean physicalEngine(Engine engine) { return engine == Engine.MEDIUM || engine == Engine.SCANNED; }
+
+    private static int storedToneCount(Engine engine, boolean extended, boolean physical) {
+        if (engine == Engine.MEMBRANE_KICK && !extended) return MembraneKickPatch.HIGH_PASS;
+        if (engine == Engine.SCANNED && !physical) return ScannedPatch.MODEL;
+        if (engine == Engine.MEDIUM && !physical) return MediumPatch.RADIATION;
+        return engine.parameters.length;
+    }
+
+    void write(DataOutputStream out, boolean attackCurves, boolean extended, boolean physical) throws IOException {
         out.writeByte(sound);
         out.writeByte(engine.ordinal());
         out.writeBoolean(ampAdsr);
         int fields = attackCurves ? shape.length : LEGACY_SHAPE_FIELDS;
         for (int i = 0; i < fields; i++) out.writeShort(shape[i]);
-        for (int value : tone) {
-            if (engine.pages != null) out.writeInt(value);
-            else out.writeShort(value);
+        int count = storedToneCount(engine, extended, physical);
+        for (int index = 0; index < count; index++) {
+            if (engine.pages != null) out.writeInt(tone[index]);
+            else out.writeShort(tone[index]);
         }
     }
 
     static RoutDrumPatch read(DataInputStream in, boolean adsr, boolean fullEngines, boolean melodic,
-                              boolean attackCurves) throws IOException {
+                              boolean attackCurves, boolean extended, boolean physical) throws IOException {
         int sound = check(in.readUnsignedByte(), 0, RoutPercussion.SOUNDS.length - 1);
-        int last = melodic ? Engine.LOWFORM.ordinal() : fullEngines ? ENGINES.length - 1 : Engine.WT.ordinal();
+        int last = !fullEngines ? Engine.WT.ordinal() : Engine.MEDIUM.ordinal();
         Engine engine = ALL_ENGINES[check(in.readUnsignedByte(), 0, last)];
+        if (melodic && (engine == Engine.MEDIUM || engine == Engine.MEMBRANE_KICK)
+                || !melodic && (engine == Engine.LOWFORM || engine == Engine.SCANNED)
+                || engine == Engine.MEMBRANE_KICK && sound != RoutPercussion.Sound.KICK.ordinal()) {
+            throw new IOException("Invalid drum patch engine or category");
+        }
         if (!adsr) {
             int tune = check(in.readShort(), -24, 24);
             int attack = check(in.readShort(), 1, 100);
             int decay = check(in.readShort(), 18, 2400);
             int cutoff = check(in.readShort(), 200, 20000);
-            return new RoutDrumPatch(sound, engine, tune, attack, decay, cutoff, readParams(in, engine.parameters, engine.pages != null));
+            return new RoutDrumPatch(sound, engine, tune, attack, decay, cutoff, readParams(in, engine, extended, physical));
         }
         boolean ampAdsr = in.readBoolean();
         int[] shape = new int[SHAPE.length];
         int fields = attackCurves ? SHAPE.length : LEGACY_SHAPE_FIELDS;
         for (int i = 0; i < fields; i++) shape[i] = check(in.readShort(), SHAPE[i].min, SHAPE[i].max);
         if (shape[PEAK] > 0 && shape[PEAK] < 40) throw new IOException("Invalid peak cutoff");
-        return new RoutDrumPatch(sound, engine, readParams(in, engine.parameters, engine.pages != null), shape, ampAdsr);
+        return new RoutDrumPatch(sound, engine, readParams(in, engine, extended, physical), shape, ampAdsr);
     }
 
-    private static int[] readParams(DataInputStream in, Parameter[] parameters, boolean wide) throws IOException {
+    private static int[] readParams(DataInputStream in, Engine engine, boolean extended, boolean physical) throws IOException {
+        Parameter[] parameters = engine.parameters;
         int[] values = new int[parameters.length];
-        for (int i = 0; i < values.length; i++) {
-            values[i] = check(wide ? in.readInt() : in.readShort(), parameters[i].min, parameters[i].max);
+        int count = storedToneCount(engine, extended, physical);
+        if (!physical && physicalEngine(engine)) {
+            for (int i = count; i < values.length; i++) {
+                values[i] = engine.pages.parameter(engine.pages.first + i).initial;
+            }
+        }
+        for (int i = 0; i < count; i++) {
+            values[i] = check(engine.pages != null ? in.readInt() : in.readShort(), parameters[i].min, parameters[i].max);
         }
         return values;
     }
@@ -340,6 +452,18 @@ final class RoutDrumPatch {
             edited[field] = value;
         }
         return withTone(edited);
+    }
+
+    RoutDrumPatch applyToneEdits(RoutDrumPatch before, RoutDrumPatch after, int touchedField) {
+        int[] edited = tone;
+        for (int i = 0; i < tone.length; i++) {
+            int value = after.tone[i];
+            if (tone[i] != value && (i == touchedField || before.tone[i] != value)) {
+                if (edited == tone) edited = tone.clone();
+                edited[i] = value;
+            }
+        }
+        return edited == tone ? this : withTone(edited);
     }
 
     RoutDrumPatch randomizePage(boolean enginePage, int[] visible, java.util.Random random) {

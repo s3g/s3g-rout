@@ -5,6 +5,10 @@ const pair = byId("pair");
 const code = byId("code");
 const library = byId("library");
 const selection = byId("selection");
+const sampleSelection = byId("sample-selection");
+const sampleFolder = byId("sample-folder");
+const fileInputs = [selection, sampleSelection, sampleFolder];
+byId("folder-choice").hidden = !("webkitdirectory" in sampleFolder);
 const send = byId("send");
 const progress = byId("progress");
 const storageKey = "rout-transfer-token";
@@ -52,11 +56,21 @@ async function download(id, name) {
     const path = await request("/download", "POST", { "X-ROUT-File": id });
     const link = document.createElement("a");
     link.href = path;
-    link.download = name;
+    link.download = name.split("/").pop();
     document.body.append(link);
     link.click();
     link.remove();
   } catch (error) { message(error.message); }
+}
+
+async function loadSample(file, button) {
+  button.disabled = true;
+  try {
+    message("Loading " + file.name + "…");
+    const loaded = await request("/load-sample", "POST", { "X-ROUT-File": file.id });
+    message("Loaded " + loaded);
+  } catch (error) { message(error.message); }
+  finally { button.disabled = false; }
 }
 
 function displayList(list, files, emptyMessage) {
@@ -80,13 +94,24 @@ function displayList(list, files, emptyMessage) {
     button.textContent = "Download";
     button.setAttribute("aria-label", "Download " + file.name);
     button.addEventListener("click", () => download(file.id, file.name));
-    row.append(title, button);
+    const actions = document.createElement("div");
+    actions.className = "actions";
+    if (file.group === "S") {
+      const load = document.createElement("button");
+      load.type = "button";
+      load.textContent = "Load";
+      load.setAttribute("aria-label", "Load " + file.name + " in the active Sample bank");
+      load.addEventListener("click", () => loadSample(file, load));
+      actions.append(load);
+    }
+    actions.append(button);
+    row.append(title, actions);
     list.append(row);
   }
 }
 
 function updateSend() {
-  selection.disabled = sending || !linked;
+  for (const input of fileInputs) input.disabled = sending || !linked;
   send.disabled = sending || !linked || !queue.length;
 }
 
@@ -94,14 +119,15 @@ async function refresh() {
   const [writable, ...rows] = (await request("/files")).split("\n");
   linked = writable === "1";
   byId("folder").textContent = linked
-    ? "Send .routproject backups and WAV or MP4 recordings."
+    ? "Sample uploads go to the Samples folder. Folder uploads keep their WAV subfolders."
     : "Choose a ROUT folder on the Thor to receive files.";
   const files = rows.map(row => {
     const [id, bytes] = row.split("\t");
     return { id, bytes: Number(bytes), group: id[0], name: decodeURIComponent(id.slice(2)) };
   });
   displayList(byId("projects"), files.filter(file => file.group === "P"), "No saved projects");
-  displayList(byId("takes"), files.filter(file => file.group !== "P"), "No finished recordings");
+  displayList(byId("takes"), files.filter(file => file.group === "R" || file.group === "T"), "No finished recordings");
+  displayList(byId("samples"), files.filter(file => file.group === "S"), "No shared samples");
   updateSend();
 }
 
@@ -123,20 +149,28 @@ byId("refresh").addEventListener("click", async () => {
   catch (error) { message(error.message); }
 });
 
-selection.addEventListener("change", () => {
-  queue = Array.from(selection.files, file => ({
-    file,
-    id: Array.from(crypto.getRandomValues(new Uint8Array(16)), n => n.toString(16).padStart(2, "0")).join("")
-  }));
-  updateSend();
-});
+for (const input of fileInputs) {
+  input.addEventListener("change", () => {
+    for (const other of fileInputs) if (other !== input) other.value = "";
+    const samples = input !== selection;
+    const files = Array.from(input.files);
+    queue = files.filter(file => !samples || /\.wav$/i.test(file.name)).map(file => ({
+      file,
+      path: samples ? file.webkitRelativePath || file.name : "",
+      id: Array.from(crypto.getRandomValues(new Uint8Array(16)), n => n.toString(16).padStart(2, "0")).join("")
+    }));
+    message(samples && files.length && !queue.length ? "Choose a folder with WAV files." : "");
+    updateSend();
+  });
+}
 
 function upload(item) {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     xhr.open("POST", "/upload");
     xhr.setRequestHeader("X-ROUT-Token", token);
-    xhr.setRequestHeader("X-ROUT-Name", encodeURIComponent(item.file.name));
+    if (item.path) xhr.setRequestHeader("X-ROUT-Sample-Path", encodeURIComponent(item.path));
+    else xhr.setRequestHeader("X-ROUT-Name", encodeURIComponent(item.file.name));
     xhr.setRequestHeader("X-ROUT-Upload", item.id);
     xhr.upload.onprogress = event => { if (event.lengthComputable) progress.value = event.loaded / event.total; };
     xhr.onload = () => {
@@ -160,11 +194,11 @@ byId("upload").addEventListener("submit", async event => {
     while (queue.length) {
       const next = queue[0];
       progress.value = 0;
-      message("Sending " + next.file.name + " (" + (count - queue.length + 1) + " of " + count + ")");
+      message("Sending " + (next.path || next.file.name) + " (" + (count - queue.length + 1) + " of " + count + ")");
       saved = await upload(next);
       queue.shift();
     }
-    selection.value = "";
+    for (const input of fileInputs) input.value = "";
     await refresh();
     message(count === 1 ? "Received by ROUT · " + saved : "Received by ROUT · " + count + " files");
   } catch (error) {

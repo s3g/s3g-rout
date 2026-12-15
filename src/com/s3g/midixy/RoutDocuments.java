@@ -24,7 +24,7 @@ import static android.provider.DocumentsContract.Document.MIME_TYPE_DIR;
 /** Backup destination in the Documents tree granted through Android Files. */
 final class RoutDocuments {
     static final String NAME = "s3g ROUT";
-    private static final String RECORDINGS = "Recordings";
+    private static final String RECORDINGS = "Recordings", SAMPLES = "Samples";
     static final Uri DOCUMENTS = DocumentsContract.buildDocumentUri(
             "com.android.externalstorage.documents", "primary:Documents");
 
@@ -47,11 +47,16 @@ final class RoutDocuments {
             if (NAME.equals(details.getString(0))) return new RoutDocuments(resolver, parent);
         }
         RoutDocuments parentFolder = new RoutDocuments(resolver, parent);
-        return new RoutDocuments(resolver, parentFolder.directory(NAME, true));
+        return new RoutDocuments(resolver, parentFolder.directory(parent, NAME, true));
     }
 
-    private Uri directory(String name, boolean create) throws IOException {
-        try (Cursor entries = children(root)) {
+    static RoutDocuments viewTree(ContentResolver resolver, Uri tree) {
+        return new RoutDocuments(resolver, DocumentsContract.buildDocumentUriUsingTree(tree,
+                DocumentsContract.getTreeDocumentId(tree)));
+    }
+
+    private Uri directory(Uri parent, String name, boolean create) throws IOException {
+        try (Cursor entries = children(parent)) {
             while (entries.moveToNext()) {
                 if (name.equals(entries.getString(1)) && MIME_TYPE_DIR.equals(entries.getString(2))) {
                     return child(entries.getString(0));
@@ -59,7 +64,7 @@ final class RoutDocuments {
             }
         }
         if (!create) return null;
-        Uri folder = DocumentsContract.createDocument(resolver, root, MIME_TYPE_DIR, name);
+        Uri folder = DocumentsContract.createDocument(resolver, parent, MIME_TYPE_DIR, name);
         if (folder == null) throw new IOException("Cannot create " + name);
         return child(DocumentsContract.getDocumentId(folder));
     }
@@ -68,11 +73,15 @@ final class RoutDocuments {
         final Uri uri;
         final String name;
         final long bytes;
+        final boolean directory;
 
-        Entry(Uri uri, String name, long bytes) {
+        Entry(Uri uri, String name, long bytes) { this(uri, name, bytes, false); }
+
+        Entry(Uri uri, String name, long bytes, boolean directory) {
             this.uri = uri;
             this.name = name;
             this.bytes = bytes;
+            this.directory = directory;
         }
     }
 
@@ -91,7 +100,7 @@ final class RoutDocuments {
     }
 
     List<Entry> list(boolean videos) throws IOException {
-        Uri location = videos ? directory(RECORDINGS, false) : root;
+        Uri location = videos ? directory(root, RECORDINGS, false) : root;
         List<Entry> files = new ArrayList<>();
         if (location == null) return files;
         try (Cursor entries = children(location)) {
@@ -106,6 +115,55 @@ final class RoutDocuments {
         return files;
     }
 
+    RoutDocuments samples() throws IOException {
+        Uri location = directory(root, SAMPLES, false);
+        return location == null ? null : new RoutDocuments(resolver, location);
+    }
+
+    RoutDocuments browse(Entry folder) { return new RoutDocuments(resolver, folder.uri); }
+
+    List<Entry> browseSamples() throws IOException {
+        ArrayList<Entry> result = new ArrayList<>();
+        try (Cursor entries = children(root)) {
+            while (entries.moveToNext()) {
+                String name = entries.getString(1);
+                boolean directory = MIME_TYPE_DIR.equals(entries.getString(2));
+                if (name == null || !directory && !RoutWebShare.isWav(name)) continue;
+                result.add(new Entry(child(entries.getString(0)), name,
+                        entries.isNull(3) ? -1 : entries.getLong(3), directory));
+            }
+        }
+        result.sort((a, b) -> a.directory == b.directory ? a.name.compareToIgnoreCase(b.name) : a.directory ? -1 : 1);
+        return result;
+    }
+
+    List<Entry> sharedSamples() throws IOException {
+        ArrayList<Entry> result = new ArrayList<>();
+        RoutDocuments samples = samples();
+        if (samples != null) samples.collectSamples(result, "", 0);
+        return result;
+    }
+
+    private void collectSamples(List<Entry> result, String prefix, int depth) throws IOException {
+        for (Entry entry : browseSamples()) {
+            String path = prefix + entry.name;
+            if (entry.directory && depth < 7) browse(entry).collectSamples(result, path + "/", depth + 1);
+            else if (!entry.directory) result.add(new Entry(entry.uri, path, entry.bytes));
+        }
+    }
+
+    String receiveSample(String path, long length, InputStream input) throws IOException {
+        if (!RoutWebShare.validSamplePath(path)) throw new IOException("Invalid sample path");
+        Uri parent = directory(root, SAMPLES, true);
+        String[] parts = path.split("/");
+        StringBuilder saved = new StringBuilder();
+        for (int i = 0; i < parts.length - 1; i++) {
+            parent = directory(parent, parts[i], true);
+            saved.append(parts[i]).append('/');
+        }
+        return saved.append(receiveAt(parent, parts[parts.length - 1], length, input, "audio/wav")).toString();
+    }
+
     void writeBackup(File source, String name) throws IOException {
         try (FileInputStream input = new FileInputStream(source)) {
             receive(name, source.length(), input, false);
@@ -113,9 +171,14 @@ final class RoutDocuments {
     }
 
     String receive(String name, long length, InputStream input, boolean recording) throws IOException {
-        Uri destination = recording ? directory(RECORDINGS, true) : root;
+        Uri destination = recording ? directory(root, RECORDINGS, true) : root;
         String mime = !recording ? "application/octet-stream"
                 : name.toLowerCase(Locale.ROOT).endsWith(".wav") ? "audio/wav" : "video/mp4";
+        return receiveAt(destination, name, length, input, mime);
+    }
+
+    private String receiveAt(Uri destination, String name, long length, InputStream input, String mime)
+            throws IOException {
         Uri partial = DocumentsContract.createDocument(resolver, destination,
                 mime, ".rout-" + UUID.randomUUID() + ".partial");
         if (partial == null) throw new IOException("Cannot create the file");

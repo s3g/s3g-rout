@@ -18,6 +18,7 @@
         <a href="lanes.html" aria-current="page">Lanes</a>
         <a href="groups.html">Groups</a>
         <a href="perc.html">PERC</a>
+        <a href="sample.html">SAMPLE</a>
         <a href="synth.html">SYNTH</a>
         <a href="midi.html">MIDI</a>
         <a href="projects.html">Projects</a>
@@ -69,10 +70,18 @@
         <ol>
           <li>In <strong>LANES</strong>, select a recorded lane. Choose <strong>CONTROLS</strong> in the footer and turn capture on.</li>
           <li>On <strong>SCALE / ROTATE</strong>, drag a Scale or Angle slider. You can also pinch and twist on the Field to record both together.</li>
-          <li>On <strong>XY</strong>, drag the X or Y slider to record a position offset, or use a three-finger drag on the Field.</li>
+          <li>On <strong>XY</strong>, use the X and Y sliders to shift the path horizontally and vertically.
+          With Controls capture armed, the sliders record that movement. You can also record XY with a
+          three-finger drag on the Field. The RATE slider changes the speed of the recorded motion.</li>
           <li>Lift to end the first recording pass and set its loop duration. Later passes overdub the controls you touch at the current playhead. Other controls keep their recorded movement.</li>
         </ol>
         <p>Each automation tab has its own <strong>PLAY / PAUSE</strong>, <strong>CLEAR</strong>, rate, and direction. Pausing a loop holds its playhead. Overdubbing a paused loop writes from that held position and leaves it paused. With capture off, moving an automated slider pauses its track so you can edit the base value.</p>
+        <figure class="screen screen-native">
+          <a class="figure-link" href="images/lanes-xy.png">
+            <img src="images/lanes-xy.png" width="1240" height="1080" alt="Lower Lanes panel with an XY automation timeline and separate X and Y sliders for path P1." loading="lazy" decoding="async">
+          </a>
+          <figcaption>Use X and Y to move one path. Arm CONTROLS capture to record those movements into its XY loop.</figcaption>
+        </figure>
 
         <h2 id="generate">Build a path with CREATE</h2>
         <p>Open <strong>CREATE</strong> and tap one of the six path strips to pick a target.

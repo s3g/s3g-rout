@@ -239,6 +239,13 @@ final class GestureAutomation {
         second = point.second;
     }
 
+    void rewindPlaying(long time) {
+        if (!playing || take == null || recording()) return;
+        startMotion = motionPhase = 0;
+        started = time;
+        sample(time);
+    }
+
     void toggle(long time) {
         if (take == null || recording()) return;
         sample(time);

@@ -22,6 +22,7 @@ javac --release 8 -encoding UTF-8 -d "$BUILD_DIR" \
     "$APP_DIR/src/com/s3g/midixy/RoutDrumSynth.java" \
     "$APP_DIR/src/com/s3g/midixy/RoutOutputBuffer.java" \
     "$APP_DIR/src/com/s3g/midixy/RoutOutputTrim.java" \
+    "$APP_DIR/src/com/s3g/midixy/RoutHighPass.java" \
     "$APP_DIR/src/com/s3g/midixy/RoutNativeDrums.java" \
     "$APP_DIR/src/com/s3g/midixy/TonePages.java" \
     "$APP_DIR/src/com/s3g/midixy/FullFmPatch.java" \
@@ -39,22 +40,34 @@ javac --release 8 -encoding UTF-8 -d "$BUILD_DIR" \
     "$APP_DIR/src/com/s3g/midixy/RoutSynthGeometry.java" \
     "$APP_DIR/src/com/s3g/midixy/RoutVoronoi.java" \
     "$APP_DIR/src/com/s3g/midixy/LowformPatch.java" \
+    "$APP_DIR/src/com/s3g/midixy/MembraneKickPatch.java" \
+    "$APP_DIR/src/com/s3g/midixy/MediumMaterial.java" \
+    "$APP_DIR/src/com/s3g/midixy/MediumPatch.java" \
+    "$APP_DIR/src/com/s3g/midixy/RoutMedium.java" \
+    "$APP_DIR/src/com/s3g/midixy/ScannedPatch.java" \
     "$APP_DIR/src/com/s3g/midixy/RoutSynthPresets.java" \
     "$APP_DIR/src/com/s3g/midixy/RoutSynth.java" \
     "$APP_DIR/src/com/s3g/midixy/RoutSynthBankFx.java" \
     "$APP_DIR/src/com/s3g/midixy/RoutSynthVoices.java" \
     "$APP_DIR/src/com/s3g/midixy/RoutPercussion.java" \
+    "$APP_DIR/src/com/s3g/midixy/RoutSliceSample.java" \
+    "$APP_DIR/src/com/s3g/midixy/RoutWavCues.java" \
+    "$APP_DIR/src/com/s3g/midixy/RoutSampler.java" \
+    "$APP_DIR/src/com/s3g/midixy/RoutSliceVoice.java" \
+    "$APP_DIR/src/com/s3g/midixy/RoutParameterClips.java" \
     "$APP_DIR/src/com/s3g/midixy/GestureEngine.java" \
     "$APP_DIR/src/com/s3g/midixy/GestureScenes.java" \
     "$APP_DIR/src/com/s3g/midixy/RoutSceneChain.java" \
     "$APP_DIR/tests/com/s3g/midixy/GestureEngineTest.java" \
     "$APP_DIR/tests/com/s3g/midixy/GestureBankTest.java" \
     "$APP_DIR/tests/com/s3g/midixy/RoutModulationTest.java" \
-    "$APP_DIR/tests/com/s3g/midixy/RoutPercussionTest.java"
+    "$APP_DIR/tests/com/s3g/midixy/RoutPercussionTest.java" \
+    "$APP_DIR/tests/com/s3g/midixy/RoutSamplerTest.java"
 
 java -cp "$BUILD_DIR" com.s3g.midixy.GestureEngineTest
 java -cp "$BUILD_DIR" com.s3g.midixy.GestureBankTest
 java -cp "$BUILD_DIR" com.s3g.midixy.RoutModulationTest
+java -cp "$BUILD_DIR" com.s3g.midixy.RoutSamplerTest
 if [[ "$(uname -s)" == Darwin ]]; then
     jni_system=darwin
     native_library=librout_drums.dylib

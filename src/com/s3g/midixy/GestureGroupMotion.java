@@ -103,6 +103,13 @@ final class GestureGroupMotion {
         refreshPose();
     }
 
+    void rewindPlaying(long time) {
+        if (!playing() || recording()) return;
+        translation.rewindPlaying(time);
+        shape.rewindPlaying(time);
+        refreshPose();
+    }
+
     void pause(long time) {
         finish(time, false);
         if (playing()) toggle(time);

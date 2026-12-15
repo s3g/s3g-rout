@@ -8,14 +8,23 @@ struct LowformVoice {
     s3g_thru_lowform::Model model;
     std::array<s3g_thru_table::Decimator, 2> output;
 
-    void start(const int* patch, uint32_t seed, float note, int rate) {
+    static s3g_thru_lowform::Config configFrom(const int* patch) {
         using namespace s3g_thru_lowform;
         Config config;
         for (int i = 0; i < fields; ++i) {
             const float scale = i == tune || i == filter_env || i == punch ? .1f : 1.f;
             set(config, i, patch[i] * scale);
         }
-        model.reset(config, seed, rate, note);
+        return config;
+    }
+
+    void start(const int* patch, uint32_t seed, float note, int rate) {
+        model.reset(configFrom(patch), seed, rate, note);
+    }
+
+    void update(const int* patch) {
+        model.target = configFrom(patch);
+        model.smoothing = true;
     }
 
     std::array<float, 2> tick(float note, int rate) {

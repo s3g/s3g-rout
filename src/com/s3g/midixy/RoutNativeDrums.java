@@ -12,14 +12,28 @@ final class RoutNativeDrums implements AutoCloseable {
     }
 
     void strike(int slot, RoutDrumPatch patch, int seed, float frequency) {
-        patch.startFull(this, slot, seed, frequency);
+        strike(slot, patch, seed, frequency, 1);
     }
 
-    void strike(int slot, int engine, int[] tone, int seed, float frequency) {
-        strike(handle, slot, engine, tone, seed, frequency);
+    void strike(int slot, RoutDrumPatch patch, int seed, float frequency, float velocity) {
+        strike(slot, patch, seed, frequency, velocity, 0, 0);
     }
 
-    void render(int slot, float[] output, int frames) { render(handle, slot, output, frames); }
+    void strike(int slot, RoutDrumPatch patch, int seed, float frequency, float velocity,
+                float strikeX, float strikeY) {
+        patch.startFull(this, slot, seed, frequency, velocity, strikeX, strikeY);
+    }
+
+    void strike(int slot, int engine, int[] tone, int seed, float frequency, float velocity,
+                float strikeX, float strikeY) {
+        strike(handle, slot, engine, tone, seed, frequency, velocity, strikeX, strikeY);
+    }
+
+    void contact(int slot, float pressure) { contact(handle, slot, pressure); }
+
+    void update(int slot, int[] tone, float frequency) { update(handle, slot, tone, frequency); }
+
+    boolean render(int slot, float[] output, int frames) { return render(handle, slot, output, frames); }
 
     void density(int slot, float[] input, float[] gains, int frames, int amount, boolean restart) {
         density(handle, slot, input, gains, frames, amount, restart);
@@ -29,8 +43,11 @@ final class RoutNativeDrums implements AutoCloseable {
 
     private static native long create(int rate, int voices);
     private static native void destroy(long handle);
-    private static native void strike(long handle, int slot, int engine, int[] tone, int seed, float frequency);
-    private static native void render(long handle, int slot, float[] output, int frames);
+    private static native void strike(long handle, int slot, int engine, int[] tone, int seed,
+                                      float frequency, float velocity, float strikeX, float strikeY);
+    private static native void contact(long handle, int slot, float pressure);
+    private static native void update(long handle, int slot, int[] tone, float frequency);
+    private static native boolean render(long handle, int slot, float[] output, int frames);
     private static native void density(long handle, int slot, float[] input, float[] gains,
                                        int frames, int amount, boolean restart);
 }

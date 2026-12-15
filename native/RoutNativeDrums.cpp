@@ -3,6 +3,8 @@
 #include "FullReson.h"
 #include "FullTable.h"
 #include "LowformVoice.h"
+#include "MembraneKick.h"
+#include "ScannedVoice.h"
 #include "thru/thru_reson_density.h"
 
 #include <jni.h>
@@ -14,7 +16,8 @@
 namespace {
 constexpr int blockFrames = 192;
 using Model = std::variant<std::monostate, trkr::FullFmVoice, trkr::FullResonVoice,
-                            trkr::FullTableVoice, trkr::FullNoiseVoice, trkr::LowformVoice>;
+                            trkr::FullTableVoice, trkr::FullNoiseVoice, trkr::LowformVoice,
+                            rout::MembraneKick, rout::ScannedVoice>;
 struct Voice {
     Model model;
     float frequency = 0;
@@ -25,6 +28,8 @@ struct Drums {
     std::vector<s3g_thru_reson::Density> density;
     Drums(float rate, int count) : rate(rate), voices(count), density(count) {
         s3g_thru_table::Library::get();
+        rout::MembraneKick::initialize();
+        rout::ScannedVoice::initialize();
         for (auto& detector : density) detector.prepare(rate);
     }
 };
@@ -47,7 +52,8 @@ Java_com_s3g_midixy_RoutNativeDrums_destroy(JNIEnv*, jclass, jlong handle) {
 
 extern "C" JNIEXPORT void JNICALL
 Java_com_s3g_midixy_RoutNativeDrums_strike(JNIEnv* env, jclass, jlong handle, jint slot,
-                                        jint engine, jintArray tone, jint seed, jfloat frequency) {
+                                        jint engine, jintArray tone, jint seed, jfloat frequency, jfloat velocity,
+                                        jfloat strikeX, jfloat strikeY) {
     std::array<jint, s3g_thru_noise::fields> words{};
     const jsize count = env->GetArrayLength(tone);
     if (size_t(count) > words.size()) return;
@@ -62,17 +68,53 @@ Java_com_s3g_midixy_RoutNativeDrums_strike(JNIEnv* env, jclass, jlong handle, ji
         case 2: voice.model.emplace<trkr::FullTableVoice>().start(words.data(), seed); break;
         case 3: voice.model.emplace<trkr::FullNoiseVoice>().start(words.data(), seed, frequency, pool.rate); break;
         case 4: voice.model.emplace<trkr::LowformVoice>().start(words.data(), seed, frequency, pool.rate); break;
+        case 5:
+            if (count == rout::MembraneKick::FieldCount) {
+                voice.model.emplace<rout::MembraneKick>().start(
+                    words.data(), seed, frequency, velocity, pool.rate, strikeX, strikeY);
+            }
+            break;
+        case 6:
+            if (count == rout::ScannedVoice::FieldCount) {
+                voice.model.emplace<rout::ScannedVoice>().start(words.data(), seed, frequency, pool.rate);
+            }
+            break;
     }
 }
 
 extern "C" JNIEXPORT void JNICALL
+Java_com_s3g_midixy_RoutNativeDrums_contact(JNIEnv*, jclass, jlong handle, jint slot, jfloat pressure) {
+    if (auto* model = std::get_if<rout::ScannedVoice>(&drums(handle).voices[slot].model)) {
+        model->contact(pressure);
+    }
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_s3g_midixy_RoutNativeDrums_update(JNIEnv* env, jclass, jlong handle, jint slot,
+                                         jintArray tone, jfloat frequency) {
+    std::array<jint, s3g_thru_noise::fields> words{};
+    const jsize count = env->GetArrayLength(tone);
+    if (size_t(count) > words.size()) return;
+    env->GetIntArrayRegion(tone, 0, count, words.data());
+    if (env->ExceptionCheck()) return;
+    Voice& voice = drums(handle).voices[slot];
+    voice.frequency = frequency;
+    std::visit([&](auto& model) {
+        using T = std::decay_t<decltype(model)>;
+        if constexpr (!std::is_same_v<T, std::monostate> && !std::is_same_v<T, rout::MembraneKick>) {
+            model.update(words.data());
+        }
+    }, voice.model);
+}
+
+extern "C" JNIEXPORT jboolean JNICALL
 Java_com_s3g_midixy_RoutNativeDrums_render(JNIEnv* env, jclass, jlong handle, jint slot,
                                         jfloatArray output, jint frames) {
-    if (frames <= 0 || frames > blockFrames) return;
+    if (frames <= 0 || frames > blockFrames) return false;
     auto& pool = drums(handle);
     Voice& voice = pool.voices[slot];
     std::array<float, 2 * blockFrames> pcm;
-    std::visit([&](auto& model) {
+    const bool active = std::visit([&](auto& model) {
         using T = std::decay_t<decltype(model)>;
         for (int frame = 0; frame < frames; ++frame) {
             std::array<float, 2> sample {};
@@ -82,8 +124,11 @@ Java_com_s3g_midixy_RoutNativeDrums_render(JNIEnv* env, jclass, jlong handle, ji
             pcm[2 * frame] = sample[0];
             pcm[2 * frame + 1] = sample[1];
         }
+        if constexpr (std::is_same_v<T, rout::MembraneKick>) return model.active();
+        return true;
     }, voice.model);
     env->SetFloatArrayRegion(output, 0, 2 * frames, pcm.data());
+    return active;
 }
 
 

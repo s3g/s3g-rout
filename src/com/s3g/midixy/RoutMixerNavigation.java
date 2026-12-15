@@ -59,7 +59,8 @@ final class RoutMixerNavigation {
                                 RoutModulation.Parameter parameter, RoutModulationMixer mixer) {
         if (!(view instanceof RoutMixerControl)) return;
         RoutMixerControl control = (RoutMixerControl) view;
-        control.showModulation(mixer.effective(bank, synth, strip, parameter, control.basePosition()));
+        control.showModulation(mixer.effective(bank, synth, strip, parameter, control.basePosition()),
+                mixer.clipControls(bank, synth, strip, parameter));
     }
 
     void move(int horizontal, int vertical) {

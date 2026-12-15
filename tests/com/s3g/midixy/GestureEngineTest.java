@@ -74,6 +74,8 @@ final class GestureEngineTest {
         testPressureNormalization();
         testLivePathBlendAndSpatialOutput();
         testControlLoops();
+        testLaneOffsetSliders();
+        testChainPause();
         testAutomationSpeeds();
         testAutomationDirections();
         testControlOverdubs();
@@ -297,6 +299,76 @@ final class GestureEngineTest {
         engine.move(flat, 400, .8f, .6f, .5f);
         engine.end(flat, 400, true);
         check(!engine.normalizeZ(flat, 400), "flat pressure is not amplified");
+    }
+
+    private static void testChainPause() {
+        GestureEngine engine = new GestureEngine();
+        GestureEngine.Take[] scene = new GestureEngine.Take[GestureEngine.LANES];
+        scene[0] = take(1000, .3f, .7f);
+        scene[1] = take(1000, .3f, .7f);
+        engine.load(scene, 1000);
+        GestureEngine.Lane lane = engine.lanes[0];
+        engine.toggle(engine.lanes[1], 1000);
+        lane.translation.begin(1000, 0, 0);
+        engine.setLaneOffset(lane, .2f, GestureAutomation.FIRST, 1100);
+        lane.translation.finish(1200, true);
+        int mix = RoutParameterClips.mix(false, 0, RoutParameterClips.PAN);
+        engine.clips.startRecording(1000);
+        engine.clips.record(mix, 1000, 0, 10);
+        engine.clips.record(mix, 1500, 10, 60);
+        engine.clips.finishRecording(1500);
+        engine.tick(1700);
+
+        GestureEngine.PausedLoops paused = engine.pauseForChain(1700);
+        int pathPhase = lane.phase;
+        int xyPhase = lane.translation.phase;
+        int clipPhase = engine.clips.phase(1700);
+        engine.tick(2300);
+        check(!lane.playing && !lane.translation.playing && !engine.clips.running()
+                && engine.clips.phase(2300) == clipPhase, "chain pause freezes the path and automation clocks");
+        engine.resumeForChain(paused, 2300);
+        check(lane.playing && lane.translation.playing && engine.clips.running()
+                && !engine.lanes[1].playing && lane.phase == pathPhase
+                && lane.translation.phase == xyPhase && engine.clips.phase(2300) == clipPhase,
+                "chain resume restores the previous phases and only the loops that were playing");
+        engine.tick(2340);
+        check(lane.phase != pathPhase && lane.translation.phase != xyPhase && engine.clips.phase(2340) != clipPhase,
+                "path, transform and clip clocks continue after resuming");
+        engine.setLaneOffset(lane, .44f, GestureAutomation.SECOND, 2340);
+        GestureEngine.Placement placement = lane.placement;
+        GestureAutomation.Take motion = lane.translation.take;
+        engine.restartPhrase(2350);
+        check(lane.phase == 0 && lane.translation.phase == 0 && engine.clips.phase(2350) == 0,
+                "phrase rewind restarts running path, transform and clip playheads together");
+        check(lane.placement == placement && lane.translation.take == motion && !engine.lanes[1].playing
+                && engine.clips.has(mix), "phrase rewind preserves live placement, recorded automation, and paused paths");
+    }
+
+    private static void testLaneOffsetSliders() {
+        GestureEngine engine = new GestureEngine();
+        GestureEngine.Take[] scene = new GestureEngine.Take[GestureEngine.LANES];
+        scene[0] = take(1000, .3f, .7f);
+        scene[1] = take(1000, .3f, .7f);
+        engine.load(scene, 1000);
+        GestureEngine.Lane lane = engine.lanes[0];
+        engine.setLaneOffset(lane, -.12f, GestureAutomation.FIRST, 1010);
+        engine.setLaneOffset(lane, .15f, GestureAutomation.SECOND, 1020);
+        near(lane.placement.dx, -.12f, "X modifies the path placement");
+        near(lane.current.y, .65f, "Y shifts the live path");
+        near(engine.lanes[1].current.y, .5f, "X/Y leave the other path in place");
+
+        lane.translation.begin(1100, 0, 0);
+        engine.setLaneOffset(lane, .15f, GestureAutomation.FIRST, 1200);
+        lane.translation.finish(1300, true);
+        engine.tick(1400);
+        near(lane.translation.first, .27f, "recorded X is relative to the base placement");
+        near(lane.translation.second, 0, "recording X preserves Y");
+        near(lane.placement.dx, -.12f, "recorded X leaves the base placement intact");
+
+        lane.translation.toggle(1400);
+        engine.setLaneOffset(lane, -.25f, GestureAutomation.FIRST, 1400);
+        near(lane.placement.dx + lane.translation.first, -.25f, "paused automation stays included in the slider value");
+        near(lane.placement.dy, .15f, "X edits preserve the saved Y placement");
     }
 
     private static void testControlLoops() {

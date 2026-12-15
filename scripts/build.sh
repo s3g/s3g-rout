@@ -64,8 +64,11 @@ case "$VARIANT" in
                  "$APP_DIR/src/com/s3g/midixy/GestureActivity.java")
         APK_NAME=s3g-rout-thor.apk
         INCLUDE_ROUT_ICON=true
-        VERSION_CODE=48
-        VERSION_NAME=0.48
+        VERSION_CODE=49
+        VERSION_NAME=0.49
+        if [[ "$VARIANT" == thor ]]; then
+            VERSION_NAME=0.49-test.22
+        fi
         ;;
     nout)
         NOUT_REPO="${NOUT_REPO_DIR:-$APP_DIR/../s3g-nout}"
@@ -89,6 +92,11 @@ if $INCLUDE_ROUT_ICON; then
               "$APP_DIR/src/com/s3g/midixy/RoutModPatchView.java"
               "$APP_DIR/src/com/s3g/midixy/RoutMidiInput.java"
               "$APP_DIR/src/com/s3g/midixy/LowformPatch.java"
+              "$APP_DIR/src/com/s3g/midixy/MembraneKickPatch.java"
+              "$APP_DIR/src/com/s3g/midixy/MediumMaterial.java"
+              "$APP_DIR/src/com/s3g/midixy/MediumPatch.java"
+              "$APP_DIR/src/com/s3g/midixy/RoutMedium.java"
+              "$APP_DIR/src/com/s3g/midixy/ScannedPatch.java"
               "$APP_DIR/src/com/s3g/midixy/RoutSynthPresets.java"
               "$APP_DIR/src/com/s3g/midixy/RoutSynth.java"
               "$APP_DIR/src/com/s3g/midixy/RoutSynthBankFx.java"
@@ -97,6 +105,13 @@ if $INCLUDE_ROUT_ICON; then
               "$APP_DIR/src/com/s3g/midixy/RoutSynthGeometry.java"
               "$APP_DIR/src/com/s3g/midixy/RoutVoronoi.java"
               "$APP_DIR/src/com/s3g/midixy/RoutPercussion.java"
+              "$APP_DIR/src/com/s3g/midixy/RoutSliceSample.java"
+              "$APP_DIR/src/com/s3g/midixy/RoutWavCues.java"
+              "$APP_DIR/src/com/s3g/midixy/RoutSliceEditor.java"
+              "$APP_DIR/src/com/s3g/midixy/RoutSampler.java"
+              "$APP_DIR/src/com/s3g/midixy/RoutSliceVoice.java"
+              "$APP_DIR/src/com/s3g/midixy/RoutParameterClips.java"
+              "$APP_DIR/src/com/s3g/midixy/RoutClipTimeline.java"
               "$APP_DIR/src/com/s3g/midixy/RoutPercussionAudio.java"
               "$APP_DIR/src/com/s3g/midixy/RoutPercussionField.java"
               "$APP_DIR/src/com/s3g/midixy/RoutPercussionMix.java"
@@ -112,6 +127,8 @@ if $INCLUDE_ROUT_ICON; then
               "$APP_DIR/src/com/s3g/midixy/RoutDrumSynth.java"
               "$APP_DIR/src/com/s3g/midixy/RoutOutputBuffer.java"
               "$APP_DIR/src/com/s3g/midixy/RoutOutputTrim.java"
+              "$APP_DIR/src/com/s3g/midixy/RoutHighPass.java"
+              "$APP_DIR/src/com/s3g/midixy/RoutHighPassPlot.java"
               "$APP_DIR/src/com/s3g/midixy/RoutNativeDrums.java"
               "$APP_DIR/src/com/s3g/midixy/TonePages.java"
               "$APP_DIR/src/com/s3g/midixy/FullFmPatch.java"
@@ -123,6 +140,8 @@ if $INCLUDE_ROUT_ICON; then
               "$APP_DIR/src/com/s3g/midixy/RoutDrumFactory.java"
               "$APP_DIR/src/com/s3g/midixy/RoutSoundBrowser.java"
               "$APP_DIR/src/com/s3g/midixy/RoutDrumEditor.java"
+              "$APP_DIR/src/com/s3g/midixy/RoutParameterField.java"
+              "$APP_DIR/src/com/s3g/midixy/RoutFxEditor.java"
               "$APP_DIR/src/com/s3g/midixy/RoutPercussionGeometry.java"
               "$APP_DIR/src/com/s3g/midixy/RoutSceneChain.java"
               "$APP_DIR/src/com/s3g/midixy/RoutCaptureControls.java"

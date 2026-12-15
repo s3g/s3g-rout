@@ -5,12 +5,14 @@ AYN Thor. Draw and loop paths to play drums and synths on the Thor or control
 external gear over USB MIDI.
 
 ROUT has eight banks, A–H. Set each bank independently to **MIDI CC**,
-**PERC**, or **SYNTH**. You can use several banks in the same mode or mix modes
+**PERC**, **SYNTH**, or **SAMPLE**. You can use several banks in the same mode or mix modes
 in any combination. All eight banks can play together.
 
 - **MIDI CC** sends gestures through a computer or dedicated USB MIDI host to
   control an external synth, effect, or other MIDI instrument.
 - **PERC** triggers six drum sounds as paths cross their strike zones.
+- **SAMPLE** plays WAVs through six nodes. Each node can use Oneshot or Slicer,
+  with its own WAV or the bank’s shared WAV.
 - **SYNTH** plays melodic paths through pitch and rest cells or records timed notes
   from the touchscreen keyboard.
 
@@ -27,7 +29,8 @@ Download the APK and optionally donate to support the project on [itch.io](https
 <img src="docs/images/field-performance.webp" width="560" alt="Six colored paths in ROUT’s Field above the lower-screen lane controls">
 
 Draw, generate, scrub, rotate, and blend paths in Field, Rings, and Space.
-Save scenes, arrange them in chains, and record stereo WAV audio or both
+Record brush and mixer automation into clips inside scenes. Arrange scenes in
+chains, and record stereo WAV audio or both
 screens with animated controls.
 
 [Thor control map](https://s3g.github.io/s3g-rout/interface.html#displays) ·

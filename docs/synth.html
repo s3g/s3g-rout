@@ -18,6 +18,7 @@
         <a href="lanes.html">Lanes</a>
         <a href="groups.html">Groups</a>
         <a href="perc.html">PERC</a>
+        <a href="sample.html">SAMPLE</a>
         <a href="synth.html" aria-current="page">SYNTH</a>
         <a href="midi.html">MIDI</a>
         <a href="projects.html">Projects</a>
@@ -108,7 +109,7 @@
         path. Each path can use a different engine.</p>
         <figure class="screen">
           <a class="figure-link" href="images/synth-browse.png">
-            <img src="images/synth-browse.png" width="1920" height="1080" alt="SYNTH Sound Browser for B:P1 showing the FM FULL Pad category and FM Pad selected." loading="lazy" decoding="async">
+            <img src="images/synth-browse.png" width="1920" height="1080" alt="SYNTH Sound Browser for B:P1 showing the FM FULL Pad category with FM Pad and Glass FM available." loading="lazy" decoding="async">
           </a>
           <figcaption>Browse Bass or Pad sounds inside each engine. LOAD applies the selected preset to the path.</figcaption>
         </figure>
@@ -120,6 +121,7 @@
             <tr><td>NOISE FULL</td><td>Harmonic noise for breathy pads and textured low tones.</td></tr>
             <tr><td>RESON FULL</td><td>Tuned resonators for ringing or woody sounds.</td></tr>
             <tr><td>WT FULL</td><td>Wavetable basses and pads with pulse, shape, or spline changes.</td></tr>
+            <tr><td><a href="#scanned">SCANNED</a></td><td>Plucked, struck, and sustained tones from a moving virtual string.</td></tr>
           </tbody>
         </table></div>
         <p>Choose <strong>EDIT P1</strong> or the selected path’s number. In <strong>AMP ADSR</strong>,
@@ -135,13 +137,14 @@
         </figure>
         <figure class="screen">
           <a class="figure-link" href="images/synth-filter.png">
-            <img src="images/synth-filter.png" width="1920" height="1080" alt="SYNTH Filter ADSR for FM Pad with cutoff, resonance, peak cutoff, and a playback cursor." loading="lazy" decoding="async">
+            <img src="images/synth-filter.png" width="1920" height="1080" alt="SYNTH Filter ADSR with a plotted envelope and sliders for cutoff, resonance, and peak cutoff." loading="lazy" decoding="async">
           </a>
           <figcaption>FILTER ADSR plots the cutoff over the note. The cursor follows the active envelope.</figcaption>
         </figure>
         <p>The named engine tab has the synthesis parameters for the current sound. Use the arrows
         or <strong>L2/R2</strong> where the engine has multiple pages. <strong>RANDOM</strong> changes the page you are
-        editing. <strong>SAVE</strong> adds the sound to the SYNTH preset library. While a path is
+        editing. Double-tap a slider to restore its default, or press <strong>Y</strong> to reset
+        the selected field. <strong>SAVE</strong> adds the sound to the SYNTH preset library. While a path is
         playing, you can edit its envelopes and hear the changes on the held note. See the
         <a href="perc.html#edit">shared sound-editor controls</a>.</p>
 
@@ -151,6 +154,35 @@
           </a>
           <figcaption>Use the page arrows to reach the rest of the FM FULL parameters.</figcaption>
         </figure>
+
+        <p>Open <strong>CONTROL CLIP</strong> in the sound editor to record engine or envelope changes.
+        Continuous engine controls can shape held notes during playback. <a href="projects.html#clips">Record automation clips</a></p>
+
+        <h3 id="scanned">Scanned</h3>
+        <p>Load a Scanned preset on a SYNTH path. Each active path has its own virtual string,
+        tuned by the notes it plays. <strong>MOD</strong> switches between two models.</p>
+        <div class="table-scroll"><table>
+          <thead><tr><th scope="col">Model</th><th scope="col">What it controls</th></tr></thead>
+          <tbody>
+            <tr><td>SCAN</td><td>Reads the changing shape of a simulated string at the played pitch.
+              On BODY, <strong>RATE</strong> changes the speed of its motion and <strong>DAMP</strong>
+              adds resistance. <strong>BODY</strong> chooses a mass and tension profile.
+              <strong>MASS</strong> and <strong>TENS</strong> change uneven profiles, and
+              <strong>ANCH</strong> pulls the string toward rest. <strong>FRZ</strong> on EXCITE
+              holds the current shape and hides the movement controls.</td></tr>
+            <tr><td>STRING</td><td>Uses a tuned feedback delay in the Karplus–Strong style.
+              On BODY, <strong>DAMP</strong> darkens each round trip, <strong>DEC</strong> sets
+              the feedback decay and <strong>DISP</strong> spreads the partials for a stiffer wire sound.</td></tr>
+          </tbody>
+        </table></div>
+        <p>On <strong>EXCITE</strong>, <strong>EXC</strong> selects pluck, strike, or noise.
+        <strong>PICK</strong> sets the position for pluck and strike, and <strong>HIT</strong> sets
+        the initial strength. These settings apply at the start of the next note. While a note is
+        held, <strong>BRIT</strong> changes the tone, <strong>DRIV</strong> keeps the string moving, and
+        <strong>TCH</strong> uses touch or recorded contact size to add drive. The amp and filter ADSRs
+        still shape the note and its release.</p>
+        <p>Try <strong>Scanned Drift</strong> for evolving motion, <strong>Wound String</strong> for
+        a pluck, or <strong>Brittle Wire</strong> to hear dispersion.</p>
 
         <h2 id="mix-and-fx">Mix paths and effects</h2>
         <p><strong>SYNTH → MIX</strong> has a level fader, pan, mute, and solo for each path plus a
@@ -179,17 +211,19 @@
         <h3 id="effects">Effect controls</h3>
         <figure class="screen screen-native">
           <a class="figure-link" href="images/synth-fx.png">
-            <img src="images/synth-fx.png" width="1240" height="1080" alt="Lower SYNTH FX page with Drive, Ensemble, Delay, Reverb, and Output." loading="lazy" decoding="async">
+            <img src="images/synth-fx.png" width="1240" height="1080" alt="Lower SYNTH FX page with five processor buttons and Output on the next row." loading="lazy" decoding="async">
           </a>
-          <figcaption>Use the lower FX row to open a processor or the output settings.</figcaption>
+          <figcaption>The FX row opens the processors. OUTPUT sits on the row below.</figcaption>
         </figure>
         <p>Under <strong>FX</strong>, shape the bank with <strong>DRIVE</strong> and choose soft clipping
         or folding. For <strong>ENSEMBLE</strong>, raise a path’s send, then adjust the return, rate,
-        depth, and width. Open <strong>OUTPUT</strong> for bank level, <strong>MAIN</strong>, and the
+        depth, and width. The FX parameters use the
+        <a href="perc.html#effects">same adjustment and reset controls</a> as PERC.
+        <a href="perc.html#high-pass">High Pass</a> filters the final stereo mix. Open <strong>OUTPUT</strong> for bank level, <strong>MAIN</strong>, and the
         <a href="interface.html#audio-buffer">shared audio buffer</a>.</p>
         <figure class="screen">
           <a class="figure-link" href="images/synth-fx-detail.png">
-            <img src="images/synth-fx-detail.png" width="1920" height="1080" alt="SYNTH Bank B Ensemble editor with return, rate, depth, and width sliders." loading="lazy" decoding="async">
+            <img src="images/synth-fx-detail.png" width="1920" height="1080" alt="SYNTH Bank A Ensemble editor with boxed return, rate, depth, and width sliders and the Reset button." loading="lazy" decoding="async">
           </a>
           <figcaption>ENSEMBLE shapes the bank’s stereo return. Set the amount from each path on SENDS.</figcaption>
         </figure>
@@ -206,7 +240,7 @@
         <a href="midi.html#note-banks">MIDI note output</a>.</p>
 
         <nav class="chapter-nav" aria-label="Adjacent chapters">
-          <a href="perc.html" rel="prev">← PERC</a>
+          <a href="sample.html" rel="prev">← SAMPLE</a>
           <a href="midi.html" rel="next">MIDI →</a>
         </nav>
       </main>
@@ -218,6 +252,7 @@
           <li><a href="#keys">Record KEYS</a></li>
           <li><a href="#timing">Timing and SPACE</a></li>
           <li><a href="#sounds">Sounds and envelopes</a></li>
+          <li><a href="#scanned">Scanned</a></li>
           <li><a href="#mix-and-fx">Mix and effects</a></li>
           <li><a href="#output">Output and MIDI</a></li>
         </ul>

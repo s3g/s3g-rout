@@ -26,6 +26,7 @@ final class RoutSoundBrowser extends LinearLayout {
         RoutDrumPatch.Engine.FM_FULL, RoutDrumPatch.Engine.FM,
         RoutDrumPatch.Engine.NOISE_FULL, RoutDrumPatch.Engine.NOISE,
         RoutDrumPatch.Engine.RESON_FULL, RoutDrumPatch.Engine.RESON,
+        RoutDrumPatch.Engine.MEMBRANE_KICK, RoutDrumPatch.Engine.MEDIUM,
         RoutDrumPatch.Engine.WT_FULL, RoutDrumPatch.Engine.WT
     };
     private final GestureActivity owner;
@@ -39,7 +40,7 @@ final class RoutSoundBrowser extends LinearLayout {
     private List<RoutDrumPresets.Preset> users = Collections.emptyList();
     private int engine, engineFocus = -1, selected, first;
     private boolean keepSettings, auto, reading;
-    private final Button enginePicker, up, down, audition, autoButton, load;
+    private final Button enginePicker, up, down, audition, autoButton, load, loadAll;
     private final Button[] engineButtons, categoryButtons;
     private final TextView[] rows = new TextView[VISIBLE_ROWS], details = new TextView[VISIBLE_ROWS];
     private final LinearLayout[] presetRows = new LinearLayout[VISIBLE_ROWS];
@@ -62,15 +63,21 @@ final class RoutSoundBrowser extends LinearLayout {
         RoutDrumPatch display = current == null ? RoutSynthPresets.DEFAULT : current;
         for (int i = 0; i < engines.length; i++) {
             if (engines[i] == display.engine) engine = i;
-            categories[i] = display.sound;
+            if (engines[i] == RoutDrumPatch.Engine.MEMBRANE_KICK) {
+                categories[i] = RoutPercussion.Sound.KICK.ordinal();
+            } else if (engines[i] == RoutDrumPatch.Engine.MEDIUM) {
+                categories[i] = RoutPercussion.Sound.TOM.ordinal();
+            } else {
+                categories[i] = display.sound;
+            }
         }
         setOrientation(VERTICAL);
         setBackgroundColor(BACK);
-        setPadding(dp(18), dp(10), dp(18), dp(10));
+        setPadding(dp(18), dp(8), dp(18), dp(8));
         setClickable(true);
         setFocusableInTouchMode(true);
         setDefaultFocusHighlightEnabled(false);
-        addView(text("SOUND BROWSER  ·  " + address, 12, DIM), new LayoutParams(-1, dp(20)));
+        owner.addEditorHeader(this, "SOUND BROWSER  ·  " + address, this::back);
         enginePicker = button(this, "", -1, dp(44), 0, this::toggleEnginePicker);
         enginePicker.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
         enginePicker.setPaddingRelative(dp(12), 0, dp(12), 0);
@@ -124,7 +131,7 @@ final class RoutSoundBrowser extends LinearLayout {
         addView(engineChoices, new LayoutParams(-1, 0, 1));
         engineChoices.addView(text("SYNTH", 12, DIM), new LayoutParams(-1, dp(26)));
         for (int row = 0; row < engineRows; row++) {
-            LinearLayout choices = horizontal(engineChoices, dp(46));
+            LinearLayout choices = horizontal(engineChoices, dp(42));
             for (int column = 0; column < 2; column++) {
                 int option = column * engineRows + row;
                 if (option >= engines.length) {
@@ -144,9 +151,9 @@ final class RoutSoundBrowser extends LinearLayout {
         LinearLayout footer = horizontal(this, dp(44));
         audition = button(footer, "Audition", 0, -1, 1, this::preview);
         autoButton = button(footer, "", 0, -1, 1, this::toggleAuto);
-        button(footer, "Cancel", 0, -1, 1, this::back);
         load = button(footer, "Load", 0, -1, 1, this::load);
         PanelStyle.menuButton(load, true, true);
+        loadAll = button(footer, "Load all 6", 0, -1, 1, this::loadAllNodes);
         refreshOptions();
     }
 
@@ -188,6 +195,10 @@ final class RoutSoundBrowser extends LinearLayout {
     }
 
     private int category() { return categories[engine]; }
+    private boolean medium() { return engines[engine] == RoutDrumPatch.Engine.MEDIUM; }
+    private boolean fixedCategory() {
+        return medium() || engines[engine] == RoutDrumPatch.Engine.MEMBRANE_KICK;
+    }
     private boolean choosingEngine() { return engineFocus >= 0; }
     private int lastScroll() { return Math.max(0, options.size() - VISIBLE_ROWS); }
 
@@ -199,15 +210,18 @@ final class RoutSoundBrowser extends LinearLayout {
         audition.setVisibility(picker ? INVISIBLE : VISIBLE);
         autoButton.setVisibility(picker ? INVISIBLE : VISIBLE);
         load.setVisibility(picker ? INVISIBLE : VISIBLE);
+        loadAll.setVisibility(medium() && !picker ? VISIBLE : GONE);
         autoButton.setText(auto ? "Auto on" : "Auto off");
         PanelStyle.action(autoButton, auto ? PanelStyle.ACTIVE_PANEL : PANEL, auto ? ACCENT : TEXT);
-        help.setText(picker ? "D-pad selects  ·  A chooses  ·  B goes back" : "X auditions  ·  Y toggles auto");
+        help.setText(picker ? "D-pad selects  ·  A chooses  ·  B goes back"
+                : "X auditions  ·  Y toggles auto" + (medium() ? "  ·  R2 loads all 6" : ""));
         for (int i = 0; i < engineButtons.length; i++) {
             PanelStyle.action(engineButtons[i], engineFocus == i ? PanelStyle.ACTIVE_PANEL : BACK,
                     i == engine ? ACCENT : TEXT);
             engineButtons[i].setSelected(i == engineFocus);
         }
         for (int i = 0; i < categoryButtons.length; i++) {
+            categoryButtons[i].setVisibility(fixedCategory() && i != category() ? GONE : VISIBLE);
             PanelStyle.tab(categoryButtons[i], i == category(), ACCENT);
         }
 
@@ -221,7 +235,7 @@ final class RoutSoundBrowser extends LinearLayout {
             if (position >= end) continue;
             RoutDrumPresets.Preset preset = options.get(position);
             boolean active = position == selected;
-            boolean defaults = !melodic && position == (keepSettings ? 1 : 0);
+            boolean defaults = !melodic && !fixedCategory() && position == (keepSettings ? 1 : 0);
             rows[i].setText(preset == null ? "KEEP SETTINGS" : defaults ? "Default" : preset.name);
             details[i].setText(preset == null ? melodic ? "Stored path sound" : "Stored node parameters"
                     : defaults ? "Factory settings"
@@ -254,7 +268,7 @@ final class RoutSoundBrowser extends LinearLayout {
     }
 
     private void selectCategory(int category) {
-        if (category == category()) return;
+        if (fixedCategory() || category == category()) return;
         categories[engine] = category;
         browseNewFilter();
     }
@@ -271,17 +285,24 @@ final class RoutSoundBrowser extends LinearLayout {
         render();
     }
 
-    private void preview() {
+    private RoutDrumPatch selectedPatch() {
         RoutDrumPresets.Preset preset = options.get(selected);
-        RoutDrumPatch patch = preset == null ? current : preset.patch;
+        return preset == null ? current : preset.patch;
+    }
+
+    private void preview() {
+        RoutDrumPatch patch = selectedPatch();
         if (melodic) owner.previewSynthPatch(patch, category());
         else owner.previewDrumPatch(patch);
     }
 
     private void load() {
-        RoutDrumPresets.Preset preset = options.get(selected);
-        if (melodic) owner.loadSynthBrowser(pad, preset);
-        else owner.loadDrumBrowser(pad, preset == null ? current : preset.patch);
+        if (melodic) owner.loadSynthBrowser(pad, options.get(selected));
+        else owner.loadDrumBrowser(pad, selectedPatch());
+    }
+
+    private void loadAllNodes() {
+        if (!choosingEngine() && medium()) owner.loadMediumBank(selectedPatch());
     }
 
     private void toggleAuto() {
@@ -331,6 +352,10 @@ final class RoutSoundBrowser extends LinearLayout {
                         render();
                     } else chooseEngine(Math.floorMod(engine + step, engines.length));
                 }
+                return true;
+            case KeyEvent.KEYCODE_BUTTON_R2:
+                if (!medium() || choosingEngine()) return false;
+                if (firstPress) loadAllNodes();
                 return true;
             case KeyEvent.KEYCODE_BUTTON_A:
             case KeyEvent.KEYCODE_DPAD_CENTER:

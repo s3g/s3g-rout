@@ -30,11 +30,13 @@ final class RoutSceneLibrary {
     static final String PROJECT_EXTENSION = ".routproject";
     static final int MAX_NAME = 72;
     private static final String SCENE_EXTENSION = ".routscene";
+    private static final String SAMPLE_PRESET_EXTENSION = ".routsample";
     private static final String CHAIN_EXTENSION = ".routchain";
     private static final int PROJECT_MAGIC = 0x5254504a; // RTPJ
     private static final int PROJECT_VERSION = 3;
     private static final int WORKING_MAGIC = 0x52545731; // RTW1
-    private final File files, library;
+    private final File files, library, samplePresets;
+    final RoutSliceSample.Store sliceSamples;
     private boolean initialized;
 
     static final class Entry {
@@ -70,6 +72,8 @@ final class RoutSceneLibrary {
     RoutSceneLibrary(File files) {
         this.files = files;
         library = new File(files, "scenes");
+        samplePresets = new File(files, "sample-presets");
+        sliceSamples = new RoutSliceSample.Store(new File(files, "slice-samples"));
     }
 
     static final class Working {
@@ -99,7 +103,7 @@ final class RoutSceneLibrary {
                     // The source scene may have been removed since this checkpoint.
                 }
             }
-            return new Working(GestureScenes.read(in), entry,
+            return new Working(GestureScenes.read(in, sliceSamples), entry,
                     path >= 0 && path < GestureEngine.LANES ? path : -1,
                     node >= 0 && node < RoutPercussion.PADS ? node : -1);
         } catch (java.io.FileNotFoundException missing) {
@@ -162,7 +166,40 @@ final class RoutSceneLibrary {
     GestureScenes.Scene read(Entry entry) throws IOException {
         try (DataInputStream in = open(entry.file)) {
             validateName(in.readUTF());
-            return GestureScenes.read(in);
+            return GestureScenes.read(in, sliceSamples);
+        }
+    }
+
+    List<Entry> listSamplePresets() throws IOException {
+        ensureDirectory(samplePresets);
+        List<Entry> entries = new ArrayList<>();
+        listDirectory(samplePresets, entries, SAMPLE_PRESET_EXTENSION, false);
+        entries.sort((a, b) -> String.CASE_INSENSITIVE_ORDER.compare(a.name, b.name));
+        return entries;
+    }
+
+    Entry saveSamplePreset(String requested, RoutSampler.Preset preset) throws IOException {
+        String name = availableName(validateName(requested), names(listSamplePresets(), null));
+        Entry entry = new Entry(new File(samplePresets, UUID.randomUUID() + SAMPLE_PRESET_EXTENSION), name);
+        AtomicFile atomic = new AtomicFile(entry.file);
+        FileOutputStream stream = atomic.startWrite();
+        try {
+            DataOutputStream out = new DataOutputStream(new BufferedOutputStream(stream));
+            out.writeUTF(entry.name);
+            preset.write(out);
+            out.flush();
+            atomic.finishWrite(stream);
+        } catch (IOException | RuntimeException error) {
+            atomic.failWrite(stream);
+            throw error;
+        }
+        return entry;
+    }
+
+    RoutSampler.Preset readSamplePreset(Entry entry) throws IOException {
+        try (DataInputStream in = open(entry.file)) {
+            validateName(in.readUTF());
+            return RoutSampler.Preset.read(in, sliceSamples);
         }
     }
 
@@ -189,12 +226,23 @@ final class RoutSceneLibrary {
         }
     }
 
+    Entry findScene(String fileName) throws IOException {
+        for (Entry entry : list()) {
+            if (entry.file.getName().equals(fileName)) return entry;
+        }
+        throw new IOException("Missing scene");
+    }
+
     List<GestureScenes.Scene> prepareChain(RoutSceneChain chain) throws IOException {
         Map<String, Entry> available = new HashMap<>();
         for (Entry entry : list()) available.put(entry.file.getName(), entry);
         Map<String, GestureScenes.Scene> loaded = new HashMap<>();
         List<GestureScenes.Scene> result = new ArrayList<>(chain.steps.size());
         for (RoutSceneChain.Step step : chain.steps) {
+            if (step.isRest()) {
+                result.add(null);
+                continue;
+            }
             Entry entry = available.get(step.scene);
             if (entry == null) throw new IOException("Missing scene " + step.label);
             GestureScenes.Scene scene = loaded.get(step.scene);
@@ -212,6 +260,7 @@ final class RoutSceneLibrary {
         List<Entry> entries = list();
         List<Entry> chains = listChains();
         int version = !midiLearn.isEmpty() ? PROJECT_VERSION : chains.isEmpty() ? 1 : 2;
+        RoutSliceSample.Portable portable = sliceSamples.portable();
         try (ZipOutputStream zip = new ZipOutputStream(new BufferedOutputStream(new FileOutputStream(target)))) {
             DataOutputStream out = new DataOutputStream(zip);
             zip.putNextEntry(new ZipEntry("project.bin"));
@@ -225,14 +274,14 @@ final class RoutSceneLibrary {
             if (version >= 3) RoutModulation.writeMappings(out, midiLearn, true);
             zip.closeEntry();
             zip.putNextEntry(new ZipEntry("working.rout"));
-            GestureScenes.write(out, working);
+            GestureScenes.write(out, working, portable);
             zip.closeEntry();
             for (int i = 0; i < entries.size(); i++) {
                 Entry entry = entries.get(i);
                 zip.putNextEntry(new ZipEntry(scenePath(i)));
                 if (version >= 2) out.writeUTF(entry.file.getName());
                 out.writeUTF(entry.name);
-                GestureScenes.write(out, read(entry));
+                GestureScenes.write(out, read(entry), portable);
                 zip.closeEntry();
             }
             for (int i = 0; i < chains.size(); i++) {
@@ -273,13 +322,13 @@ final class RoutSceneLibrary {
                     throw new IOException("Invalid project MIDI settings");
                 }
                 requireEntry(zip, "working.rout");
-                GestureScenes.Scene working = GestureScenes.read(in);
+                GestureScenes.Scene working = GestureScenes.read(in, sliceSamples);
                 Map<String, String> remap = new HashMap<>();
                 for (int i = 0; i < count; i++) {
                     requireEntry(zip, scenePath(i));
                     String source = version >= 2 ? in.readUTF() : "";
                     String name = availableName(validateName(in.readUTF()), used);
-                    GestureScenes.Scene scene = GestureScenes.read(in);
+                    GestureScenes.Scene scene = GestureScenes.read(in, sliceSamples);
                     String target = UUID.randomUUID() + SCENE_EXTENSION;
                     if (version >= 2 && remap.put(source, target) != null) {
                         throw new IOException("Duplicate scene identifier");
@@ -320,7 +369,7 @@ final class RoutSceneLibrary {
             if (marker.exists() || (!old.exists() && !new File(old + ".bak").exists())) continue;
             GestureScenes.Scene scene;
             try (DataInputStream in = open(old)) {
-                scene = GestureScenes.read(in);
+                scene = GestureScenes.read(in, sliceSamples);
             } catch (IOException error) {
                 Log.w("S3GROUT", "Unreadable legacy scene " + (i + 1), error);
                 continue;

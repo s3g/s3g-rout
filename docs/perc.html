@@ -19,6 +19,7 @@
         <a href="lanes.html">Lanes</a>
         <a href="groups.html">Groups</a>
         <a href="perc.html" aria-current="page">PERC</a>
+        <a href="sample.html">SAMPLE</a>
         <a href="synth.html">SYNTH</a>
         <a href="midi.html">MIDI</a>
         <a href="projects.html">Projects</a>
@@ -83,6 +84,8 @@
           </a>
           <figcaption>This kit uses a shared tempo of 124 BPM. Each path chooses its own grid and playback rate.</figcaption>
         </figure>
+        <p>You can change BPM during playback. Medium keeps ringing through the edit.
+        Strikes already queued play at their scheduled time, and new crossings follow the new tempo.</p>
         <p><strong>RINGS</strong> shows strike positions around each loop and lets you scrub a path.
         In <strong>SPACE</strong>, orbit around the strike zones to see where the paths cross them.
         See the <a href="synth.html#timing">shared tempo panel</a> and the
@@ -99,7 +102,7 @@
           <li>Under <strong>PERC → SOUND</strong>, select a node and open <strong>BROWSE SOUNDS</strong>.</li>
           <li>Open the engine picker and choose a drum category such as <strong>KICK</strong>, <strong>SNARE</strong>, or <strong>CLOSED HAT</strong>.</li>
           <li>Select a factory or user preset. Tap <strong>AUDITION</strong> or enable <strong>AUTO</strong> to preview while browsing. <strong>KEEP SETTINGS</strong> previews the current node.</li>
-          <li>Tap <strong>LOAD</strong> to assign the sound. Use <strong>CANCEL</strong> to return to the node.</li>
+          <li>Tap <strong>LOAD</strong> to assign the sound. Use <strong>BACK</strong> to return to the node.</li>
         </ol>
         <figure class="screen">
           <a class="figure-link" href="images/perc-browser.png">
@@ -114,6 +117,8 @@
             <tr><td>NOISE LITE / FULL</td><td>Hats, snares, claps, and textured transients.</td></tr>
             <tr><td>RESON LITE / FULL</td><td>Toms, bells, and percussion with a ringing body.</td></tr>
             <tr><td>WT LITE / FULL</td><td>Wave-shaped kicks and pitched or metallic drum bodies.</td></tr>
+            <tr><td><a href="#membrane-kick">MEMBRANE KICK</a></td><td>Stereo membrane bass drums with a falling pitch and a natural tail.</td></tr>
+            <tr><td><a href="#medium">MEDIUM</a></td><td>Six strike points on one shared stereo body per bank.</td></tr>
           </tbody>
         </table></div>
         <p>With the browser open, <strong>SELECT</strong> opens the engine picker. Use the D-pad and
@@ -155,9 +160,71 @@
         <p>Drag a slider or its value label. Tap a choice field to open its options. With the
         controller, use the D-pad to select a field and <strong>SELECT</strong> to enter adjustment.
         Left/right changes the value by one and up/down changes it by ten. <strong>L1/R1</strong>
-        switches editor tabs and <strong>X</strong> auditions. <strong>RESET</strong> restores the
-        focused value. <strong>RANDOM</strong> changes the active parameter page, and
-        <strong>SAVE</strong> adds the sound and both envelopes to the PERC preset library.</p>
+        switches editor tabs and <strong>X</strong> auditions. Double-tap a slider to restore its
+        default, or use <strong>RESET</strong> or <strong>Y</strong> for the selected field.
+        <strong>RANDOM</strong> changes the active parameter page, and
+        <strong>SAVE</strong> adds the sound and both envelopes to the PERC preset library.
+        Open <strong>CONTROL CLIP</strong> to record engine and envelope changes. <a href="projects.html#clips">Record automation clips</a></p>
+
+        <h3 id="membrane-kick">Membrane Kick</h3>
+        <p>In <strong>PERC → SOUND → BROWSE SOUNDS</strong>, open the synth picker, choose
+        <strong>MEMBRANE KICK</strong>, and audition or load one of its factory presets.
+        <strong>Deep City</strong> gives a broad low kick, <strong>Hard Floor</strong> emphasizes
+        the beater, and <strong>Broken Boom</strong> varies the strike around the rim.</p>
+        <p>Open the node editor and choose <strong>MEMBRANE KICK</strong>. On <strong>BODY</strong>,
+        set the settled frequency, pitch drop, decay, and membrane shape.
+        On <strong>STRIKE</strong>, set the impact position, punch, click, drive, and velocity
+        response. <strong>FIXED</strong> uses the X and Y controls. <strong>RANDOM AREA</strong>
+        and <strong>RANDOM RIM</strong> choose a new position at each hit. <strong>CROSSING</strong>
+        uses the point where the path enters the node. A touch that starts inside the node strikes at its
+        touch position. Audition strikes the center. Try <strong>Crossing Skin</strong> to hear the
+        difference between approaching a node from the left and from the right.
+        <strong>VELOCITY RESPONSE</strong> at 0% gives a consistent hit force at any crossing speed.</p>
+        <p>The membrane rings according to <strong>BODY DECAY</strong>. Editing
+        <strong>AMP ADSR</strong> lets you shape or shorten that tail. Each strike uses the node’s
+        stereo mixer, EQ, and sends. On <strong>OUTPUT</strong>, set stereo <strong>WIDTH</strong>,
+        <strong>OUTPUT</strong> level and the kick’s <strong>HIGH PASS</strong> cutoff. The high-pass
+        defaults to Off and filters the kick before it reaches the drum bus and sends.</p>
+        <figure class="screen">
+          <a class="figure-link" href="images/membrane-kick-output.png">
+            <img src="images/membrane-kick-output.png" width="1920" height="1080" alt="Membrane Kick Output page with High Pass, Stereo Width, and Output controls." loading="lazy" decoding="async">
+          </a>
+          <figcaption>HIGH PASS on the Membrane Kick OUTPUT page filters that node before the drum bus and effects sends.</figcaption>
+        </figure>
+
+        <h3 id="medium">Medium</h3>
+        <p>Choose <strong>MEDIUM</strong> in the PERC sound browser. <strong>LOAD</strong> assigns the sound
+        to one node. <strong>LOAD ALL 6</strong> or <strong>R2</strong> assigns the preset to every node
+        in the bank and turns on <strong>LINK NODES</strong>. Draw a path across several nodes to hear
+        how the strikes excite different points
+        on the same resonator. Waves travel in both directions along the connections, while a shared
+        set of modes gives the body its material. Other banks have their own bodies. Each sounding
+        pickup follows its node’s level, pan, EQ, and sends.</p>
+        <p>In a Medium node editor, tap <strong>LINK NODES</strong> or press <strong>L1</strong>.
+        When the link is on, editing a control sets that value on every Medium node in this bank.
+        Switch the link off for individual edits. Each node keeps its mixer settings and any sound
+        controls you leave untouched. The link is saved with the scene.</p>
+        <div class="table-scroll"><table>
+          <thead><tr><th scope="col">Control</th><th scope="col">What it controls</th></tr></thead>
+          <tbody>
+            <tr><td>MAT</td><td>Material of the shared modal surface. A node with a different material retunes the ringing surface when struck.</td></tr>
+            <tr><td>MOD</td><td>Blends traveling waves into the sound of the modal surface. At 0%, this pickup hears the waveguides.</td></tr>
+            <tr><td>RAD</td><td>Shifts the pickup from body contact toward a brighter radiated sound.</td></tr>
+            <tr><td>CPL</td><td>Sets how much of each wave travels through the junction into other connections.</td></tr>
+            <tr><td>TUNE</td><td>Base frequency for the selected junction. Each node has its own tuning ratio.</td></tr>
+            <tr><td>DEC</td><td>Sets waveguide loss and contributes to the modal decay of the shared body.</td></tr>
+            <tr><td>DAMP</td><td>How quickly high frequencies die away.</td></tr>
+            <tr><td>HARD</td><td>On STRIKE, shortens and brightens the impact.</td></tr>
+            <tr><td>FORC</td><td>On STRIKE, sets impact strength before crossing speed and contact are applied.</td></tr>
+          </tbody>
+        </table></div>
+        <p><strong>MAT</strong> includes Deep, Tiered, Broad and Bright Bronze, Carbon Laminate,
+        Glass Plate, Steel Shell, Aluminum Plate, Porcelain Shell, Earthenware, Spruce Plate,
+        Tensioned Skin, and Loaded, Coupled, Cavity and Loose Membrane. Use <strong>LOAD ALL 6</strong>
+        with one preset for a consistent material as you move between nodes.</p>
+        <p>Try <strong>Wood Frame</strong> for a short spruce response, <strong>Bronze Bowl</strong>
+        for a longer ring, <strong>Steel Rail</strong> for brighter partials, or <strong>Low Chamber</strong>
+        for a deeper membrane tail. Changes are applied at the next strike and can be recorded in a clip.</p>
 
         <h2 id="mix-and-fx">Mix and send effects</h2>
         <p><strong>PERC → MIX</strong> has level, pan, mute, and solo for each node. Use the bank
@@ -186,25 +253,44 @@
         <h3 id="effects">Effect controls</h3>
         <figure class="screen screen-native">
           <a class="figure-link" href="images/perc-fx.png">
-            <img src="images/perc-fx.png" width="1240" height="1080" alt="Lower PERC FX page with Duck, Drum Bus, Delay, Reverb, and Output." loading="lazy" decoding="async">
+            <img src="images/perc-fx.png" width="1240" height="1080" alt="Lower PERC FX page with five processor buttons and Output on the next row." loading="lazy" decoding="async">
           </a>
-          <figcaption>The lower FX row opens one processor or the output settings at a time.</figcaption>
+          <figcaption>Choose an effect in the first row. Open OUTPUT on the row below it.</figcaption>
         </figure>
+        <p>On an FX page, tap a choice field to open its options. Double-tap a slider to restore its
+        default. Use the D-pad and <strong>SELECT</strong> to adjust a field, and <strong>RESET</strong>
+        or <strong>Y</strong> to restore the selected setting.</p>
         <div class="table-scroll"><table>
           <thead><tr><th scope="col">FX page</th><th scope="col">What it controls</th></tr></thead>
           <tbody>
             <tr><td>DUCK</td><td>Use selected hits as the key signal. For example, send the kick to DUCK to make room for it. Set the depth, threshold, and recovery on the FX page.</td></tr>
             <tr><td>DRUM BUS</td><td>Send nodes to a shared parallel drum return. Choose the drive circuit and adjust the return, glue, and tone.</td></tr>
             <tr><td>DELAY / REVERB</td><td>Control the shared returns. Individual sends stay on each node and each SYNTH path.</td></tr>
+            <tr><td><a href="#high-pass">HIGH PASS</a></td><td>Roll off bass in the final stereo mix, including the returns.</td></tr>
           </tbody>
         </table></div>
 
         <figure class="screen">
           <a class="figure-link" href="images/perc-fx-detail.png">
-            <img src="images/perc-fx-detail.png" width="1920" height="1080" alt="PERC Drum Bus editor with Soft, Clip, and Fold circuits and drive, glue, room, tone, and return controls." loading="lazy" decoding="async">
+            <img src="images/perc-fx-detail.png" width="1920" height="1080" alt="PERC Drum Bus editor with two rows of boxed controls and the Reset button. Soft is selected and Shape is dimmed." loading="lazy" decoding="async">
           </a>
           <figcaption>DRUM BUS colors the parallel drum return. Raise a node’s DRUM send to feed it.</figcaption>
         </figure>
+
+        <h3 id="high-pass">High Pass</h3>
+        <p>Open <strong>FX → HIGH PASS</strong> in PERC, SAMPLE, or SYNTH. Set
+        <strong>CUTOFF</strong> from 20–250 Hz for a 12 dB/octave roll-off, or use
+        <strong>OFF</strong> for the full range. The graph shows the filter response.
+        The effect applies to the whole stereo mix, including returns and WAV recordings.</p>
+        <figure class="screen">
+          <a class="figure-link" href="images/high-pass.png">
+            <img src="images/high-pass.png" width="1920" height="1080" alt="High Pass with a response plot, cutoff at 79 Hz, and a Reset button." loading="lazy" decoding="async">
+          </a>
+          <figcaption>The vertical line marks the cutoff for the output profile shown above the graph.</figcaption>
+        </figure>
+        <p>ROUT remembers the cutoff separately for Device, Headphones, Line Out, and USB Audio.
+        It stays with the active output profile when you change scenes. Double-tap the slider or use
+        <strong>RESET</strong> to switch off the filter for that profile.</p>
 
         <h2 id="output">Internal sound and MIDI drums</h2>
         <p>Open <strong>PERC → FX → OUTPUT</strong>. Choose <strong>INTERNAL</strong> for ROUT’s drum
@@ -219,7 +305,7 @@
 
         <nav class="chapter-nav" aria-label="Adjacent chapters">
           <a href="groups.html" rel="prev">← Groups</a>
-          <a href="synth.html" rel="next">SYNTH →</a>
+          <a href="sample.html" rel="next">SAMPLE →</a>
         </nav>
       </main>
       <nav class="toc" aria-label="On this page">
@@ -230,6 +316,8 @@
           <li><a href="#cells-and-timing">Cells and timing</a></li>
           <li><a href="#sounds">Choose a sound</a></li>
           <li><a href="#edit">Edit a sound</a></li>
+          <li><a href="#membrane-kick">Membrane Kick</a></li>
+          <li><a href="#medium">Medium</a></li>
           <li><a href="#mix-and-fx">Mix and effects</a></li>
           <li><a href="#output">Output and MIDI</a></li>
         </ul>

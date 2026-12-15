@@ -2,6 +2,7 @@ package com.s3g.midixy;
 
 import android.content.Context;
 import android.content.res.ColorStateList;
+import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
@@ -23,6 +24,7 @@ final class PanelStyle {
     static final int BACK = 0xff131614, PANEL = 0xff1d231e, LINE = 0xff3a453b;
     static final int TEXT = 0xffeaf0e5, DIM = 0xffa4b1a5, ACCENT = 0xffd8f1a6;
     static final int ACTIVE_PANEL = 0xff2f3d2f, MODULATION = 0xff8ee6ce;
+    static final int PERC_STRIKE = 0xffe6eceb, SAMPLE_STRIKE = 0xffcfadeb;
     private static Typeface regular, medium;
 
     private PanelStyle() {}
@@ -65,6 +67,37 @@ final class PanelStyle {
         button.setBackground(states);
         button.setTextColor(colors(selected ? accent : DIM));
         button.setSelected(selected);
+    }
+
+    static void transportButton(Button button, int color) {
+        button.setAutoSizeTextTypeWithDefaults(TextView.AUTO_SIZE_TEXT_TYPE_NONE);
+        button.setTextSize(31);
+        button.setTypeface(Typeface.DEFAULT_BOLD);
+        button.setGravity(Gravity.CENTER);
+        button.setIncludeFontPadding(false);
+        button.setPadding(0, 0, 0, 0);
+        button.setBackgroundTintList(null);
+
+        int focused = android.R.attr.state_focused, pressed = android.R.attr.state_pressed;
+        int selected = android.R.attr.state_selected, enabled = android.R.attr.state_enabled;
+        StateListDrawable states = new StateListDrawable();
+        states.addState(new int[]{pressed}, new ColorDrawable(color));
+        states.addState(new int[]{focused}, outline(transportFill(color, .78f), color, pixel(button, 1)));
+        states.addState(new int[]{selected}, new ColorDrawable(transportFill(color, .88f)));
+        states.addState(new int[]{-enabled}, new ColorDrawable(transportFill(color, .16f)));
+        states.addState(new int[0], new ColorDrawable(transportFill(color, .42f)));
+        button.setBackground(states);
+
+        button.setTextColor(new ColorStateList(new int[][]{{pressed}, {focused}, {selected}, {-enabled}, {}},
+                new int[]{BACK, BACK, BACK, color, TEXT}));
+    }
+
+    private static int transportFill(int color, float strength) {
+        float base = 1 - strength;
+        return Color.rgb(
+                Math.round(Color.red(PANEL) * base + Color.red(color) * strength),
+                Math.round(Color.green(PANEL) * base + Color.green(color) * strength),
+                Math.round(Color.blue(PANEL) * base + Color.blue(color) * strength));
     }
 
     static void menuText(TextView view, boolean plex, boolean emphasized) {

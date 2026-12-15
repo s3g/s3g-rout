@@ -8,7 +8,7 @@ import static com.s3g.midixy.RoutDrumPatch.Engine.*;
 
 final class RoutSynthPresets {
     static final String[] CATEGORIES = {"Bass", "Pad"};
-    static final RoutDrumPatch.Engine[] ENGINES = {FM_FULL, LOWFORM, NOISE_FULL, RESON_FULL, WT_FULL};
+    static final RoutDrumPatch.Engine[] ENGINES = {FM_FULL, LOWFORM, NOISE_FULL, RESON_FULL, WT_FULL, SCANNED};
     static final int AUDITION_MS = 1200;
 
     // Start from TRKR's FULL patches and supply ADSRs for finger- and path-held gates.
@@ -71,7 +71,24 @@ final class RoutSynthPresets {
                 FullTablePatch.TYPE, 1, FullTablePatch.POINTS, 80, FullTablePatch.DRIFT, 65,
                 FullTablePatch.DYNAMICS, 34),
         pad("Table Soft Pad", "Soft triangle, light detune and an extended release", WT_FULL,
-                FullTablePatch.SHAPE, 1, FullTablePatch.DETUNE, 90, FullTablePatch.CUTOFF, 3400)
+                FullTablePatch.SHAPE, 1, FullTablePatch.DETUNE, 90, FullTablePatch.CUTOFF, 3400),
+        bass("Scanned Wire", "Plucked string with uneven tension", SCANNED,
+                ScannedPatch.PICK, 22, ScannedPatch.DAMP, 24, ScannedPatch.BRIGHT, 76),
+        bass("Scanned Hammer", "Struck string with a quicker body motion", SCANNED,
+                ScannedPatch.EXCITE, 1, ScannedPatch.MOTION, 245, ScannedPatch.ANCHOR, 36),
+        pad("Scanned Drift", "Slow string motion with touch-driven sustain", SCANNED,
+                ScannedPatch.PROFILE, 2, ScannedPatch.MOTION, 72, ScannedPatch.DRIVE, 34, ScannedPatch.TOUCH, 62),
+        pad("Scanned Erosion", "Noise excites a slowly evolving uneven body", SCANNED,
+                ScannedPatch.EXCITE, 2, ScannedPatch.PROFILE, 3, ScannedPatch.MASS, 68,
+                ScannedPatch.TENSION, 60, ScannedPatch.DAMP, 8, ScannedPatch.DRIVE, 44),
+        bass("Wound String", "Karplus–Strong pluck with a dark winding tail", SCANNED,
+                ScannedPatch.MODEL, 1, ScannedPatch.PICK, 21, ScannedPatch.DAMP, 27, ScannedPatch.DRIVE, 17),
+        bass("Brittle Wire", "Hard attack with brighter, dispersed partials", SCANNED,
+                ScannedPatch.MODEL, 1, ScannedPatch.EXCITE, 1, ScannedPatch.BRIGHT, 84,
+                ScannedPatch.DAMP, 10, ScannedPatch.DISPERSION, 62, ScannedPatch.DECAY, 3950),
+        pad("Driven Strings", "Noise-excited string with contact-driven sustain", SCANNED,
+                ScannedPatch.MODEL, 1, ScannedPatch.EXCITE, 2, ScannedPatch.BRIGHT, 62,
+                ScannedPatch.DAMP, 36, ScannedPatch.DRIVE, 48, ScannedPatch.TOUCH, 68, ScannedPatch.DECAY, 6500)
     ));
 
     static final RoutDrumPatch DEFAULT = defaults(WT_FULL, 0);

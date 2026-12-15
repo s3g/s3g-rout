@@ -121,6 +121,11 @@ final class RoutPercussionAudio {
                 case AudioDeviceInfo.TYPE_AUX_LINE:
                     route = RoutOutputTrim.Route.LINE;
                     break;
+                case AudioDeviceInfo.TYPE_USB_DEVICE:
+                case AudioDeviceInfo.TYPE_USB_ACCESSORY:
+                case AudioDeviceInfo.TYPE_USB_HEADSET:
+                    route = RoutOutputTrim.Route.USB;
+                    break;
                 default: break;
             }
         }
@@ -371,6 +376,7 @@ final class RoutPercussionAudio {
                             ? outputTrim.playback() : RoutOutputTrim.Playback.UNITY;
                     synth.setOutputTrim(trim.gain, trim.revision != trimRevision);
                     trimRevision = trim.revision;
+                    synth.setHighPass(trim.highPass);
                     RoutWaveCapture take = recording;
                     float[] capture = take == null ? null : recordSamples;
                     EffectState effect = effectState;

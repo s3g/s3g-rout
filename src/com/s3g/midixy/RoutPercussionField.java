@@ -9,17 +9,22 @@ import android.graphics.Typeface;
 
 import java.util.Locale;
 
-/** Voronoi cells with neutral strike hills so the colored path cursors stay distinct. */
+/** Voronoi cells with strike hills for percussion and sample banks. */
 final class RoutPercussionField {
     private static final int[] CELL = {0xff252b2c, 0xff303435, 0xff272c2d, 0xff2e3233, 0xff222829, 0xff333637};
+    private static final int[] SAMPLE_CELL = {0xff30253e, 0xff382b46, 0xff33263c, 0xff3a2c43, 0xff2b2139, 0xff3a2e47};
     private static final float[] STOPS = {0, .2f, .4f, .6f, .8f, 1};
-    private static final int[] HILL = new int[STOPS.length];
-    static {
-        for (int i = 0; i < HILL.length; i++) {
+    private static final int[] PERC_HILL = hillColors(PanelStyle.PERC_STRIKE);
+    private static final int[] SAMPLE_HILL = hillColors(PanelStyle.SAMPLE_STRIKE);
+
+    private static int[] hillColors(int color) {
+        int[] colors = new int[STOPS.length];
+        for (int i = 0; i < colors.length; i++) {
             double radius = STOPS[i] / .34;
-            int alpha = i == HILL.length - 1 ? 0 : (int) (255 * Math.exp(-.5 * radius * radius));
-            HILL[i] = alpha << 24 | 0xe6eceb;
+            int alpha = i == colors.length - 1 ? 0 : (int) (255 * Math.exp(-.5 * radius * radius));
+            colors[i] = alpha << 24 | (color & 0xffffff);
         }
+        return colors;
     }
 
     private final Path[] cells = new Path[RoutPercussion.PADS];
@@ -27,6 +32,7 @@ final class RoutPercussionField {
     private final float[] x = new float[RoutPercussion.PADS], y = new float[RoutPercussion.PADS];
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private RoutPercussion kit;
+    private boolean sample;
     private int width, height, revision;
 
     RoutPercussionField() {
@@ -40,12 +46,15 @@ final class RoutPercussionField {
         if (width == 0 || height == 0) return;
         current.geometry.update(current);
         if (kit != current || this.width != width || this.height != height
-                || revision != current.geometry.revision) rebuild(current, width, height);
+                || sample != current.sampler.enabled || revision != current.geometry.revision) {
+            rebuild(current, width, height);
+        }
+        int[] palette = sample ? SAMPLE_CELL : CELL;
         float radius = RoutPercussion.RADIUS * height;
         for (int i = 0; i < cells.length; i++) {
             canvas.save();
             canvas.clipPath(cells[i]);
-            canvas.drawColor(CELL[i]);
+            canvas.drawColor(palette[i]);
             paint.setColor(0xffffffff);
             paint.setShader(gradients[i]);
             canvas.drawCircle(x[i], y[i], radius * 1.24f, paint);
@@ -57,13 +66,14 @@ final class RoutPercussionField {
             }
             paint.setStyle(Paint.Style.STROKE);
             paint.setStrokeWidth(density * (selected == i ? 2 : 1));
-            paint.setColor(selected == i ? 0xfff0f6f5 : 0x65ecf1f0);
+            if (sample) paint.setColor(selected == i ? 0xfff0ddff : 0x85cfadeb);
+            else paint.setColor(selected == i ? 0xfff0f6f5 : 0x65ecf1f0);
             canvas.drawCircle(x[i], y[i], radius, paint);
             paint.setStyle(Paint.Style.FILL);
             canvas.restore();
         }
         paint.setStyle(Paint.Style.STROKE);
-        paint.setColor(0xff596162);
+        paint.setColor(sample ? 0xff6b567e : 0xff596162);
         paint.setStrokeWidth(density);
         for (Path path : cells) canvas.drawPath(path, paint);
         paint.setStyle(Paint.Style.FILL);
@@ -78,24 +88,27 @@ final class RoutPercussionField {
             canvas.clipPath(cells[i]);
             float labelY = y[i] + radius + density * 13;
             if (labelY >= height - density * 3) labelY = y[i] - radius - density * 5;
-            canvas.drawText(RoutPercussion.SOUNDS[kit.patches[i].sound].label.toUpperCase(Locale.US),
+            canvas.drawText(kit.nodeSound(i).toUpperCase(Locale.US),
                     x[i], labelY, paint);
             canvas.restore();
         }
     }
 
     private void rebuild(RoutPercussion next, int width, int height) {
-        boolean resized = kit != next || this.width != width || this.height != height;
+        boolean refreshGradients = kit != next || this.width != width || this.height != height
+                || sample != next.sampler.enabled;
         kit = next;
+        sample = next.sampler.enabled;
+        int[] hill = sample ? SAMPLE_HILL : PERC_HILL;
         this.width = width;
         this.height = height;
         RoutPercussionGeometry geometry = kit.geometry;
         revision = geometry.revision;
         for (int i = 0; i < cells.length; i++) {
             float px = kit.x[i] * width, py = (1 - kit.y[i]) * height;
-            if (resized || px != x[i] || py != y[i]) {
+            if (refreshGradients || px != x[i] || py != y[i]) {
                 gradients[i] = new RadialGradient(px, py, height * RoutPercussion.RADIUS * 1.24f,
-                        HILL, STOPS, Shader.TileMode.CLAMP);
+                        hill, STOPS, Shader.TileMode.CLAMP);
                 x[i] = px;
                 y[i] = py;
             }

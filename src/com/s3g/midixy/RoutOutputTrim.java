@@ -4,7 +4,14 @@ package com.s3g.midixy;
 final class RoutOutputTrim {
     static final int MIN_DB = -24, MAX_DB = 12;
 
-    enum Route { OTHER, JACK, LINE }
+    enum Route { OTHER, JACK, LINE, USB }
+
+    enum Profile {
+        DEVICE("Device"), HEADPHONES("Headphones"), LINE_OUT("Line Out"), USB_AUDIO("USB Audio");
+
+        final String label;
+        Profile(String label) { this.label = label; }
+    }
 
     enum Preset {
         HEADPHONES("Headphones", 0), LINE_OUT("Line Out", 12);
@@ -18,13 +25,14 @@ final class RoutOutputTrim {
     }
 
     static final class Playback {
-        static final Playback UNITY = new Playback(-1, 1f);
-        final int revision;
+        static final Playback UNITY = new Playback(-1, 1f, 0);
+        final int revision, highPass;
         final float gain;
 
-        Playback(int revision, float gain) {
+        Playback(int revision, float gain, int highPass) {
             this.revision = revision;
             this.gain = gain;
+            this.highPass = highPass;
         }
     }
 
@@ -32,7 +40,8 @@ final class RoutOutputTrim {
     private int device = -1, revision;
     private Preset preset = Preset.HEADPHONES;
     private final int[] trims = {Preset.HEADPHONES.defaultDb, Preset.LINE_OUT.defaultDb};
-    private volatile Playback playback = new Playback(0, 1f);
+    private final int[] highPass = new int[Profile.values().length];
+    private volatile Playback playback = new Playback(0, 1f, 0);
 
     boolean setRoute(Route next, int deviceId) {
         if (route == next && device == deviceId) return false;
@@ -44,7 +53,7 @@ final class RoutOutputTrim {
         return true;
     }
 
-    boolean available() { return route != Route.OTHER; }
+    boolean available() { return route == Route.JACK || route == Route.LINE; }
     boolean selectable() { return route == Route.JACK; }
     Preset preset() { return preset; }
     int effectiveDb() { return available() ? trims[preset.ordinal()] : 0; }
@@ -62,7 +71,20 @@ final class RoutOutputTrim {
         publish();
     }
 
+    Profile profile() {
+        if (route == Route.USB) return Profile.USB_AUDIO;
+        if (!available()) return Profile.DEVICE;
+        return preset == Preset.HEADPHONES ? Profile.HEADPHONES : Profile.LINE_OUT;
+    }
+
+    int highPass(Profile profile) { return highPass[profile.ordinal()]; }
+
+    void setHighPass(Profile profile, int hz) {
+        highPass[profile.ordinal()] = RoutHighPass.clamp(hz);
+        publish();
+    }
+
     private void publish() {
-        playback = new Playback(revision, (float) Math.pow(10.0, effectiveDb() / 20.0));
+        playback = new Playback(revision, (float) Math.pow(10.0, effectiveDb() / 20.0), highPass(profile()));
     }
 }

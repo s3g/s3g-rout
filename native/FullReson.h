@@ -29,6 +29,11 @@ struct FullResonVoice {
         instrument.setPatchRange(0, 0);
     }
 
+    void update(const int* words) {
+        patches[0] = fullResonConfig(words);
+        instrument.beginBlock(patches);
+    }
+
     std::array<float, 2> tick(float frequency, float rate) {
         return instrument.tick(patches, 0.f, frequency, rate);
     }

@@ -145,8 +145,10 @@ final class RoutPercussionMix {
 
     void configure(Settings next, int tempo) {
         if (settings == next && bpm == tempo) return;
-        settings = next;
         bpm = tempo;
+        updateDelayTime(tempo, next.value(Bus.DELAY, 1));
+        if (settings == next) return;
+        settings = next;
         returnTargets[0] = next.value(Bus.DRUM, 0) * .01f;
         returnTargets[1] = next.value(Bus.DELAY, 0) * .01f;
         returnTargets[2] = next.value(Bus.REVERB, 0) * .01f;
@@ -162,17 +164,20 @@ final class RoutPercussionMix {
         int frequency = next.value(Bus.DUCK, 5);
         hpf = frequency == 0 ? 0 : (float) Math.exp(-2 * Math.PI * frequency / rate);
         sendDuckTarget = next.value(Bus.DUCK, 7);
-        nextEchoFrames = Math.min(echo[0].length - 1,
-                Math.round(60f / tempo * rate * BEAT_MULTIPLIERS[next.value(Bus.DELAY, 1)]));
-        if (echoTail == 0) {
-            echoFrames = nextEchoFrames;
-            echoFade = 0;
-        }
         echoFeedback = next.value(Bus.DELAY, 2) * .01f;
         echoCross = next.value(Bus.DELAY, 4) * .01f;
         echoCoefficient = .025f + .48f * next.value(Bus.DELAY, 3) * .01f;
         reverb.configure(next.value(Bus.REVERB, 4), next.value(Bus.REVERB, 1), next.value(Bus.REVERB, 5),
                 next.value(Bus.REVERB, 2), next.value(Bus.REVERB, 3));
+    }
+
+    private void updateDelayTime(int tempo, int division) {
+        nextEchoFrames = Math.min(echo[0].length - 1,
+                Math.round(60f / tempo * rate * BEAT_MULTIPLIERS[division]));
+        if (echoTail == 0) {
+            echoFrames = nextEchoFrames;
+            echoFade = 0;
+        }
     }
 
     private float timeCoefficient(int ms) {

@@ -45,6 +45,8 @@ final class RoutWebShare implements AutoCloseable {
         boolean writable();
         List<Entry> list() throws IOException;
         String receive(String name, long length, InputStream source) throws IOException;
+        String receiveSample(String path, long length, InputStream source) throws IOException;
+        String loadSample(Entry sample) throws IOException;
     }
 
     static final class Entry {
@@ -180,6 +182,8 @@ final class RoutWebShare implements AutoCloseable {
                 listFiles(out, null);
             } else if (method.equals("POST") && path.equals("/download") && origin != null) {
                 listFiles(out, headers.getOrDefault("x-rout-file", ""));
+            } else if (method.equals("POST") && path.equals("/load-sample") && origin != null) {
+                loadSample(out, headers.getOrDefault("x-rout-file", ""));
             } else if (method.equals("POST") && path.equals("/upload") && origin != null) {
                 receiveFile(client, in, out, headers);
             } else respond(out, "404 Not Found", "");
@@ -207,6 +211,34 @@ final class RoutWebShare implements AutoCloseable {
         }
         if (requested == null) respond(out, "200 OK", list.toString());
         else respond(out, "404 Not Found", "File unavailable. Refresh the list and try again.");
+    }
+
+    private void loadSample(DataOutputStream out, String id) throws IOException {
+        if (!id.startsWith("S:")) {
+            respond(out, "400 Bad Request", "Choose a sample.");
+            return;
+        }
+        if (!upload.tryAcquire()) {
+            respond(out, "409 Conflict", "A transfer is running. Try again when it finishes.");
+            return;
+        }
+        try {
+            for (Entry entry : library.list()) {
+                if (entry.id().equals(id)) {
+                    String status = library.loadSample(entry);
+                    respond(out, "200 OK", status);
+                    return;
+                }
+            }
+            respond(out, "404 Not Found", "Sample unavailable. Refresh the list.");
+        } catch (IOException failure) {
+            respond(out, "422 Unprocessable Content", failure.getMessage() == null
+                    ? "Could not load sample." : failure.getMessage());
+        } catch (RuntimeException failure) {
+            respond(out, "422 Unprocessable Content", "Could not load sample. Check the ROUT folder.");
+        } finally {
+            upload.release();
+        }
     }
 
     private synchronized String grant(Entry entry) {
@@ -239,7 +271,7 @@ final class RoutWebShare implements AutoCloseable {
                 return;
             }
             try (InputStream source = file.source) {
-                headers(out, "200 OK", "application/octet-stream", file.bytes, entry.name);
+                headers(out, "200 OK", "application/octet-stream", file.bytes, leafName(entry.name));
                 if (file.bytes >= 0) copyExact(source, out, file.bytes);
                 else {
                     byte[] buffer = new byte[32768];
@@ -256,21 +288,25 @@ final class RoutWebShare implements AutoCloseable {
             respond(out, "409 Conflict", "Choose a ROUT folder on the Thor before sending files.");
             return;
         }
+        boolean sample = headers.containsKey("x-rout-sample-path");
         String name;
         long length;
         try {
-            name = URLDecoder.decode(headers.getOrDefault("x-rout-name", ""), "UTF-8");
+            name = URLDecoder.decode(headers.getOrDefault(sample ? "x-rout-sample-path" : "x-rout-name", ""), "UTF-8");
             length = Long.parseLong(headers.getOrDefault("content-length", ""));
         } catch (IllegalArgumentException invalid) {
             respond(out, "400 Bad Request", "Choose a file with a valid name and length.");
             return;
         }
         String uploadId = headers.getOrDefault("x-rout-upload", "");
-        if (!validName(name) || !uploadId.matches("[0-9a-f]{32}") || length <= 0 || headers.containsKey("transfer-encoding")) {
-            respond(out, "400 Bad Request", "Choose a .routproject, .wav or .mp4 file with a valid filename.");
+        if (!(sample ? validSamplePath(name) : validName(name)) || !uploadId.matches("[0-9a-f]{32}")
+                || length <= 0 || headers.containsKey("transfer-encoding")) {
+            respond(out, "400 Bad Request", sample ? "Choose a WAV with a valid folder path."
+                    : "Choose a .routproject, .wav or .mp4 file with a valid filename.");
             return;
         }
-        if (length > (isProject(name) ? PROJECT_LIMIT : RECORDING_LIMIT)) {
+        long limit = sample ? RoutSliceSample.MAX_FILE_BYTES : isProject(name) ? PROJECT_LIMIT : RECORDING_LIMIT;
+        if (length > limit) {
             respond(out, "413 Content Too Large", "This file is too large to transfer.");
             return;
         }
@@ -283,7 +319,7 @@ final class RoutWebShare implements AutoCloseable {
             String saved = uploaded.get(uploadId);
             if (saved != null) copyExact(in, null, length);
             else {
-                try { saved = library.receive(name, length, in); }
+                try { saved = sample ? library.receiveSample(name, length, in) : library.receive(name, length, in); }
                 catch (EOFException interrupted) { throw interrupted; }
                 catch (IOException | RuntimeException failure) {
                     respond(out, "422 Unprocessable Content", "Could not save the file. Check its format and the ROUT folder.");
@@ -303,11 +339,26 @@ final class RoutWebShare implements AutoCloseable {
         return suffix.endsWith(".mp4") || suffix.endsWith(".wav");
     }
 
-    static boolean validName(String name) {
-        return name.length() > 0 && !name.startsWith(".") && !name.endsWith(" ")
+    private static boolean validComponent(String name) {
+        return !name.isEmpty() && !name.startsWith(".") && !name.endsWith(" ")
                 && name.getBytes(StandardCharsets.UTF_8).length <= 220
-                && !name.chars().anyMatch(c -> Character.isISOControl(c) || "\\/:*?\"<>|".indexOf(c) >= 0)
-                && (isProject(name) || isRecording(name));
+                && !name.chars().anyMatch(c -> Character.isISOControl(c) || "\\/:*?\"<>|".indexOf(c) >= 0);
+    }
+
+    static boolean validName(String name) {
+        return validComponent(name) && (isProject(name) || isRecording(name));
+    }
+
+    static boolean isWav(String name) { return name.toLowerCase(Locale.ROOT).endsWith(".wav"); }
+
+    static String leafName(String path) { return path.substring(path.lastIndexOf('/') + 1); }
+
+    static boolean validSamplePath(String path) {
+        if (!isWav(path) || path.getBytes(StandardCharsets.UTF_8).length > 800) return false;
+        String[] segments = path.split("/", -1);
+        if (segments.length > 8) return false;
+        for (String name : segments) if (!validComponent(name)) return false;
+        return true;
     }
 
     static void copyExact(InputStream input, OutputStream output, long length) throws IOException {

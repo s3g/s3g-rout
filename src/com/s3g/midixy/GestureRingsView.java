@@ -168,6 +168,7 @@ final class GestureRingsView extends View {
         int inside = -1;
         int count = Math.min(256, Math.max(TRACE_STEPS, lane.duration / 8));
         boolean labels = lane.index == selected && !reverse;
+        int strikeColor = engine.sampleMode() ? PanelStyle.SAMPLE_STRIKE : PanelStyle.PERC_STRIKE;
         for (int i = 0; i <= count; i++) {
             float phase = (reverse ? count - i : i) / (float) count;
             GestureEngine.Sample point = engine.loopSample(lane, lane.duration * phase, 0);
@@ -182,7 +183,7 @@ final class GestureRingsView extends View {
             float inner = radius - dp(reverse ? 7 : 2.5f);
             float outer = inner + dp(6);
             paint.setStyle(Paint.Style.STROKE);
-            paint.setColor(0xffe6eceb);
+            paint.setColor(strikeColor);
             paint.setStrokeWidth(dp(1.65f));
             canvas.drawLine(centerX + x * inner, centerY + y * inner,
                     centerX + x * outer, centerY + y * outer, paint);

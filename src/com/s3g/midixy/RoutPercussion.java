@@ -43,6 +43,7 @@ final class RoutPercussion {
     final Channel[] mix = new Channel[PADS];
     final RoutMixerEq.Settings[] equalizers = new RoutMixerEq.Settings[PADS];
     final double[] flash = new double[PADS];
+    final RoutSampler sampler = new RoutSampler();
     final Generation kitGeneration = new Generation();
     final RoutPercussionGeometry geometry = new RoutPercussionGeometry();
     boolean enabled;
@@ -50,6 +51,8 @@ final class RoutPercussion {
     final int[] midiNotes = new int[PADS];
     int bankLevel = 100, muteMask, soloMask;
     private boolean bankMuted;
+    boolean mediumLinked;
+    private RoutDrumPatch[] mediumSnapshot;
 
     void setBankMuted(boolean mute) {
         if (bankMuted == mute) return;
@@ -141,6 +144,33 @@ final class RoutPercussion {
         return new Route(left, right, send[0] * .01f, send[1] * .01f, delay, reverb, equalizers[node]);
     }
 
+    boolean linkedMediumValueDiffers(int node, int field, int value) {
+        if (!mediumLinked) return false;
+        for (int i = 0; i < PADS; i++) {
+            if (i != node && patches[i].engine == RoutDrumPatch.Engine.MEDIUM && patches[i].tone(field) != value) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    void editNodeSound(int node, RoutDrumPatch next, RoutParameterClips clips, long now, int touched) {
+        RoutDrumPatch before = patches[node];
+        before.recordChanges(clips, false, node, next, now, touched);
+        patches[node] = next;
+        if (!mediumLinked || before.engine != RoutDrumPatch.Engine.MEDIUM || next.engine != before.engine) return;
+
+        int field = touched < 0 ? -1 : touched - RoutParameterClips.sound(false, node, before.engine, true, 0);
+        for (int i = 0; i < PADS; i++) {
+            RoutDrumPatch peer = patches[i];
+            if (i == node || peer.engine != before.engine) continue;
+            RoutDrumPatch edited = peer.applyToneEdits(before, next, field);
+            int peerTouch = field < 0 ? -1 : RoutParameterClips.sound(false, i, before.engine, true, field);
+            peer.recordChanges(clips, false, i, edited, now, peerTouch);
+            patches[i] = edited;
+        }
+    }
+
     void setEq(int node, RoutMixerEq.Settings settings) {
         equalizers[node] = settings;
         updateMix(node);
@@ -155,6 +185,14 @@ final class RoutPercussion {
         if (output != RoutMidiNotes.Output.INTERNAL) return true;
         for (int note : midiNotes) if (note != AUTO_GM) return true;
         return false;
+    }
+
+    String nodeSound(int pad) {
+        if (!sampler.enabled) return SOUNDS[patches[pad].sound].label;
+        RoutSampler.Source source = sampler.source(pad);
+        if (source == null) return "Load WAV";
+        if (sampler.engine(pad) == RoutSampler.Engine.ONESHOT) return "Oneshot";
+        return "Slice " + Math.min(source.count(), sampler.get(pad, RoutSampler.Control.SLICE));
     }
 
     int note(int pad) {
@@ -173,21 +211,23 @@ final class RoutPercussion {
 
     boolean sameSettings(RoutPercussion other) {
         return other != null && enabled == other.enabled && output == other.output && bankLevel == other.bankLevel
-                && muteMask == other.muteMask && soloMask == other.soloMask
+                && muteMask == other.muteMask && soloMask == other.soloMask && mediumLinked == other.mediumLinked
                 && Arrays.equals(midiNotes, other.midiNotes) && Arrays.equals(x, other.x)
                 && Arrays.equals(y, other.y) && Arrays.equals(patches, other.patches)
                 && Arrays.equals(grids, other.grids) && Arrays.equals(levels, other.levels)
                 && Arrays.equals(pans, other.pans) && Arrays.deepEquals(sends, other.sends)
-                && Arrays.equals(equalizers, other.equalizers);
+                && Arrays.equals(equalizers, other.equalizers) && sampler.same(other.sampler);
     }
 
     void applySettings(RoutPercussion source) {
         enabled = source.enabled;
+        sampler.apply(source.sampler);
         output = source.output;
         System.arraycopy(source.midiNotes, 0, midiNotes, 0, PADS);
         bankLevel = source.bankLevel;
         muteMask = source.muteMask;
         soloMask = source.soloMask;
+        mediumLinked = source.mediumLinked;
         aspect = source.aspect;
         System.arraycopy(source.x, 0, x, 0, PADS);
         System.arraycopy(source.y, 0, y, 0, PADS);
@@ -236,16 +276,28 @@ final class RoutPercussion {
         return GestureEngine.clamp(.28f + .54f * attack + .18f * size);
     }
 
-    static float loopSpeed(float multiplier, int recordedBpm, int duration, int grid, Clock clock) {
+    static float loopSpeed(float multiplier, int recordedBpm, int duration, int grid, int currentBpm) {
         if (duration == 0) return multiplier;
         double step = grid == 0 ? 0 : 60000d / recordedBpm / divisions(grid);
         double length = step == 0 ? duration : Math.max(1, Math.round(duration / step)) * step;
-        return (float) (multiplier * clock.bpm / recordedBpm * duration / length);
+        return (float) (multiplier * currentBpm / recordedBpm * duration / length);
     }
 
     Hit hit(int pad, double now, double due, float velocity, float size, Generation source) {
+        return hit(pad, now, due, velocity, size, source, 0, 0);
+    }
+
+    private Hit hit(int pad, double now, double due, float velocity, float size, Generation source,
+                    float strikeX, float strikeY) {
         flash[pad] = now;
-        return new Hit(pad, patches[pad], velocity, size, mix[pad], due, kitGeneration, source);
+        RoutDrumPatch patch = patches[pad];
+        return new Hit(pad, patch, velocity, size, mix[pad], due, kitGeneration, source,
+                strikeX, strikeY, patch.engine == RoutDrumPatch.Engine.MEDIUM ? mediumPatches() : null);
+    }
+
+    private RoutDrumPatch[] mediumPatches() {
+        if (!Arrays.equals(mediumSnapshot, patches)) mediumSnapshot = patches.clone();
+        return mediumSnapshot;
     }
 
     static String bankName(int bank) { return String.valueOf((char) ('A' + bank)); }
@@ -287,16 +339,28 @@ final class RoutPercussion {
 
     static final class Hit {
         final int pad;
+        final RoutSampler.Trigger slice;
         final RoutDrumPatch patch;
         final Channel mix;
-        final float velocity, size;
+        final float velocity, size, strikeX, strikeY;
         final double at;
         private final Generation kit, source;
         private final int kitVersion, sourceVersion;
+        private final RoutDrumPatch[] mediumPatches;
 
         Hit(int pad, RoutDrumPatch patch, float velocity, float size, Channel mix, double at,
             Generation kit, Generation source) {
+            this(pad, patch, velocity, size, mix, at, kit, source, 0, 0, null);
+        }
+
+        private Hit(int pad, RoutDrumPatch patch, float velocity, float size, Channel mix, double at,
+                    Generation kit, Generation source, float strikeX, float strikeY,
+                    RoutDrumPatch[] mediumPatches) {
             this.pad = pad;
+            this.mediumPatches = mediumPatches;
+            this.slice = null;
+            this.strikeX = strikeX;
+            this.strikeY = strikeY;
             this.patch = patch;
             this.mix = mix;
             this.velocity = velocity;
@@ -308,7 +372,37 @@ final class RoutPercussion {
             sourceVersion = source.value;
         }
 
-        boolean valid() { return kitVersion == kit.value && sourceVersion == source.value; }
+        private Hit(Hit original, double at, RoutSampler.Trigger slice, RoutDrumPatch patch, float velocity) {
+            this.at = at;
+            this.slice = slice;
+            pad = original.pad;
+            this.patch = patch;
+            this.velocity = velocity;
+            size = original.size;
+            strikeX = original.strikeX;
+            strikeY = original.strikeY;
+            mediumPatches = original.mediumPatches;
+            mix = original.mix;
+            kit = original.kit;
+            source = original.source;
+            kitVersion = original.kitVersion;
+            sourceVersion = original.sourceVersion;
+        }
+
+        Hit withSlice(double at, RoutSampler.Trigger slice) { return withSlice(at, slice, 1); }
+        Hit withSlice(double at, RoutSampler.Trigger slice, float gain) {
+            return new Hit(this, at, slice, patch, velocity * gain);
+        }
+        Hit withPatch(RoutDrumPatch value) { return value == patch ? this : new Hit(this, at, slice, value, velocity); }
+        boolean kitValid() { return kitVersion == kit.value && (slice == null || slice.current()); }
+        int kitVersion() { return kitVersion; }
+        boolean sameKit(Hit other) { return other != null && kit == other.kit && kitVersion == other.kitVersion; }
+        RoutDrumPatch mediumPatch(int node, RoutDrumPatch fallback) {
+            if (mediumPatches == null) return node == pad ? patch : fallback;
+            RoutDrumPatch neighbour = mediumPatches[node];
+            return neighbour.engine == RoutDrumPatch.Engine.MEDIUM ? neighbour : fallback;
+        }
+        boolean valid() { return kitValid() && sourceVersion == source.value; }
     }
 
     /** Finds entrances on swept segments, including a fast pass with both endpoints outside. */
@@ -334,17 +428,21 @@ final class RoutPercussion {
         void follow(RoutPercussion kit, double at, float px, float py, float touchSize,
                     float recordedSpeed, Clock clock, int grid, boolean audition, HitSink output) {
             if (!tracking()) {
-                check(kit, at, px, py, touchSize, Math.max(0, recordedSpeed), clock, grid, audition, output);
+                check(kit, at, px, py, px, py, touchSize, Math.max(0, recordedSpeed), clock, grid, audition, output);
             } else {
                 if (at <= time) return;
                 float dx = (px - x) * kit.aspect, dy = py - y;
                 float distance = (float) Math.sqrt(dx * dx + dy * dy);
                 int steps = Math.max(1, (int) Math.ceil(distance / (RADIUS * .18f)));
                 float speed = recordedSpeed < 0 ? (float) (distance * 1000 / (at - time)) : recordedSpeed;
+                float previousX = x, previousY = y;
                 for (int step = 1; step <= steps; step++) {
                     float mix = (float) step / steps;
-                    check(kit, time + mix * (at - time), x + mix * (px - x), y + mix * (py - y),
+                    float nextX = x + mix * (px - x), nextY = y + mix * (py - y);
+                    check(kit, time + mix * (at - time), nextX, nextY, previousX, previousY,
                             size + mix * (touchSize - size), speed, clock, grid, audition, output);
+                    previousX = nextX;
+                    previousY = nextY;
                 }
             }
             time = at;
@@ -353,16 +451,30 @@ final class RoutPercussion {
             size = touchSize;
         }
 
-        private void check(RoutPercussion kit, double now, float x, float y, float size, float speed,
-                           Clock clock, int grid, boolean audition, HitSink output) {
+        private void check(RoutPercussion kit, double now, float x, float y, float previousX, float previousY,
+                           float size, float speed, Clock clock, int grid, boolean audition, HitSink output) {
             int pad = kit.nearest(x, y);
             float distance = kit.distanceSquared(pad, x, y);
             if (pad == inside && distance <= RADIUS * RADIUS * 1.28f) return;
             inside = distance <= RADIUS * RADIUS ? pad : -1;
             if (inside < 0 || !audition) return;
-            float velocity = strikeVelocity(speed, size);
+            if (kit.distanceSquared(pad, previousX, previousY) > RADIUS * RADIUS) {
+                // Refine the contact point between the last outside and first inside positions.
+                for (int i = 0; i < 8; i++) {
+                    float midX = (previousX + x) * .5f, midY = (previousY + y) * .5f;
+                    if (kit.distanceSquared(pad, midX, midY) > RADIUS * RADIUS) {
+                        previousX = midX;
+                        previousY = midY;
+                    } else {
+                        x = midX;
+                        y = midY;
+                    }
+                }
+            }
+            float strikeX = (x - kit.x[pad]) * kit.aspect / RADIUS;
+            float strikeY = (kit.y[pad] - y) / RADIUS;
             output.accept(kit.hit(pad, now, clock == null ? now : clock.deadline(now, grid),
-                    velocity, size, generation));
+                    strikeVelocity(speed, size), size, generation, strikeX, strikeY));
         }
     }
 }

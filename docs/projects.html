@@ -18,6 +18,7 @@
         <a href="lanes.html">Lanes</a>
         <a href="groups.html">Groups</a>
         <a href="perc.html">PERC</a>
+        <a href="sample.html">SAMPLE</a>
         <a href="synth.html">SYNTH</a>
         <a href="midi.html">MIDI</a>
         <a href="projects.html" aria-current="page">Projects</a>
@@ -54,27 +55,104 @@
         recalls scenes in library order.</p>
         <p>A scene stores all eight banks and their paths, automation, group motion and blends, and the selected bank and contact-size calibration. PERC note assignments and SYNTH scales are saved per bank in each scene. MIDI CC assignments and output format apply across scenes. A project backup carries those settings too. Older six-lane scenes open in Bank A.</p>
 
+        <p>For ways to use a recalled scene in a live set, see <a href="index.html#playing-suggestions">Playing suggestions</a>.</p>
+
+        <h3 id="clips">Record automation clips</h3>
+        <p>Open <strong>CLIPS</strong> from <strong>SOUND</strong> in PERC, SYNTH or SAMPLE,
+        or choose <strong>SCENES → CLIPS</strong>. <strong>CONTROL CLIP</strong> shows the selected
+        slot’s recorded curves, current values and playhead. Each bank has four slots in the scene.</p>
+        <ol>
+          <li>Choose a slot, set <strong>LENGTH</strong>, and tap <strong>RECORD</strong>.
+          ROUT opens the control page you came from, or the selected node or path editor if you started from <strong>SOUND</strong> or <strong>SCENES</strong>.</li>
+          <li>Move the controls you want to capture. Use <strong>BACK TO CLIP</strong> beside
+          <strong>BACK</strong> in the header to inspect the curves while recording. Choose
+          <strong>EDIT CONTROLS</strong> to resume editing. <strong>BACK</strong> closes the
+          current panel while the take keeps recording.</li>
+          <li>Tap <strong>STOP CLIP REC</strong> in the editor or <strong>STOP REC</strong> in Control Clip.
+          The clip plays from the beginning.</li>
+        </ol>
+        <p>Record engine and envelope controls in PERC, SYNTH and SAMPLE, brush controls in SAMPLE,
+        and Level, Pan, Delay and Reverb sends in the mixers. PERC reads its engine settings at
+        each strike. In SYNTH, continuous controls can shape notes that are already playing.
+        The first edit of a control in a pass replaces that control’s previous curve. <strong>PLAY OFF</strong> stops automation and
+        <strong>CLEAR</strong> empties the selected slot.</p>
+        <p>Tap <strong>REWIND</strong> to restart the current Control Clip while it’s playing.
+        This resets the automation playhead while drawn paths keep running.</p>
+        <p>Save or update the scene to keep its clips. A recalled scene starts its playing Control Clips
+        from the beginning. Clip length and drawn path lengths can differ. Each bank can play
+        one Control Clip at a time. Selecting another slot starts that slot from the beginning
+        when playback is on. Controls without a curve in that slot use the current settings.</p>
+        <figure class="screen">
+          <a class="figure-link" href="images/control-clip.png">
+            <img src="images/control-clip.png" width="1920" height="1080" alt="Control Clip shows automation curves for Delay Send, Filter Cutoff, and FM Mod 1 Index, with Rewind in the transport row." loading="lazy" decoding="async">
+          </a>
+          <figcaption>One Control Clip can automate mixer and engine controls together. REWIND returns its playhead to zero.</figcaption>
+        </figure>
+
         <h3 id="chains">Arrange scenes in a chain</h3>
         <ol>
           <li>Save the scenes you need, then open <strong>SCENES → CHAINS → NEW CHAIN</strong>.</li>
-          <li>Name the chain and tap <strong>ADD SCENE</strong> for each step. You can add the same scene more than once.</li>
-          <li>Set each step to 1–128 beats. Use the up and down arrows to reorder the steps or tap <strong>REMOVE</strong> to take a step out.</li>
-          <li>Choose <strong>LOOP</strong> to repeat the chain or <strong>ONCE</strong> for one pass. Tap <strong>SAVE</strong> to keep the chain, then <strong>PLAY</strong> to start it.</li>
+          <li>Name the chain and tap <strong>ADD SCENE</strong> for each scene. You can add the same
+          scene more than once. Use <strong>ADD REST</strong> to insert a gap with no new strikes
+          or notes from the chain. The rest starts at one beat and can be moved or resized like
+          a scene step. Effect tails can continue into the rest.</li>
+          <li>Tap a scene step’s duration and choose <strong>BEATS</strong> or <strong>PHRASE</strong>.
+          Beats accepts 0.25–128. Phrase accepts 1–64 repeats of the scene’s phrase length.
+          Use <strong>−</strong> and <strong>+</strong> to adjust by a quarter beat or one repeat.
+          Rest steps use beats. Use the arrows to reorder steps or <strong>REMOVE</strong> to take one out.</li>
+          <li>Tap <strong>SAVE</strong> to keep the chain. Tap <strong>PLAY</strong> to start from
+          the first step. <strong>LOOP ON</strong> repeats the chain. Turn it off during playback to
+          finish the current pass.</li>
         </ol>
-        <p>The chain uses the current global BPM and recalls each scene at its step boundary. To
-        stop, use <strong>STOP</strong> in the editor or <strong>STOP CHAIN</strong> in the chain library.</p>
+        <h3 id="phrase-length">Set a scene’s phrase length</h3>
+        <p>Hold a saved scene button and choose <strong>PHRASE LENGTH</strong>. <strong>AUTO</strong>
+        uses the longest playing path, including its playback rate, direction and grid. Choose a
+        path such as <strong>A:P2</strong> to use its cycle, or choose <strong>SET BEATS</strong> to
+        enter a fixed length. A scene without playing paths needs a reference path or fixed length.</p>
+        <p>For a scene with 3-beat and 4-beat paths, set 12 beats to let both paths return to their
+        starting points. A chain step set to two repeats then runs for 24 beats. The duration editor
+        shows the calculated total. Free-running MIDI CC paths are measured at the chain’s launch
+        tempo. Each repeat restarts the playing paths and automation in place and lets effects ring out.</p>
+        <figure class="screen">
+          <a class="figure-link" href="images/chain-phrase.png">
+            <img src="images/chain-phrase.png" width="1920" height="1080" alt="Chains shows a scene set to Phrase ×2 followed by a one-beat rest. The transport shows the scene entering phrase two of two." loading="lazy" decoding="async">
+          </a>
+          <figcaption>Main Pattern repeats its four-beat phrase twice. The one-beat rest follows.</figcaption>
+        </figure>
+        <p>The transport shows the current step and beat. <strong>PAUSE</strong> holds the chain,
+        the playing paths and their automation at their current positions. Tap <strong>PLAY</strong>
+        to resume, or <strong>STOP</strong> to return to the beginning for the next launch.
+        Use <strong>REWIND</strong> to jump straight to the first step during playback.
+        The Thor’s <strong>START</strong> button also pauses and resumes a running chain.</p>
+        <p>The chain follows the current global BPM and recalls each scene at its step boundary.
+        Use the D-pad to move through the chain list, editor, and scene picker. Press
+        <strong>SELECT</strong> or <strong>A</strong> to activate the highlighted control, and
+        <strong>B</strong> to go back.</p>
+        <p>In the chain editor, tap <strong>CHAIN LIST</strong> to return to the saved list.
+        <strong>CLOSE VIEW</strong> or <strong>B</strong> returns to the instrument and lets the chain
+        keep playing. <strong>STOP &amp; EXIT</strong> stops playback and closes the view.
+        The square <strong>STOP</strong> icon stops playback and leaves the transport open.</p>
+        <p>While a chain is playing or paused, select another saved chain in the list to launch
+        it as soon as it loads. Use <strong>EDIT</strong> to open a chain for editing during playback.
+        After stopping, Play on the chain list restarts the last chain from its first step.</p>
         <figure class="screen">
           <a class="figure-link" href="images/scenes-chain.png">
-            <img src="images/scenes-chain.png" width="1920" height="1080" alt="Scene chain editor with Intro, Drums, and Keys steps set to 8, 16, and 8 beats." loading="lazy" decoding="async">
+            <img src="images/scenes-chain.png" width="1920" height="1080" alt="Scene chain editor playing Intro. Colored transport icons sit above three step rows. Close View is in the header and Stop &amp; Exit is at the bottom." loading="lazy" decoding="async">
           </a>
-          <figcaption>This three-step chain repeats. Each row has its own beat length, move arrows, and Remove button.</figcaption>
+          <figcaption>The chain plays Intro for 12 beats, then a quarter-beat rest and a three-quarter-beat Keys step. The highlighted Loop icon repeats the chain.</figcaption>
+        </figure>
+        <figure class="screen">
+          <a class="figure-link" href="images/chain-list.png">
+            <img src="images/chain-list.png" width="1920" height="1080" alt="Chains lists Closing, Opening, and Variation with Edit buttons. Opening is highlighted while it plays." loading="lazy" decoding="async">
+          </a>
+          <figcaption>The highlighted row is the current chain. Select another row to switch during playback, or choose EDIT to open its settings.</figcaption>
         </figure>
 
         <h2 id="backup">Back up a project</h2>
         <ol>
           <li>Choose <strong>SETUP → PROJECT → BACK UP PROJECT</strong>.</li>
           <li>On the first use, tap <strong>Choose folder</strong>, select <strong>Documents</strong> in Android Files, and grant access with <strong>Use this folder</strong>. ROUT creates <code>Documents/s3g ROUT</code> and returns to the Project menu. Tap <strong>Back up project</strong> again.</li>
-          <li>Keep the resulting <code>.routproject</code> file. It contains all working banks, all named scenes, and MIDI assignments and settings.</li>
+          <li>Keep the resulting <code>.routproject</code> file. It contains all working banks, named scenes, automation clips, sample WAVs, and MIDI settings.</li>
         </ol>
         <p>Use <strong>CHANGE BACKUP FOLDER</strong> in the Project menu to change where new backups go.</p>
 
@@ -95,6 +173,10 @@
           <li>For Wi-Fi, connect both devices to the same network. Choose <strong>Share over Wi-Fi</strong> and open the displayed address in your computer’s browser.</li>
           <li>For USB, connect the Thor with USB debugging enabled. Choose <strong>Share over USB</strong>. On the computer, download <a href="downloads/ROUT-USB-Share.py" download>ROUT-USB-Share.py</a> and run <code>python3 ROUT-USB-Share.py</code> from the download folder. The helper uses <a href="https://developer.android.com/tools/releases/platform-tools">Android Platform Tools</a> to open the local browser address.</li>
         </ul>
+        <p>For Sample banks, use <strong>WAV samples</strong> or <strong>Sample folder</strong> to send
+        individual WAVs or a folder of WAVs. The upload retains subfolders under <code>Samples</code>.
+        Select a Sample bank on the Thor, then choose <strong>Load</strong> next to a WAV to assign the shared bank WAV.
+        You can also browse those files on the Thor from <strong>SAMPLE → BROWSE SOUNDS → LOAD NODE WAV → SAMPLES</strong>.</p>
         <p>Enter the pairing code shown on the Thor. Download projects and recordings, or send a <code>.routproject</code> or <code>.mp4</code> to the linked folder. To open a transferred project, use <a href="#restore">Restore project</a>. On the Thor, use <strong>STOP SHARING</strong> to close the session.</p>
 
         <nav class="chapter-nav" aria-label="Adjacent chapters">
@@ -106,7 +188,9 @@
         <h2>On this page</h2>
         <ul>
           <li><a href="#scenes">Save and recall scenes</a></li>
+          <li><a href="#clips">Record automation clips</a></li>
           <li><a href="#chains">Arrange scenes in a chain</a></li>
+          <li><a href="#phrase-length">Set a scene’s phrase length</a></li>
           <li><a href="#backup">Back up a project</a></li>
           <li><a href="#restore">Restore and move files</a></li>
           <li><a href="#video">Record a performance</a></li>

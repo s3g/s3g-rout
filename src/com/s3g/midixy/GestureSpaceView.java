@@ -125,6 +125,11 @@ final class GestureSpaceView extends View {
         RoutPercussionGeometry geometry = kit.geometry;
         geometry.update(kit);
         long now = android.os.SystemClock.uptimeMillis();
+        boolean sample = engine.sampleMode();
+        int strikeColor = sample ? PanelStyle.SAMPLE_STRIKE : PanelStyle.PERC_STRIKE;
+        int boundaryColor = sample ? 0xff9c81b3 : 0xff7d8c8d;
+        int evenCell = sample ? 0x55684e7d : 0x55424d4e;
+        int oddCell = sample ? 0x557c5e93 : 0x55536061;
         float rx = RoutPercussion.RADIUS / kit.aspect, ry = RoutPercussion.RADIUS;
         for (int pad = 0; pad < RoutPercussion.PADS; pad++) {
             int count = geometry.count[pad];
@@ -137,18 +142,18 @@ final class GestureSpaceView extends View {
                     addPoint(region, i, x, y, plane);
                     if (plane == 1) {
                         paint.setStyle(Paint.Style.STROKE);
-                        paint.setColor(0x296c8181);
+                        paint.setColor(sample ? 0x299c81b3 : 0x296c8181);
                         line(canvas, x, y, 0, x, y, 1);
                     }
                 }
                 region.close();
                 if (plane == 0) {
                     paint.setStyle(Paint.Style.FILL);
-                    paint.setColor((pad & 1) == 0 ? 0x55424d4e : 0x55536061);
+                    paint.setColor((pad & 1) == 0 ? evenCell : oddCell);
                     canvas.drawPath(region, paint);
                 }
                 paint.setStyle(Paint.Style.STROKE);
-                paint.setColor(plane == 0 ? 0x947d8c8d : 0x477d8c8d);
+                paint.setColor(alpha(boundaryColor, plane == 0 ? 148 : 71));
                 canvas.drawPath(region, paint);
             }
 
@@ -163,22 +168,22 @@ final class GestureSpaceView extends View {
                     float x = kit.x[pad] + dx * fraction, y = kit.y[pad] + dy * fraction;
                     addPoint(strike, i, x, y, plane);
                     if (plane == 1 && i % 8 == 0) {
-                        paint.setColor(alpha(0xffe6eceb, 55 + flash / 2));
+                        paint.setColor(alpha(strikeColor, 55 + flash / 2));
                         line(canvas, x, y, 0, x, y, 1);
                     }
                 }
                 strike.close();
                 paint.setStyle(Paint.Style.FILL);
-                paint.setColor(alpha(0xffe6eceb, (plane == 0 ? 60 : 22) + flash / 2));
+                paint.setColor(alpha(strikeColor, (plane == 0 ? 60 : 22) + flash / 2));
                 canvas.drawPath(strike, paint);
                 paint.setStyle(Paint.Style.STROKE);
-                paint.setColor(alpha(0xffe6eceb, (plane == 0 ? 140 : 86) + flash));
+                paint.setColor(alpha(strikeColor, (plane == 0 ? 140 : 86) + flash));
                 canvas.drawPath(strike, paint);
             }
             paint.setStyle(Paint.Style.FILL);
             paint.setTextAlign(Paint.Align.CENTER);
             paint.setTextSize(dp(11));
-            paint.setColor(0xffe6eceb);
+            paint.setColor(strikeColor);
             project(kit.x[pad], kit.y[pad], .04f, point);
             canvas.drawText(RoutPercussion.nodeName(pad), point[0], point[1], paint);
         }

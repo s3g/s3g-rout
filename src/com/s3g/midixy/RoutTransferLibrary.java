@@ -11,12 +11,16 @@ import java.util.ArrayList;
 import java.util.List;
 
 final class RoutTransferLibrary implements RoutWebShare.Library {
+    interface LoadSample { String load(RoutWebShare.Entry sample) throws IOException; }
+
     private final ContentResolver resolver;
+    private final LoadSample loader;
     private final RoutDocuments folder;
     private final File pending;
 
-    RoutTransferLibrary(ContentResolver resolver, RoutDocuments folder, File pending) {
+    RoutTransferLibrary(ContentResolver resolver, RoutDocuments folder, File pending, LoadSample loader) {
         this.resolver = resolver;
+        this.loader = loader;
         this.folder = folder;
         this.pending = pending;
     }
@@ -28,6 +32,9 @@ final class RoutTransferLibrary implements RoutWebShare.Library {
         if (folder != null) {
             listFolder(entries, "P", false);
             listFolder(entries, "R", true);
+            for (RoutDocuments.Entry sample : folder.sharedSamples()) {
+                entries.add(new RoutWebShare.Entry("S", sample.name, sample.bytes, () -> open(sample)));
+            }
         }
         File[] takes = pending.listFiles();
         if (takes != null) {
@@ -58,6 +65,13 @@ final class RoutTransferLibrary implements RoutWebShare.Library {
             throw failure;
         }
     }
+
+    @Override public String receiveSample(String path, long length, InputStream input) throws IOException {
+        if (folder == null) throw new IOException("Choose a ROUT folder on the Thor.");
+        return folder.receiveSample(path, length, input);
+    }
+
+    @Override public String loadSample(RoutWebShare.Entry sample) throws IOException { return loader.load(sample); }
 
     @Override public String receive(String name, long length, InputStream input) throws IOException {
         if (folder == null) throw new IOException("Choose a ROUT folder on the Thor.");

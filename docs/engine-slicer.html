@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Slicer · s3g ROUT manual</title>
+    <meta name="description" content="Cut one WAV into individually playable chops. Assign cuts to strike zones, cycle through them on crossings, or walk through them during a burst.">
+    <link rel="stylesheet" href="assets/styles.css">
+    <script src="assets/lightbox.js" defer></script>
+  </head>
+  <body>
+    <a class="skip" href="#content">Skip to content</a>
+    <header class="site-header">
+      <a class="brand" href="index.html">s3g ROUT <span>MANUAL</span></a>
+      <nav class="top-nav" aria-label="Manual chapters">
+        <a href="index.html">Start</a>
+        <a href="interface.html">Interface</a>
+        <a href="lanes.html">Lanes</a>
+        <a href="groups.html">Groups</a>
+        <a href="perc.html">PERC</a>
+        <a href="sample.html">SAMPLE</a>
+        <a href="synth.html">SYNTH</a>
+        <a href="engines.html" aria-current="location">Engines</a>
+        <a href="midi.html">MIDI</a>
+        <a href="projects.html">Projects</a>
+        <a href="https://github.com/s3g/s3g-rout">GitHub</a>
+      </nav>
+    </header>
+
+    <div class="page-shell">
+      <main class="content" id="content">
+        <h1>Slicer</h1>
+        <p class="lead">Cut one WAV into individually playable chops. Assign cuts to strike zones, cycle through them on crossings, or walk through them during a burst.</p>
+        <p class="reference-parent"><a href="engines.html">All engines</a></p>
+
+        <h2 id="slice-edit">Make and assign slices</h2>
+        <p>Use <strong>SLICE</strong> on a Slicer node to select one chop. A new WAV uses its
+        embedded cue points when available. For other WAVs, ROUT starts with a 16-slice grid.
+        Open the node’s <strong>ENGINE → SLICE EDIT</strong> page. In <strong>MAP</strong>, choose
+        <strong>EQUAL SLICES</strong> for 4, 8, 16, 32 or 64 slices. ROUT snaps each cut to a nearby
+        zero crossing when possible. Choose <strong>WAV CUES</strong> to read file markers, or
+        <strong>DETECT TRANSIENTS</strong> to find attacks at Low, Normal or High sensitivity. The chooser
+        shows how many slices each setting found.</p>
+        <p>Tap the waveform, then choose <strong>+ CUT</strong> to insert a marker. Drag near the top
+        of a marker to move it, or use <strong>−1 FRAME</strong> and <strong>+1 FRAME</strong> to nudge it.
+        Tap the slice number below the waveform to jump to another slice. <strong>MARKER</strong> lets
+        you name the cut or enter its position in milliseconds. Use the zoom controls above the waveform,
+        in the same order as Oneshot. Drag the waveform below the handles to pan while zoomed in.
+        A map can hold 128 slice starts. <strong>AUDITION</strong> plays the selected slice and becomes
+        <strong>STOP</strong> while it is playing.
+        <strong>APPLY</strong> updates the node’s WAV, or the shared map if the node uses the bank WAV.
+        <strong>SAVE WAV COPY</strong> exports the audio with the cue points and names embedded. To keep the map in a node preset,
+        apply the map and tap <strong>SAVE</strong> in the node editor.</p>
+        <p>Under <strong>ASSIGN</strong>, choose <strong>Assign to Node</strong> to give the selected chop
+        to a specific strike zone. <strong>Map Next Six</strong> assigns up to six consecutive slices starting at the selected slice
+        to N1–N6. Both actions keep existing brush and mixer settings and leave Slice Edit open. A
+        local WAV stays local to its assigned nodes. Assigning from a shared WAV applies the draft to
+        the shared bank map. <strong>PRE-ROLL</strong> adjusts the node’s playback lead-in. Slice Edit
+        shades the lead-in and includes it in forward audition.</p>
+        <figure class="screen">
+          <a class="figure-link" href="images/sample-slice-edit.png">
+            <img src="images/sample-slice-edit.png" width="1920" height="1080" alt="Slice Edit displays eight cut markers across a waveform." loading="lazy" decoding="async">
+          </a>
+          <figcaption>Find a cut in the waveform, then audition, move, or remove its marker.</figcaption>
+        </figure>
+
+        <h2 id="controls">Slicer parameters</h2>
+        <div class="table-scroll"><table class="parameter-table">
+          <thead><tr><th scope="col">Control</th><th scope="col">What it controls</th></tr></thead>
+          <tbody>
+            <tr><td>SLICE</td><td>Selects the first chop. The sample region runs from that marker up to the next marker or the end of the WAV.</td></tr>
+            <tr><td>PLAY / SPEED</td><td>Plays the chop forward, in reverse, or in a loop at the selected rate. Speed affects pitch and duration.</td></tr>
+            <tr><td>LOOP TIME / JOIN</td><td>Sets the maximum time a looped strike can play and blends the seam between passes. In Slicer the whole chop repeats.</td></tr>
+            <tr><td>PRE-ROLL</td><td>Starts a forward hit slightly before the slice start, or a reverse hit just after its end. Cue positions stay in place. In Loop mode the lead-in plays once.</td></tr>
+            <tr><td>ADVANCE / SPAN</td><td>NEXT or PREV changes the starting slice once per crossing, even at HITS 1. The range starts at SLICE and covers SPAN slices, or goes TO END. PREV starts at SLICE and wraps backwards through the range. Audition stays on the selected slice.</td></tr>
+            <tr><td>RETRIGGER / CHOKE</td><td>Sets how hits on the same node and hits on other nodes in the same group overlap. See the SAMPLE chapter for shared playback controls.</td></tr>
+          </tbody>
+        </table></div>
+        <p>Advance wraps within its range. A fresh scene or transport restart returns it to the
+        selected slice. <strong>WALK</strong> still controls repeats within a burst and can walk outside
+        the Advance range. For a drawn breakbeat, try assigning six chops, setting them to one choke
+        group, then enabling Advance on just one or two nodes.</p>
+
+        <h2 id="repeat-fx">Repeat effects</h2>
+        <p>Use <a href="sample.html#slice-brushes">Brush</a> to set <strong>HITS</strong> to 2 or more
+        and choose your spacing. The <strong>Repeat FX</strong> page shapes the following hits.
+        With one hit, this page shows <strong>Requires HITS 2+</strong>.
+        <strong>ADVANCE</strong> works between crossings. <strong>WALK</strong> works within a burst.</p>
+        <div class="table-scroll"><table>
+          <thead><tr><th scope="col">Page</th><th scope="col">Control</th><th scope="col">What it controls</th></tr></thead>
+          <tbody>
+        <tr><td>Repeat FX</td><td>WALK</td><td>A burst starts at the chop selected for that crossing. <strong>SAME</strong> repeats it, <strong>NEXT</strong> and <strong>PREV</strong> step through the markers and wrap at the ends, and <strong>RAND</strong> picks a different slice for each repeat when possible.</td></tr>
+        <tr><td>Repeat FX</td><td>ACCENT</td><td><strong>FALL</strong> softens successive hits and <strong>RISE</strong> builds from a softer start to the normal strike level. <strong>FLAT</strong> keeps every hit at the same level.</td></tr>
+        <tr><td>Repeat FX</td><td>FLIP</td><td><strong>KEEP</strong> uses the engine’s direction, <strong>ALT</strong> alternates the direction from the second hit, and <strong>LAST</strong> flips only the final repeat. Flipped hits in Loop mode play backward once.</td></tr>
+          </tbody>
+        </table></div>
+        <p>For a breakbeat fill, choose slice 7, set <strong>HITS</strong> to 4 and
+        <strong>DIVISION</strong> to 1/32, then choose <strong>NEXT</strong> for WALK and
+        <strong>LAST</strong> for FLIP. With all chances at 100% and enough markers, a single
+        crossing plays slices 7–10 and reverses the fourth hit.</p>
+
+        <nav class="chapter-nav" aria-label="Adjacent engine pages">
+          <a href="engine-oneshot.html" rel="prev">← Oneshot</a>
+          <a href="engines.html" rel="next">Engines →</a>
+        </nav>
+      </main>
+      <nav class="toc" aria-label="On this page">
+        <h2>On this page</h2>
+        <ul>
+          <li><a href="#slice-edit">Make and assign slices</a></li>
+          <li><a href="#controls">Slicer parameters</a></li>
+          <li><a href="#repeat-fx">Repeat effects</a></li>
+        </ul>
+      </nav>
+    </div>
+    <dialog class="lightbox" aria-label="Enlarged manual figure">
+      <form method="dialog"><button type="submit" autofocus>Close image</button></form>
+      <img alt="">
+    </dialog>
+  </body>
+</html>

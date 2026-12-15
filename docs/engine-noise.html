@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Noise · s3g ROUT manual</title>
+    <meta name="description" content="Shape noise into hats, texture beds, irregular clicks, or pitched bands that follow a note.">
+    <link rel="stylesheet" href="assets/styles.css">
+    <script src="assets/lightbox.js" defer></script>
+  </head>
+  <body>
+    <a class="skip" href="#content">Skip to content</a>
+    <header class="site-header">
+      <a class="brand" href="index.html">s3g ROUT <span>MANUAL</span></a>
+      <nav class="top-nav" aria-label="Manual chapters">
+        <a href="index.html">Start</a>
+        <a href="interface.html">Interface</a>
+        <a href="lanes.html">Lanes</a>
+        <a href="groups.html">Groups</a>
+        <a href="perc.html">PERC</a>
+        <a href="sample.html">SAMPLE</a>
+        <a href="synth.html">SYNTH</a>
+        <a href="engines.html" aria-current="location">Engines</a>
+        <a href="midi.html">MIDI</a>
+        <a href="projects.html">Projects</a>
+        <a href="https://github.com/s3g/s3g-rout">GitHub</a>
+      </nav>
+    </header>
+
+    <div class="page-shell">
+      <main class="content" id="content">
+        <h1>Noise</h1>
+        <p class="lead">Shape noise into hats, texture beds, irregular clicks, or pitched bands that follow a note.</p>
+        <p class="reference-parent"><a href="engines.html">All engines</a></p>
+
+        <h2 id="play">Play Noise</h2>
+        <p><strong>NOISE LITE</strong> is a compact PERC voice. <strong>NOISE FULL</strong> is available in <a href="perc.html#sounds">PERC</a> and <a href="synth.html#sounds">SYNTH</a>. Its <strong>BANK</strong> type filters noise into tuned bands. The other types shape short events or interrupt a continuous bed. Use the node or path’s amp envelope to place these textures inside the phrase.</p>
+        <ol>
+          <li>For a short PERC snare, load <strong>Ash Snap</strong> under SNARE in NOISE LITE. Move <strong>COLOR</strong> toward the bright end and shorten the node’s amp decay to leave more space between hits.</li>
+          <li>For a dry click pattern, load <strong>Air Dust</strong> in NOISE FULL and reduce <strong>EVENT RATE</strong>. Raise <strong>CLUSTERING</strong> so the pulses come in groups.</li>
+          <li>For a pitched SYNTH sound, load <strong>Noise Sub</strong> from BASS or <strong>Air Pad</strong> from PAD. Narrow <strong>BAND WIDTH</strong> to clarify the note or widen it for a noisier edge.</li>
+        </ol>
+
+        <h2 id="lite">Noise Lite</h2>
+        <div class="table-scroll"><table class="parameter-table">
+          <thead><tr><th scope="col">Control</th><th scope="col">What it controls</th></tr></thead>
+          <tbody>
+            <tr><td>TYPE</td><td>BAND gives continuous filtered noise. DUST, CRACKLE and CLICK emphasize pulses, STATIC gives rough continuous noise, and DATA produces a stepped signal.</td></tr>
+            <tr><td>COLOR / BANDWIDTH</td><td>Darker or brighter noise around the selected zone and how broad its filtered band sounds.</td></tr>
+            <tr><td>DENSITY</td><td>Pulse or value-update rate in the event types.</td></tr>
+            <tr><td>EDGE / WIDTH</td><td>Strength of the bright transient or rough edge and how far it spreads across stereo.</td></tr>
+          </tbody>
+        </table></div>
+
+        <h2 id="full">Noise Full parameters</h2>
+        <div class="table-scroll"><table class="parameter-table">
+          <thead><tr><th scope="col">Page</th><th scope="col">Control</th><th scope="col">What it controls</th></tr></thead>
+          <tbody>
+            <tr><td>MAIN</td><td>TYPE</td><td>BANK selects pitched bands. DUST and CRACKLE give different impulse shapes. STATIC produces a bed with interruptions, CLICK gives short pulses, CUTS opens bursts of noise, and DATA repeats stepped grains.</td></tr>
+            <tr><td>MAIN</td><td>TRANSPOSE / WIDTH / LEVEL</td><td>Pitch offset for the engine, stereo spread of bands or events, and level before the mixer.</td></tr>
+            <tr><td>MAIN</td><td>COLOR / LOW PASS / RESOLUTION / SEED</td><td>Noise color, tone cutoff, quantization resolution, and the starting pattern for the random generator. Lower resolution makes events more stepped.</td></tr>
+            <tr><td>BANK</td><td>BAND COUNT / BAND WIDTH / TILT</td><td>Number of active bands, the width of each band, and how loud higher bands are relative to lower ones.</td></tr>
+            <tr><td>BANK</td><td>STRETCH / MOTION / MOTION RATE / LEAK</td><td>Spreads or compresses band ratios, sweeps their center frequencies, sets sweep speed, and adds unfiltered noise.</td></tr>
+            <tr><td>BANK</td><td>BAND GRID</td><td>HARMONIC uses integer ratios. ODD keeps odd ratios. METALLIC uses a non-harmonic spacing. CUSTOM reads individual ratios.</td></tr>
+            <tr><td>BANDS 1–32</td><td>RATIO / LEVEL</td><td>Each group gives four individual ratios and levels. Editing a ratio copies the current grid to CUSTOM so you can change one band without rebuilding the others. LEVEL at zero silences a band. Negative levels invert its polarity.</td></tr>
+            <tr><td>EVENTS</td><td>EVENT RATE / EVENT SIZE / CLUSTERING / VARIATION</td><td>Typical event frequency, its nominal duration, the degree of clustering, and variation in duration and level. STATIC shows just these event controls.</td></tr>
+            <tr><td>EVENTS</td><td>EDGE / NOISE BED / REPEATS / DATA VAR</td><td>Event edge softness, background noise, and repetitions per event. DATA VAR lets repeated DATA grains vary instead of replaying the same steps.</td></tr>
+          </tbody>
+        </table></div>
+        <p>Lower <strong>LEAK</strong> and reduce <strong>BAND WIDTH</strong> when a BANK preset is hard to hear as a note. If a shortened PERC envelope hides the event pattern, lengthen the node’s amp decay and listen to the whole tail before changing the engine.</p>
+
+        <nav class="chapter-nav" aria-label="Adjacent engine pages">
+          <a href="engine-fm.html" rel="prev">← FM</a>
+          <a href="engine-reson.html" rel="next">Reson →</a>
+        </nav>
+      </main>
+      <nav class="toc" aria-label="On this page">
+        <h2>On this page</h2>
+        <ul>
+          <li><a href="#play">Play Noise</a></li>
+          <li><a href="#lite">Noise Lite</a></li>
+          <li><a href="#full">Noise Full parameters</a></li>
+        </ul>
+      </nav>
+    </div>
+    <dialog class="lightbox" aria-label="Enlarged manual figure">
+      <form method="dialog"><button type="submit" autofocus>Close image</button></form>
+      <img alt="">
+    </dialog>
+  </body>
+</html>

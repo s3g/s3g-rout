@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>FM · s3g ROUT manual</title>
+    <meta name="description" content="Use frequency modulation for punchy drums, metallic attacks, basses, and pads with moving overtones.">
+    <link rel="stylesheet" href="assets/styles.css">
+    <script src="assets/lightbox.js" defer></script>
+  </head>
+  <body>
+    <a class="skip" href="#content">Skip to content</a>
+    <header class="site-header">
+      <a class="brand" href="index.html">s3g ROUT <span>MANUAL</span></a>
+      <nav class="top-nav" aria-label="Manual chapters">
+        <a href="index.html">Start</a>
+        <a href="interface.html">Interface</a>
+        <a href="lanes.html">Lanes</a>
+        <a href="groups.html">Groups</a>
+        <a href="perc.html">PERC</a>
+        <a href="sample.html">SAMPLE</a>
+        <a href="synth.html">SYNTH</a>
+        <a href="engines.html" aria-current="location">Engines</a>
+        <a href="midi.html">MIDI</a>
+        <a href="projects.html">Projects</a>
+        <a href="https://github.com/s3g/s3g-rout">GitHub</a>
+      </nav>
+    </header>
+
+    <div class="page-shell">
+      <main class="content" id="content">
+        <h1>FM</h1>
+        <p class="lead">Use frequency modulation for punchy drums, metallic attacks, basses, and pads with moving overtones.</p>
+        <p class="reference-parent"><a href="engines.html">All engines</a></p>
+
+        <h2 id="play">Play FM</h2>
+        <p>In <a href="perc.html#sounds">PERC</a>, load <strong>FM LITE</strong> or <strong>FM FULL</strong> on a node. The selected drum category sets the starting pitch. In <a href="synth.html#sounds">SYNTH</a>, <strong>FM FULL</strong> follows the note you play. A <strong>carrier</strong> gives the sound its pitch, while the <strong>modulators</strong> change its shape and add overtones. A ratio near a whole number tends to sound more pitched. Try a non-integer ratio for metallic sounds.</p>
+        <ol>
+          <li>For a PERC kick, start with <strong>Sub Drop</strong> in FM LITE under KICK. Reduce <strong>SWEEP</strong> for a tighter pitch drop, then shorten <strong>INDEX DECAY</strong> to keep the tail clean.</li>
+          <li>For a metallic PERC hit, load <strong>FM Bell</strong> in FM FULL. Keep <strong>SER</strong>, then move <strong>MOD 2 RATIO</strong> and adjust <strong>MOD 2 INDEX</strong> to hear the second operator at work.</li>
+          <li>For a held SYNTH sound, load <strong>FM Pad</strong> in the Pad category. Raise an operator’s <strong>END</strong> level to keep its overtones audible after the attack.</li>
+        </ol>
+
+        <h2 id="lite">FM Lite</h2>
+        <figure class="screen">
+          <a class="figure-link" href="images/perc-engine.png">
+            <img src="images/perc-engine.png" width="1920" height="1080" alt="FM LITE Hit editor with bend, sweep, ratio, index, impact, and noise controls." loading="lazy" decoding="async">
+          </a>
+          <figcaption>The HIT page edits the FM LITE kick’s pitch sweep, impact, and noise.</figcaption>
+        </figure>
+        <div class="table-scroll"><table class="parameter-table">
+          <thead><tr><th scope="col">Control</th><th scope="col">What it controls</th></tr></thead>
+          <tbody>
+            <tr><td>BEND / SWEEP</td><td>Pitch offset at the attack and how long it takes to settle. Positive bend falls into the base pitch. Negative bend rises.</td></tr>
+            <tr><td>RATIO ×100</td><td>Modulator pitch relative to the carrier. 100 means 1× and 200 means 2×.</td></tr>
+            <tr><td>INDEX / INDEX DECAY</td><td>Depth of modulation at the hit and how fast the sound loses those extra overtones.</td></tr>
+            <tr><td>IMPACT</td><td>Level of the short pitched attack.</td></tr>
+            <tr><td>NOISE / NOISE DECAY</td><td>Level and length of the noise tail.</td></tr>
+          </tbody>
+        </table></div>
+
+        <h2 id="routing">FM Full algorithms</h2>
+        <div class="table-scroll"><table class="parameter-table">
+          <thead><tr><th scope="col">Algorithm</th><th scope="col">What it controls</th></tr></thead>
+          <tbody>
+            <tr><td>2OP</td><td>Mod 1 shapes the carrier. Start here to hear how one ratio and index interact.</td></tr>
+            <tr><td>SER</td><td>Mod 2 shapes Mod 1, which then shapes the carrier. Use a small amount of Mod 2 for a changing, layered attack.</td></tr>
+            <tr><td>PAR</td><td>Mod 1 and Mod 2 both shape the carrier directly. The two ratios are easier to hear separately.</td></tr>
+            <tr><td>RING</td><td>Mod 1 shapes the carrier, and Mod 2 modulates that signal’s amplitude. Mod 2 Index sets how much ring modulation joins the sound.</td></tr>
+          </tbody>
+        </table></div>
+
+        <h2 id="full">FM Full parameters</h2>
+        <figure class="screen">
+          <a class="figure-link" href="images/synth-engine.png">
+            <img src="images/synth-engine.png" width="1920" height="1080" alt="FM FULL synthesis editor with a page selector, mode, algorithm, ratio, index, and feedback controls." loading="lazy" decoding="async">
+          </a>
+          <figcaption>Use the page arrows to reach the rest of the FM FULL parameters.</figcaption>
+        </figure>
+        <div class="table-scroll"><table class="parameter-table">
+          <thead><tr><th scope="col">Page</th><th scope="col">Control</th><th scope="col">What it controls</th></tr></thead>
+          <tbody>
+            <tr><td>MAIN</td><td>MODE</td><td>TONE sustains under the note envelope. DRUM adds an internal decay, pitch sweep and strike controls.</td></tr>
+            <tr><td>MAIN</td><td>TRANSPOSE / WIDTH / LEVEL</td><td>Engine pitch offset, stereo spread, and level before the node or path mixer.</td></tr>
+            <tr><td>MAIN</td><td>ALGORITHM / MOD 1 RATIO / MOD 1 INDEX / FEEDBACK</td><td>Operator routing, the first modulator’s pitch ratio and depth, and how strongly Mod 1 feeds back into itself.</td></tr>
+            <tr><td>COLOR</td><td>MOD 2 RATIO / MOD 2 INDEX</td><td>Pitch and depth for the second modulator. Switch from 2OP to use it.</td></tr>
+            <tr><td>COLOR</td><td>DETUNE / FM MIX</td><td>Detunes the engine’s two sides. FM MIX blends the plain carrier with the modulated sound.</td></tr>
+            <tr><td>COLOR</td><td>FM CUTOFF / FM RESONANCE / DRIVE</td><td>The engine’s low-pass cutoff, emphasis at that cutoff, and saturation after filtering. The editor’s FILTER ADSR is a separate stage.</td></tr>
+            <tr><td>COLOR</td><td>HARMONICS</td><td>Adds overtones to the carrier below zero and to the modulators above zero. At zero the operators use sine waves.</td></tr>
+            <tr><td>HIT</td><td>BODY DECAY / INDEX DECAY</td><td>DRUM body tail and the shared index decay. INDEX DECAY is shown when an operator uses INDEX timing and fades to a lower depth.</td></tr>
+            <tr><td>HIT</td><td>PITCH SWEEP / SWEEP TIME</td><td>Pitch offset at the start of a DRUM hit and how fast it falls or rises to the settled note.</td></tr>
+            <tr><td>HIT</td><td>IMPACT / HARDNESS / NOISE / NOISE DECAY</td><td>Level and brightness of the brief impact, followed by the level and decay of the noise layer.</td></tr>
+            <tr><td>OP ENVELOPES</td><td>MOD 1/2 ATTACK / DECAY / END / CURVE</td><td>Each envelope shapes modulation depth. ATTACK rises to the set index. DECAY approaches END as a percentage of that index. INDEX uses shared timing and AUTO ends at zero for DRUM or holds for TONE. CURVE sets how depth moves between levels.</td></tr>
+          </tbody>
+        </table></div>
+        <p>A high index or feedback can overwhelm the attack. Start by listening to one modulator with <strong>FM MIX</strong> all the way up. Then lower the mix to bring the plain carrier back in. PERC captures these settings at each strike. In SYNTH, the amp envelope still controls the note’s volume, even when the operator envelopes have already settled.</p>
+
+        <nav class="chapter-nav" aria-label="Adjacent engine pages">
+          <a href="engines.html" rel="prev">← Engines</a>
+          <a href="engine-noise.html" rel="next">Noise →</a>
+        </nav>
+      </main>
+      <nav class="toc" aria-label="On this page">
+        <h2>On this page</h2>
+        <ul>
+          <li><a href="#play">Play FM</a></li>
+          <li><a href="#lite">FM Lite</a></li>
+          <li><a href="#routing">FM Full algorithms</a></li>
+          <li><a href="#full">FM Full parameters</a></li>
+        </ul>
+      </nav>
+    </div>
+    <dialog class="lightbox" aria-label="Enlarged manual figure">
+      <form method="dialog"><button type="submit" autofocus>Close image</button></form>
+      <img alt="">
+    </dialog>
+  </body>
+</html>

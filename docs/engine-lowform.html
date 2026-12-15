@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Lowform · s3g ROUT manual</title>
+    <meta name="description" content="Build a bass or pad from a stable low oscillator, a selectable body, and an optional texture layer.">
+    <link rel="stylesheet" href="assets/styles.css">
+    <script src="assets/lightbox.js" defer></script>
+  </head>
+  <body>
+    <a class="skip" href="#content">Skip to content</a>
+    <header class="site-header">
+      <a class="brand" href="index.html">s3g ROUT <span>MANUAL</span></a>
+      <nav class="top-nav" aria-label="Manual chapters">
+        <a href="index.html">Start</a>
+        <a href="interface.html">Interface</a>
+        <a href="lanes.html">Lanes</a>
+        <a href="groups.html">Groups</a>
+        <a href="perc.html">PERC</a>
+        <a href="sample.html">SAMPLE</a>
+        <a href="synth.html">SYNTH</a>
+        <a href="engines.html" aria-current="location">Engines</a>
+        <a href="midi.html">MIDI</a>
+        <a href="projects.html">Projects</a>
+        <a href="https://github.com/s3g/s3g-rout">GitHub</a>
+      </nav>
+    </header>
+
+    <div class="page-shell">
+      <main class="content" id="content">
+        <h1>Lowform</h1>
+        <p class="lead">Build a bass or pad from a stable low oscillator, a selectable body, and an optional texture layer.</p>
+        <p class="reference-parent"><a href="engines.html">All engines</a></p>
+
+        <h2 id="play">Play Lowform</h2>
+        <p>In <a href="synth.html#sounds">SYNTH</a>, choose <strong>LOWFORM</strong> in <strong>BROWSE SOUNDS</strong>. A held note plays the three layers together. Balance <strong>FOUNDATION LEVEL</strong>, <strong>BODY LEVEL</strong>, and <strong>TEXTURE LEVEL</strong> first so you can hear what each layer contributes.</p>
+        <ol>
+          <li>Start with <strong>Lowform Acid</strong> for a resonant bass. Move <strong>LOWFORM CUTOFF</strong>, then try positive <strong>FILTER ENV</strong> with a short <strong>FILTER DECAY</strong> for a sharper strike.</li>
+          <li>Try <strong>Lowform Swarm</strong> for a held pad. Increase Body B for detune, then adjust Body D to hear the slower pitch drift.</li>
+          <li>Try <strong>Lowform Throat</strong>. Move Body A for the vowel and Body B for the formant shift. Bring up the foundation if the low note gets lost.</li>
+        </ol>
+
+        <h2 id="bodies">Body controls A–E</h2>
+        <div class="table-scroll" tabindex="0" role="region" aria-label="Body controls by model"><table class="parameter-table body-matrix">
+          <thead><tr><th scope="col">Body</th><th scope="col">A</th><th scope="col">B</th><th scope="col">C</th><th scope="col">D</th><th scope="col">E</th></tr></thead>
+          <tbody>
+            <tr><td>PRESS</td><td>Sine to saw</td><td>Pulse level</td><td>Pulse width</td><td>Cross-modulated layer</td><td>Drive</td></tr>
+            <tr><td>SWARM</td><td>Saturation</td><td>Detune spread</td><td>Oscillator count</td><td>Slow drift</td><td>Saw blend</td></tr>
+            <tr><td>ACID</td><td>Saw to pulse</td><td>Ladder feedback</td><td>Pulse width</td><td>Ladder input drive</td><td>Ladder cutoff offset</td></tr>
+            <tr><td>RAVE</td><td>Oscillator shape</td><td>Divided sub level</td><td>Stereo smear</td><td>Noise</td><td>Saturation</td></tr>
+            <tr><td>THROAT</td><td>Vowel</td><td>Formant shift</td><td>Formant resonance</td><td>Glottal pulse shape</td><td>Saturation</td></tr>
+            <tr><td>SYNC</td><td>Synced oscillator shape</td><td>Sync ratio</td><td>Sweep depth</td><td>Sweep decay</td><td>Ring blend</td></tr>
+          </tbody>
+        </table></div>
+        <p>The same five controls take on different functions as you change BODY. ACID has its own ladder stage, which still shapes the body when the separate Lowform filter is off.</p>
+
+        <h2 id="controls">Shared Lowform parameters</h2>
+        <div class="table-scroll"><table class="parameter-table">
+          <thead><tr><th scope="col">Page</th><th scope="col">Control</th><th scope="col">What it controls</th></tr></thead>
+          <tbody>
+            <tr><td>VOICE</td><td>BODY / TRANSPOSE / WIDTH / LEVEL</td><td>Selects the body model, pitch offset, stereo spread, and engine output level.</td></tr>
+            <tr><td>VOICE</td><td>FOUNDATION WAVE / FOUNDATION OCTAVE / FOUNDATION LEVEL</td><td>Shape of the low oscillator (SINE, TRI or ROUND), its octave relative to the note, and its level.</td></tr>
+            <tr><td>BODY</td><td>BODY LEVEL / BODY DECAY</td><td>Amount of body in the mix and the speed of its internal decay. A–E follow the selected body model.</td></tr>
+            <tr><td>TEXTURE</td><td>TEXTURE TYPE / TEXTURE LEVEL</td><td>Blends OFF, NOISE, CORR (correlated noise), RING, or WIRE into the sound.</td></tr>
+            <tr><td>TEXTURE</td><td>TEXTURE COLOR / TEXTURE TRACK / TEXTURE WIDTH</td><td>Shapes the texture tone and spread. TRACK links CORR or WIRE to the played pitch.</td></tr>
+            <tr><td>TEXTURE</td><td>TEXTURE DECAY / TEXTURE ATTACK</td><td>How long the texture lasts and how quickly it comes in.</td></tr>
+            <tr><td>FILTER</td><td>FILTER TYPE / LOWFORM CUTOFF / LOWFORM RESONANCE / FILTER DRIVE</td><td>Engine filter mode, cutoff, emphasis, and saturation. The path’s FILTER ADSR remains a separate stage.</td></tr>
+            <tr><td>FILTER</td><td>KEY TRACK / FILTER ENV / FILTER DECAY</td><td>How the cutoff follows the note, how far the filter moves up or down on a new note, and how fast it returns.</td></tr>
+            <tr><td>TRANSIENT</td><td>PUNCH / PUNCH TIME</td><td>Initial pitch offset and the time it takes to return to the played note.</td></tr>
+            <tr><td>TRANSIENT</td><td>OUTPUT DRIVE / LOW RETURN</td><td>Saturates the engine output and restores some of the low foundation beneath the processed layers.</td></tr>
+          </tbody>
+        </table></div>
+
+        <nav class="chapter-nav" aria-label="Adjacent engine pages">
+          <a href="engine-wt.html" rel="prev">← WT</a>
+          <a href="engine-membrane-kick.html" rel="next">Membrane Kick →</a>
+        </nav>
+      </main>
+      <nav class="toc" aria-label="On this page">
+        <h2>On this page</h2>
+        <ul>
+          <li><a href="#play">Play Lowform</a></li>
+          <li><a href="#bodies">Body controls A–E</a></li>
+          <li><a href="#controls">Shared Lowform parameters</a></li>
+        </ul>
+      </nav>
+    </div>
+    <dialog class="lightbox" aria-label="Enlarged manual figure">
+      <form method="dialog"><button type="submit" autofocus>Close image</button></form>
+      <img alt="">
+    </dialog>
+  </body>
+</html>

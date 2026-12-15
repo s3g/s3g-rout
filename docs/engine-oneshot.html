@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Oneshot · s3g ROUT manual</title>
+    <meta name="description" content="Play a WAV from a chosen region, backwards or forwards, or repeat part of that region in a timed loop.">
+    <link rel="stylesheet" href="assets/styles.css">
+    <script src="assets/lightbox.js" defer></script>
+  </head>
+  <body>
+    <a class="skip" href="#content">Skip to content</a>
+    <header class="site-header">
+      <a class="brand" href="index.html">s3g ROUT <span>MANUAL</span></a>
+      <nav class="top-nav" aria-label="Manual chapters">
+        <a href="index.html">Start</a>
+        <a href="interface.html">Interface</a>
+        <a href="lanes.html">Lanes</a>
+        <a href="groups.html">Groups</a>
+        <a href="perc.html">PERC</a>
+        <a href="sample.html">SAMPLE</a>
+        <a href="synth.html">SYNTH</a>
+        <a href="engines.html" aria-current="location">Engines</a>
+        <a href="midi.html">MIDI</a>
+        <a href="projects.html">Projects</a>
+        <a href="https://github.com/s3g/s3g-rout">GitHub</a>
+      </nav>
+    </header>
+
+    <div class="page-shell">
+      <main class="content" id="content">
+        <h1>Oneshot</h1>
+        <p class="lead">Play a WAV from a chosen region, backwards or forwards, or repeat part of that region in a timed loop.</p>
+        <p class="reference-parent"><a href="engines.html">All engines</a></p>
+
+        <h2 id="trim">Trim and audition a region</h2>
+        <p>Oneshot is the default for new Sample nodes. <strong>START</strong> sets the beginning of the
+        region and <strong>LENGTH</strong> sets its size, both as percentages of the WAV.
+        <strong>FORWARD</strong> plays the region once from the start. <strong>REVERSE</strong> starts at
+        the other end. <strong>LOOP</strong> plays from the start and then repeats from
+        <strong>LOOP FROM</strong> for up to <strong>LOOP TIME</strong>. The loop point is measured
+        inside the selected region. <strong>SPEED</strong> changes playback rate in all three directions.</p>
+        <p>Drag the <strong>START</strong> and <strong>END</strong> handles on the waveform to trim
+        by source frame. In Loop mode, drag the lower <strong>LOOP</strong> handle to set the wrap point.
+        Use <strong>Zoom −</strong>, <strong>Fit</strong>, and <strong>Zoom +</strong> above the waveform.
+        Drag the empty waveform to pan. <strong>Fit</strong> restores the whole WAV. Enable
+        <strong>Snap</strong> to look for a nearby zero crossing, or leave it off
+        for an exact frame. Moving a corresponding slider takes control of that boundary again.</p>
+        <figure class="screen">
+          <a class="figure-link" href="images/sample-engine.png">
+            <img src="images/sample-engine.png" width="1920" height="1080" alt="Oneshot editor for Example Break.wav with Start, Length, Speed, Loop From, and Loop Time, plus Random and Save buttons." loading="lazy" decoding="async">
+          </a>
+          <figcaption>In Loop mode, START and LENGTH set the playback region. LOOP FROM and LOOP TIME set the repeat point and duration. Use SAVE to keep the node as a preset.</figcaption>
+        </figure>
+
+        <h2 id="controls">Oneshot parameters</h2>
+        <div class="table-scroll"><table class="parameter-table">
+          <thead><tr><th scope="col">Control</th><th scope="col">What it controls</th></tr></thead>
+          <tbody>
+            <tr><td>PLAY</td><td>FORWARD starts at START, REVERSE starts at the end of the region, and LOOP plays forward and wraps back to LOOP FROM.</td></tr>
+            <tr><td>SPEED</td><td>Playback rate from 25% to 400%. Changing speed changes both pitch and duration, except for the timed limit in Loop mode.</td></tr>
+            <tr><td>START / LENGTH</td><td>Beginning and length of the selected region, measured against the whole file. Length stops at the end of the file.</td></tr>
+            <tr><td>LOOP FROM</td><td>Where a repeat starts, measured within the selected region. Moving this point later shortens the repeated section.</td></tr>
+            <tr><td>LOOP TIME</td><td>Total time a looped strike can play, from 20 ms to 4 seconds. Each pass uses source boundaries and playback speed.</td></tr>
+            <tr><td>JOIN</td><td>Blends a short section across the loop seam. A little JOIN helps with clicks. Short loops limit the blend length.</td></tr>
+            <tr><td>RETRIGGER / CHOKE</td><td>Controls how strikes interact. RESTART replaces a hit on the same node, OVERLAP layers it, and CHOKE releases hits on other nodes in the same group.</td></tr>
+          </tbody>
+        </table></div>
+
+        <h2 id="examples">Set up a hit or a loop</h2>
+        <ol>
+          <li>For a short drum hit, choose <strong>FORWARD</strong>, zoom to the attack, set the region around it, and use the <a href="sample.html#sample-envelopes">amp envelope</a> to fade the tail.</li>
+          <li>For a reverse fill, choose <strong>REVERSE</strong> and trim the end of the region first. The end is where this hit begins.</li>
+          <li>For a sustained loop, place <strong>LOOP FROM</strong> after the initial attack, keep enough space between it and the end of the region, and audition with <strong>JOIN</strong> before extending <strong>LOOP TIME</strong>.</li>
+        </ol><p>Use the <a href="sample.html#slice-brushes">Brush page</a> to vary burst timing, speed, or hit length while keeping the region intact.</p>
+
+        <nav class="chapter-nav" aria-label="Adjacent engine pages">
+          <a href="engine-scanned.html" rel="prev">← Scanned</a>
+          <a href="engine-slicer.html" rel="next">Slicer →</a>
+        </nav>
+      </main>
+      <nav class="toc" aria-label="On this page">
+        <h2>On this page</h2>
+        <ul>
+          <li><a href="#trim">Trim and audition a region</a></li>
+          <li><a href="#controls">Oneshot parameters</a></li>
+          <li><a href="#examples">Set up a hit or a loop</a></li>
+        </ul>
+      </nav>
+    </div>
+    <dialog class="lightbox" aria-label="Enlarged manual figure">
+      <form method="dialog"><button type="submit" autofocus>Close image</button></form>
+      <img alt="">
+    </dialog>
+  </body>
+</html>

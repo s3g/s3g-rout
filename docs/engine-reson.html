@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Reson · s3g ROUT manual</title>
+    <meta name="description" content="Excite a pitched body and shape how its resonances ring, from short wooden hits to bells and sustained tones.">
+    <link rel="stylesheet" href="assets/styles.css">
+    <script src="assets/lightbox.js" defer></script>
+  </head>
+  <body>
+    <a class="skip" href="#content">Skip to content</a>
+    <header class="site-header">
+      <a class="brand" href="index.html">s3g ROUT <span>MANUAL</span></a>
+      <nav class="top-nav" aria-label="Manual chapters">
+        <a href="index.html">Start</a>
+        <a href="interface.html">Interface</a>
+        <a href="lanes.html">Lanes</a>
+        <a href="groups.html">Groups</a>
+        <a href="perc.html">PERC</a>
+        <a href="sample.html">SAMPLE</a>
+        <a href="synth.html">SYNTH</a>
+        <a href="engines.html" aria-current="location">Engines</a>
+        <a href="midi.html">MIDI</a>
+        <a href="projects.html">Projects</a>
+        <a href="https://github.com/s3g/s3g-rout">GitHub</a>
+      </nav>
+    </header>
+
+    <div class="page-shell">
+      <main class="content" id="content">
+        <h1>Reson</h1>
+        <p class="lead">Excite a pitched body and shape how its resonances ring, from short wooden hits to bells and sustained tones.</p>
+        <p class="reference-parent"><a href="engines.html">All engines</a></p>
+
+        <h2 id="play">Play Reson</h2>
+        <p>In <a href="perc.html#sounds">PERC</a>, <strong>RESON LITE</strong> and <strong>RESON FULL</strong> sound when a path crosses the node. Repeated hits can layer at the same node. In <a href="synth.html#sounds">SYNTH</a>, <strong>RESON FULL</strong> follows the played notes. The body sets a family of resonances. Strike position, brightness and damping decide which parts of the body you hear most clearly.</p>
+        <ol>
+          <li>Load <strong>Pressed Skin</strong> from the RESON LITE SNARE category. Sweep <strong>POSITION</strong> and listen for a change of tone without retuning the whole drum.</li>
+          <li>Load <strong>Reson Bell</strong> in RESON FULL. Start with a long <strong>RING DECAY</strong> and low <strong>DAMPING</strong>. Raise damping to shorten the bright tail without shortening the amp envelope.</li>
+          <li>For a sustained SYNTH sound, use <strong>Reson Open Pad</strong> in TONE. For a more percussive response on the keys, try HIT and shorten the amp envelope as needed.</li>
+        </ol>
+
+        <h2 id="lite">Reson Lite</h2>
+        <div class="table-scroll"><table class="parameter-table">
+          <thead><tr><th scope="col">Control</th><th scope="col">What it controls</th></tr></thead>
+          <tbody>
+            <tr><td>BODY</td><td>Selects the resonance family, from OPEN and drum bodies to BELL, CRASH, and BASS.</td></tr>
+            <tr><td>RING / DAMP / BRIGHTNESS</td><td>Ringing time, the rate at which upper modes fade, and how prominent those modes are.</td></tr>
+            <tr><td>STRIKE / POSITION</td><td>Amount of the initial attack and which modes the strike excites.</td></tr>
+            <tr><td>NOISE / STRETCH</td><td>Noise mixed into the hit and how far apart the resonances are spaced.</td></tr>
+          </tbody>
+        </table></div>
+
+        <h2 id="full">Reson Full parameters</h2>
+        <div class="table-scroll"><table class="parameter-table">
+          <thead><tr><th scope="col">Page</th><th scope="col">Control</th><th scope="col">What it controls</th></tr></thead>
+          <tbody>
+            <tr><td>MAIN</td><td>MODE</td><td>TONE holds the body under the note envelope. HIT adds a percussive decay and makes pitch sweep available.</td></tr>
+            <tr><td>MAIN</td><td>TRANSPOSE / WIDTH / LEVEL</td><td>Pitch offset, stereo spread, and engine level.</td></tr>
+            <tr><td>MAIN</td><td>BODY / RING DECAY / BRIGHTNESS / DAMPING</td><td>Selects the resonance profile and sets the tail length, initial upper-mode level, and how fast high modes decay.</td></tr>
+            <tr><td>BODY</td><td>STRETCH / INHARMONIC / MASS</td><td>Spreads the mode ratios, blends harmonic spacing toward the chosen body’s natural ratios, and reduces upper-mode weight for a heavier sound.</td></tr>
+            <tr><td>BODY</td><td>PITCH SWEEP / SWEEP TIME</td><td>Initial detuning and the time it takes to settle in HIT mode.</td></tr>
+            <tr><td>BODY</td><td>BODY NOISE / NOISE DECAY / NOISE COLOR</td><td>Amount, decay and tone of the noise. NOISE DECAY is specific to HIT.</td></tr>
+            <tr><td>HIT</td><td>STRIKE / HARDNESS / STRIKE DECAY / PUNCH</td><td>Level, brightness and length of the brief strike, and emphasis of the fundamental.</td></tr>
+            <tr><td>HIT</td><td>STRIKE POSITION / COUPLING</td><td>Selects which modes speak. Coupling lets the moving body influence the modes’ phase.</td></tr>
+            <tr><td>HIT</td><td>DETUNE / SEED</td><td>Detune between sides, and the seed for the initial strike phases and noise.</td></tr>
+            <tr><td>DRIVE</td><td>DRIVE / CLIP / BIAS / SAG / SAG RECOVERY</td><td>Strength of the drive circuit, its clipping and asymmetry, how much loud signals pull down the drive, and how quickly it recovers.</td></tr>
+            <tr><td>OUTPUT</td><td>DRIVE LOW PASS / DRIVE MIX / DRIVE OUTPUT</td><td>Darkens the driven signal, blends it with the undriven signal, and adjusts the drive stage’s output.</td></tr>
+            <tr><td>OUTPUT</td><td>DENSITY</td><td>In PERC, reduces the buildup from overlapping RESON FULL hits on the same node. The SYNTH path mixer does not apply this detector.</td></tr>
+          </tbody>
+        </table></div>
+        <p>For repeated PERC hits, start with a shorter <strong>RING DECAY</strong>. Bring up <strong>DENSITY</strong> if overlapping tails make the node too loud. Use <a href="engine-medium.html">Medium</a> when you want several nodes to strike one shared body.</p>
+
+        <nav class="chapter-nav" aria-label="Adjacent engine pages">
+          <a href="engine-noise.html" rel="prev">← Noise</a>
+          <a href="engine-wt.html" rel="next">WT →</a>
+        </nav>
+      </main>
+      <nav class="toc" aria-label="On this page">
+        <h2>On this page</h2>
+        <ul>
+          <li><a href="#play">Play Reson</a></li>
+          <li><a href="#lite">Reson Lite</a></li>
+          <li><a href="#full">Reson Full parameters</a></li>
+        </ul>
+      </nav>
+    </div>
+    <dialog class="lightbox" aria-label="Enlarged manual figure">
+      <form method="dialog"><button type="submit" autofocus>Close image</button></form>
+      <img alt="">
+    </dialog>
+  </body>
+</html>

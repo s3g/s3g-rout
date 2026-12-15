@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Medium · s3g ROUT manual</title>
+    <meta name="description" content="Play up to six strike points on one shared stereo body per PERC bank. Strikes can ring together through the connections between nodes.">
+    <link rel="stylesheet" href="assets/styles.css">
+    <script src="assets/lightbox.js" defer></script>
+  </head>
+  <body>
+    <a class="skip" href="#content">Skip to content</a>
+    <header class="site-header">
+      <a class="brand" href="index.html">s3g ROUT <span>MANUAL</span></a>
+      <nav class="top-nav" aria-label="Manual chapters">
+        <a href="index.html">Start</a>
+        <a href="interface.html">Interface</a>
+        <a href="lanes.html">Lanes</a>
+        <a href="groups.html">Groups</a>
+        <a href="perc.html">PERC</a>
+        <a href="sample.html">SAMPLE</a>
+        <a href="synth.html">SYNTH</a>
+        <a href="engines.html" aria-current="location">Engines</a>
+        <a href="midi.html">MIDI</a>
+        <a href="projects.html">Projects</a>
+        <a href="https://github.com/s3g/s3g-rout">GitHub</a>
+      </nav>
+    </header>
+
+    <div class="page-shell">
+      <main class="content" id="content">
+        <h1>Medium</h1>
+        <p class="lead">Play up to six strike points on one shared stereo body per PERC bank. Strikes can ring together through the connections between nodes.</p>
+        <p class="reference-parent"><a href="engines.html">All engines</a></p>
+
+        <h2 id="play">Load and link the body</h2>
+        <p>Choose <strong>MEDIUM</strong> in the PERC sound browser. <strong>LOAD</strong> assigns the sound
+        to one node. <strong>LOAD ALL 6</strong> or <strong>R2</strong> assigns the preset to every node
+        in the bank and turns on <strong>LINK NODES</strong>. Draw a path across several nodes to hear
+        how each point excites the same resonator. Waves travel both ways along the connections,
+        while the body’s resonant frequencies give it the character of the selected material. Other banks have their own bodies. Each sounding
+        pickup follows its node’s level, pan, EQ, and sends.</p>
+        <figure class="screen">
+          <a class="figure-link" href="images/medium-browser.png">
+            <img src="images/medium-browser.png" width="1920" height="1080" alt="Medium sound browser showing four factory presets and the Load All 6 button." loading="lazy" decoding="async">
+          </a>
+          <figcaption>Load applies the preset to the selected node. Load All 6 assigns it to the whole bank and links Medium’s controls.</figcaption>
+        </figure>
+        <p>In a Medium node editor, tap <strong>LINK NODES</strong> or press <strong>L1</strong>.
+        When the link is on, editing a control sets that value on every Medium node in this bank.
+        Switch the link off for individual edits. Each node keeps its mixer settings and any sound
+        controls you leave untouched. The link is saved with the scene.</p>
+        <figure class="screen">
+          <a class="figure-link" href="images/medium-body.png">
+            <img src="images/medium-body.png" width="1920" height="1080" alt="Medium Body editor with Link Nodes On, Material, Modal Blend, Radiation, Coupling, Tune, Decay, and Damping." loading="lazy" decoding="async">
+          </a>
+          <figcaption>With Link Nodes on, a change to a Medium control is applied to every Medium node in the bank.</figcaption>
+        </figure>
+
+        <h2 id="controls">Medium parameters</h2>
+        <div class="table-scroll"><table>
+          <thead><tr><th scope="col">Control</th><th scope="col">What it controls</th></tr></thead>
+          <tbody>
+            <tr><td>MATERIAL</td><td>Material of the shared modal surface. A node with a different material retunes the ringing surface when struck.</td></tr>
+            <tr><td>MODAL BLEND</td><td>Blends traveling waves into the sound of the modal surface. At 0%, this pickup hears the waveguides.</td></tr>
+            <tr><td>RADIATION</td><td>Shifts the pickup from body contact toward a brighter radiated sound.</td></tr>
+            <tr><td>COUPLING</td><td>Sets how much of each wave travels through the junction into other connections.</td></tr>
+            <tr><td>TUNE</td><td>Base frequency for the selected junction. Each node has its own tuning ratio.</td></tr>
+            <tr><td>DECAY</td><td>Sets waveguide loss and contributes to the modal decay of the shared body.</td></tr>
+            <tr><td>DAMPING</td><td>How quickly high frequencies die away.</td></tr>
+            <tr><td>STRIKE HARDNESS</td><td>On STRIKE, shortens and brightens the impact.</td></tr>
+            <tr><td>STRIKE FORCE</td><td>On STRIKE, sets impact strength before crossing speed and contact are applied.</td></tr>
+          </tbody>
+        </table></div>
+
+        <h2 id="materials">Choose a material</h2>
+        <p><strong>MATERIAL</strong> includes Deep, Tiered, Broad and Bright Bronze, Carbon Laminate,
+        Glass Plate, Steel Shell, Aluminum Plate, Porcelain Shell, Earthenware, Spruce Plate,
+        Tensioned Skin, and Loaded, Coupled, Cavity and Loose Membrane. Use <strong>LOAD ALL 6</strong>
+        with one preset for a consistent material as you move between nodes.</p>
+        <ol>
+          <li>Load <strong>Wood Frame</strong> across all six nodes. Draw a path that hits two or more nodes before the first strike has faded.</li>
+          <li>With <strong>LINK NODES</strong> on, change <strong>MATERIAL</strong> and raise <strong>MODAL BLEND</strong> to hear the selected surface more clearly.</li>
+          <li>Turn the link off to give one node a different tuning or harder strike. Try <strong>Bronze Bowl</strong> for a longer ring, <strong>Steel Rail</strong> for brighter partials, or <strong>Low Chamber</strong> for a deeper membrane tail.</li>
+        </ol>
+        <p>Medium controls take effect at the next strike and can be recorded in a Control Clip.
+        To shorten the body’s tail, use <strong>DECAY</strong> on the Medium page.</p>
+
+        <nav class="chapter-nav" aria-label="Adjacent engine pages">
+          <a href="engine-membrane-kick.html" rel="prev">← Membrane Kick</a>
+          <a href="engine-scanned.html" rel="next">Scanned →</a>
+        </nav>
+      </main>
+      <nav class="toc" aria-label="On this page">
+        <h2>On this page</h2>
+        <ul>
+          <li><a href="#play">Load and link the body</a></li>
+          <li><a href="#controls">Medium parameters</a></li>
+          <li><a href="#materials">Choose a material</a></li>
+        </ul>
+      </nav>
+    </div>
+    <dialog class="lightbox" aria-label="Enlarged manual figure">
+      <form method="dialog"><button type="submit" autofocus>Close image</button></form>
+      <img alt="">
+    </dialog>
+  </body>
+</html>

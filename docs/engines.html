@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Engines · s3g ROUT manual</title>
+    <meta name="description" content="Choose a playback or synthesis engine and look up its settings by page.">
+    <link rel="stylesheet" href="assets/styles.css">
+    <script src="assets/lightbox.js" defer></script>
+  </head>
+  <body>
+    <a class="skip" href="#content">Skip to content</a>
+    <header class="site-header">
+      <a class="brand" href="index.html">s3g ROUT <span>MANUAL</span></a>
+      <nav class="top-nav" aria-label="Manual chapters">
+        <a href="index.html">Start</a>
+        <a href="interface.html">Interface</a>
+        <a href="lanes.html">Lanes</a>
+        <a href="groups.html">Groups</a>
+        <a href="perc.html">PERC</a>
+        <a href="sample.html">SAMPLE</a>
+        <a href="synth.html">SYNTH</a>
+        <a href="engines.html" aria-current="page">Engines</a>
+        <a href="midi.html">MIDI</a>
+        <a href="projects.html">Projects</a>
+        <a href="https://github.com/s3g/s3g-rout">GitHub</a>
+      </nav>
+    </header>
+
+    <div class="page-shell">
+      <main class="content" id="content">
+        <h1>Engines</h1>
+        <p class="lead">Choose a playback or synthesis engine and look up its settings by page.</p>
+        <p>Open a node in PERC or SAMPLE, or a path in SYNTH. Use <strong>BROWSE SOUNDS</strong> to choose an engine and <strong>AUDITION</strong> to try a sound before loading it. The engine page explains settings specific to that sound. The mode chapter covers the envelopes, mixer, and how to record the performance.</p>
+
+        <h2 id="perc">PERC</h2>
+        <p><a href="perc.html#sounds">Drum and body engines</a>. Lite versions focus on a few controls. Full versions add more pages for the sound and its internal envelopes, motion, or tone shaping.</p>
+        <div class="table-scroll"><table class="parameter-table">
+          <thead><tr><th scope="col">Engine</th><th scope="col">What it sounds like</th></tr></thead>
+          <tbody>
+            <tr><td><a href="engine-fm.html">FM LITE / FULL</a></td><td>Operator modulation for kicks, tuned hits, and metallic percussion.</td></tr>
+            <tr><td><a href="engine-noise.html">NOISE LITE / FULL</a></td><td>Shaped noise for hats, snares, and evolving grit.</td></tr>
+            <tr><td><a href="engine-reson.html">RESON LITE / FULL</a></td><td>Resonators for bells, resonant drums, and struck bodies.</td></tr>
+            <tr><td><a href="engine-wt.html">WT LITE / FULL</a></td><td>Shaped oscillators for punchy kicks, tonal drums, and changing attacks.</td></tr>
+            <tr><td><a href="engine-membrane-kick.html">MEMBRANE KICK</a></td><td>A stereo membrane that responds to where the path strikes.</td></tr>
+            <tr><td><a href="engine-medium.html">MEDIUM</a></td><td>Six points that interact through one shared body.</td></tr>
+          </tbody>
+        </table></div>
+
+        <h2 id="sample">SAMPLE</h2>
+        <p><a href="sample.html#load">Sample engines</a>. Each of the six nodes can have its own engine and WAV, or use one WAV shared by the bank.</p>
+        <div class="table-scroll"><table class="parameter-table">
+          <thead><tr><th scope="col">Engine</th><th scope="col">What it sounds like</th></tr></thead>
+          <tbody>
+            <tr><td><a href="engine-oneshot.html">ONESHOT</a></td><td>Forward, reverse, and looped playback of a trimmed region.</td></tr>
+            <tr><td><a href="engine-slicer.html">SLICER</a></td><td>File cues, grid cuts, or transient slices across the strike zones.</td></tr>
+          </tbody>
+        </table></div>
+
+        <h2 id="synth">SYNTH</h2>
+        <p><a href="synth.html#sounds">Melodic engines</a>. These engines follow the played note. A path starts with BASIC until you load a preset. ROUT combines the engine’s output into a voice before applying path pan and ensemble settings.</p>
+        <div class="table-scroll"><table class="parameter-table">
+          <thead><tr><th scope="col">Engine</th><th scope="col">What it sounds like</th></tr></thead>
+          <tbody>
+            <tr><td><a href="engine-fm.html">FM FULL</a></td><td>Pitched operator synthesis with individual index envelopes.</td></tr>
+            <tr><td><a href="engine-lowform.html">LOWFORM</a></td><td>Layered bass oscillator, selectable body, and texture.</td></tr>
+            <tr><td><a href="engine-noise.html">NOISE FULL</a></td><td>Noise, grain-like events, and tuned bands that follow the played note.</td></tr>
+            <tr><td><a href="engine-reson.html">RESON FULL</a></td><td>Modal ringing tones and sustained tuned bodies.</td></tr>
+            <tr><td><a href="engine-scanned.html">SCANNED</a></td><td>A changing virtual string or a tuned plucked delay.</td></tr>
+            <tr><td><a href="engine-wt.html">WT FULL</a></td><td>Wave, Spline, and WT Drum oscillator types.</td></tr>
+          </tbody>
+        </table></div>
+
+        <nav class="chapter-nav" aria-label="Adjacent chapters">
+          <a href="synth.html" rel="prev">← SYNTH</a>
+          <a href="midi.html" rel="next">MIDI →</a>
+        </nav>
+      </main>
+      <nav class="toc" aria-label="On this page">
+        <h2>On this page</h2>
+        <ul>
+          <li><a href="#perc">PERC</a></li>
+          <li><a href="#sample">SAMPLE</a></li>
+          <li><a href="#synth">SYNTH</a></li>
+        </ul>
+      </nav>
+    </div>
+    <dialog class="lightbox" aria-label="Enlarged manual figure">
+      <form method="dialog"><button type="submit" autofocus>Close image</button></form>
+      <img alt="">
+    </dialog>
+  </body>
+</html>

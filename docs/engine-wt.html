@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>WT · s3g ROUT manual</title>
+    <meta name="description" content="Sweep between oscillator shapes for moving drum tones, basses, pads, and metallic percussion.">
+    <link rel="stylesheet" href="assets/styles.css">
+    <script src="assets/lightbox.js" defer></script>
+  </head>
+  <body>
+    <a class="skip" href="#content">Skip to content</a>
+    <header class="site-header">
+      <a class="brand" href="index.html">s3g ROUT <span>MANUAL</span></a>
+      <nav class="top-nav" aria-label="Manual chapters">
+        <a href="index.html">Start</a>
+        <a href="interface.html">Interface</a>
+        <a href="lanes.html">Lanes</a>
+        <a href="groups.html">Groups</a>
+        <a href="perc.html">PERC</a>
+        <a href="sample.html">SAMPLE</a>
+        <a href="synth.html">SYNTH</a>
+        <a href="engines.html" aria-current="location">Engines</a>
+        <a href="midi.html">MIDI</a>
+        <a href="projects.html">Projects</a>
+        <a href="https://github.com/s3g/s3g-rout">GitHub</a>
+      </nav>
+    </header>
+
+    <div class="page-shell">
+      <main class="content" id="content">
+        <h1>WT</h1>
+        <p class="lead">Sweep between oscillator shapes for moving drum tones, basses, pads, and metallic percussion.</p>
+        <p class="reference-parent"><a href="engines.html">All engines</a></p>
+
+        <h2 id="play">Play WT</h2>
+        <p>WT means wavetable. In <a href="perc.html#sounds">PERC</a>, <strong>WT LITE</strong> plays one table per hit. <strong>WT FULL</strong> adds three types and is available in PERC and <a href="synth.html#sounds">SYNTH</a>. Its tables and spline shapes are built into the engine. Use <a href="sample.html">SAMPLE</a> when your starting point is a WAV.</p>
+        <ol>
+          <li>For a PERC hat, load <strong>Silver Wash</strong> from OPEN HAT in WT LITE. Reverse the sign of <strong>SCAN</strong> to hear the table sweep approach its base shape from the other direction.</li>
+          <li>For a PERC kick, load <strong>Table WT Kick</strong> in WT FULL. Adjust <strong>PITCH SWEEP</strong> for punch, then shorten <strong>PITCH TIME</strong> so the body settles sooner.</li>
+          <li>For a held SYNTH sound, try <strong>Table Spline Drift</strong> from PAD. Increase <strong>EVOLUTION</strong> to slow the change in shape or raise <strong>PITCH DRIFT</strong> for more movement.</li>
+        </ol>
+
+        <h2 id="lite">WT Lite</h2>
+        <div class="table-scroll"><table class="parameter-table">
+          <thead><tr><th scope="col">Control</th><th scope="col">What it controls</th></tr></thead>
+          <tbody>
+            <tr><td>TABLE / SHAPE</td><td>Selects a bank and the base position within its waveform shapes.</td></tr>
+            <tr><td>SCAN / SCAN DECAY</td><td>Amount and direction of the table offset at the start of a hit, and the time it takes to return toward SHAPE.</td></tr>
+            <tr><td>BEND / SWEEP</td><td>Pitch offset on the attack and how long it takes to fall or rise to the settled pitch.</td></tr>
+            <tr><td>IMPACT / NOISE</td><td>Level of the brief pitched attack and the noise layer.</td></tr>
+          </tbody>
+        </table></div>
+
+        <h2 id="types">WT Full types</h2>
+        <div class="table-scroll"><table class="parameter-table">
+          <thead><tr><th scope="col">Type</th><th scope="col">What it controls</th></tr></thead>
+          <tbody>
+            <tr><td>WAVE</td><td>Sine, triangle, saw or square with detune, a sub oscillator and a resonant low-pass filter.</td></tr>
+            <tr><td>SPLINE</td><td>An evolving waveform built from shaped points. Control the contour, pitch drift and amplitude movement.</td></tr>
+            <tr><td>WT DRUM</td><td>Two table banks with pitch and table sweeps, noise, and an impact layer. DRUM START loads a recipe and replaces the affected drum settings.</td></tr>
+          </tbody>
+        </table></div>
+
+        <h2 id="full">WT Full parameters</h2>
+        <div class="table-scroll"><table class="parameter-table">
+          <thead><tr><th scope="col">Page</th><th scope="col">Control</th><th scope="col">What it controls</th></tr></thead>
+          <tbody>
+            <tr><td>MAIN</td><td>TYPE / ARTICULATION / HIT DECAY</td><td>Selects the oscillator type and TONE or HIT. HIT brings in an internal decay. Changing TYPE selects HIT for WT DRUM and TONE for WAVE and SPLINE.</td></tr>
+            <tr><td>MAIN</td><td>TRANSPOSE / WIDTH / LEVEL</td><td>Pitch offset, stereo spread, and level at the engine output.</td></tr>
+            <tr><td>MAIN</td><td>NOISE / DRIVE</td><td>Amount of noise and saturation.</td></tr>
+            <tr><td>WAVE</td><td>SHAPE / PULSE WIDTH / DETUNE / SUB</td><td>Basic waveform, pulse width for SQR, tuning difference between sides, and level of the lower octave.</td></tr>
+            <tr><td>WAVE</td><td>CUTOFF / RESONANCE</td><td>Cutoff and peak of the engine low-pass, separate from the path or node filter.</td></tr>
+            <tr><td>SPLINE</td><td>POINTS / EVOLUTION / CURVATURE</td><td>Complexity of the contour, how many oscillator cycles elapse as the shape evolves, and how rounded its transitions are.</td></tr>
+            <tr><td>SPLINE</td><td>PITCH DRIFT / DRIFT TIME / DYNAMICS / SEED</td><td>Depth and update time of pitch drift, amplitude variation with the evolving shape, and the starting pattern.</td></tr>
+            <tr><td>DRUM OSC</td><td>DRUM START</td><td>Loads a KICK, SNARE, TOM, HAT, CLAP, or METAL recipe. Choose this before editing the individual drum controls.</td></tr>
+            <tr><td>DRUM OSC</td><td>BANK A/B / POSITION A/B / BLEND</td><td>Selects each table and position. BLEND moves between the two oscillators.</td></tr>
+            <tr><td>DRUM OSC</td><td>RATIO / PHASE MOD</td><td>Pitch of B relative to A and how much B modulates A.</td></tr>
+            <tr><td>DRUM HIT</td><td>PITCH SWEEP / PITCH TIME / TABLE SWEEP / SWEEP TIME</td><td>Initial pitch and table offsets and the separate times over which they return to their base settings.</td></tr>
+            <tr><td>DRUM HIT</td><td>SUB / IMPACT / NOISE DECAY / NOISE COLOR</td><td>Lower-octave support, the brief strike, and the tail and character of the noise. The two noise controls appear when NOISE is above zero.</td></tr>
+            <tr><td>DRUM COLOR</td><td>DETUNE / BRIGHTNESS / COMPRESSION</td><td>Stereo detune, tone of the drum voice, and control over peaks inside a hit.</td></tr>
+          </tbody>
+        </table></div>
+
+        <nav class="chapter-nav" aria-label="Adjacent engine pages">
+          <a href="engine-reson.html" rel="prev">← Reson</a>
+          <a href="engine-lowform.html" rel="next">Lowform →</a>
+        </nav>
+      </main>
+      <nav class="toc" aria-label="On this page">
+        <h2>On this page</h2>
+        <ul>
+          <li><a href="#play">Play WT</a></li>
+          <li><a href="#lite">WT Lite</a></li>
+          <li><a href="#types">WT Full types</a></li>
+          <li><a href="#full">WT Full parameters</a></li>
+        </ul>
+      </nav>
+    </div>
+    <dialog class="lightbox" aria-label="Enlarged manual figure">
+      <form method="dialog"><button type="submit" autofocus>Close image</button></form>
+      <img alt="">
+    </dialog>
+  </body>
+</html>

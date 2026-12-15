@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Membrane Kick · s3g ROUT manual</title>
+    <meta name="description" content="Strike a stereo membrane to get a low drum with a falling pitch and a natural tail. The point of contact changes which resonances you hear.">
+    <link rel="stylesheet" href="assets/styles.css">
+    <script src="assets/lightbox.js" defer></script>
+  </head>
+  <body>
+    <a class="skip" href="#content">Skip to content</a>
+    <header class="site-header">
+      <a class="brand" href="index.html">s3g ROUT <span>MANUAL</span></a>
+      <nav class="top-nav" aria-label="Manual chapters">
+        <a href="index.html">Start</a>
+        <a href="interface.html">Interface</a>
+        <a href="lanes.html">Lanes</a>
+        <a href="groups.html">Groups</a>
+        <a href="perc.html">PERC</a>
+        <a href="sample.html">SAMPLE</a>
+        <a href="synth.html">SYNTH</a>
+        <a href="engines.html" aria-current="location">Engines</a>
+        <a href="midi.html">MIDI</a>
+        <a href="projects.html">Projects</a>
+        <a href="https://github.com/s3g/s3g-rout">GitHub</a>
+      </nav>
+    </header>
+
+    <div class="page-shell">
+      <main class="content" id="content">
+        <h1>Membrane Kick</h1>
+        <p class="lead">Strike a stereo membrane to get a low drum with a falling pitch and a natural tail. The point of contact changes which resonances you hear.</p>
+        <p class="reference-parent"><a href="engines.html">All engines</a></p>
+
+        <h2 id="play">Play the membrane</h2>
+        <p>In <strong>PERC → SOUND → BROWSE SOUNDS</strong>, open the engine picker and choose
+        <strong>MEMBRANE KICK</strong>. <strong>Deep City</strong> gives a broad low kick,
+        <strong>Hard Floor</strong> emphasizes the beater, and <strong>Broken Boom</strong> varies
+        the strike around the rim.</p>
+        <p>To play the surface, load <strong>Crossing Skin</strong> and draw a path across the same
+        node from opposite sides. With <strong>STRIKE POSITION</strong> set to <strong>CROSSING</strong>,
+        each hit excites the point where the path enters the circle. A touch that starts inside
+        the circle uses its touch position. <strong>AUDITION</strong> strikes the center.</p>
+        <figure class="screen">
+          <a class="figure-link" href="images/membrane-kick-strike.png">
+            <img src="images/membrane-kick-strike.png" width="1920" height="1080" alt="Membrane Kick Strike page with Strike Position set to Crossing and controls for Punch, Beater Click, Drive, and Velocity Response." loading="lazy" decoding="async">
+          </a>
+          <figcaption>Crossing Skin maps the point where a path enters a node to a strike on the membrane.</figcaption>
+        </figure>
+
+        <h2 id="controls">Membrane Kick parameters</h2>
+        <div class="table-scroll"><table>
+          <thead><tr><th scope="col">Page</th><th scope="col">Control</th><th scope="col">What it controls</th></tr></thead>
+          <tbody>
+            <tr><td>BODY</td><td>FUNDAMENTAL</td><td>Pitch after the kick settles.</td></tr>
+            <tr><td>BODY</td><td>PITCH DROP / DROP TIME</td><td>How high the pitch starts above the fundamental and how quickly it falls. DROP TIME appears when PITCH DROP is above zero.</td></tr>
+            <tr><td>BODY</td><td>BODY DECAY / DAMPING</td><td>Length of the natural tail and how quickly the higher modes fade.</td></tr>
+            <tr><td>BODY</td><td>SHAPE / SHAPE AMOUNT</td><td>Membrane geometry and how strongly the selected shape changes the sound. The circle needs no shape amount.</td></tr>
+            <tr><td>STRIKE</td><td>STRIKE POSITION</td><td>FIXED uses the X/Y controls. RANDOM AREA picks a spot across the surface. RANDOM RIM stays near the edge. CROSSING follows the path or touch.</td></tr>
+            <tr><td>STRIKE</td><td>STRIKE X / STRIKE Y</td><td>Horizontal and vertical offsets from the center in FIXED mode.</td></tr>
+            <tr><td>STRIKE</td><td>PUNCH / BEATER CLICK</td><td>Weight of the low impact and level of the short beater sound.</td></tr>
+            <tr><td>STRIKE</td><td>DRIVE / VELOCITY RESPONSE</td><td>Saturation and sensitivity to strike velocity. Set velocity response to 0% for a consistent hit force.</td></tr>
+            <tr><td>OUTPUT</td><td>HIGH PASS</td><td>Cutoff of the node’s low cut before the drum bus and sends.</td></tr>
+            <tr><td>OUTPUT</td><td>STEREO WIDTH / OUTPUT</td><td>Spread of the stereo pickups and the level sent to the node mixer.</td></tr>
+          </tbody>
+        </table></div>
+        <p>Editing <strong>AMP ADSR</strong> can shape or shorten the membrane’s natural tail.
+        Each strike uses the node’s stereo mixer, EQ, and sends.</p>
+        <figure class="screen">
+          <a class="figure-link" href="images/membrane-kick-output.png">
+            <img src="images/membrane-kick-output.png" width="1920" height="1080" alt="Membrane Kick Output page with High Pass, Stereo Width, and Output controls." loading="lazy" decoding="async">
+          </a>
+          <figcaption>HIGH PASS on the Membrane Kick OUTPUT page filters that node before the drum bus and effects sends.</figcaption>
+        </figure>
+
+        <nav class="chapter-nav" aria-label="Adjacent engine pages">
+          <a href="engine-lowform.html" rel="prev">← Lowform</a>
+          <a href="engine-medium.html" rel="next">Medium →</a>
+        </nav>
+      </main>
+      <nav class="toc" aria-label="On this page">
+        <h2>On this page</h2>
+        <ul>
+          <li><a href="#play">Play the membrane</a></li>
+          <li><a href="#controls">Membrane Kick parameters</a></li>
+        </ul>
+      </nav>
+    </div>
+    <dialog class="lightbox" aria-label="Enlarged manual figure">
+      <form method="dialog"><button type="submit" autofocus>Close image</button></form>
+      <img alt="">
+    </dialog>
+  </body>
+</html>

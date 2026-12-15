@@ -20,6 +20,7 @@
         <a href="perc.html">PERC</a>
         <a href="sample.html" aria-current="page">SAMPLE</a>
         <a href="synth.html">SYNTH</a>
+        <a href="engines.html">Engines</a>
         <a href="midi.html">MIDI</a>
         <a href="projects.html">Projects</a>
         <a href="https://github.com/s3g/s3g-rout">GitHub</a>
@@ -33,76 +34,36 @@
         Each node has its own sample engine and settings.</p>
         <h2 id="load">Load and play a WAV</h2>
         <ol>
-          <li>Choose a node, then open <strong>BROWSE SOUNDS</strong>. Select <strong>ONESHOT</strong>
-          or <strong>SLICER</strong>.</li>
+          <li>Choose a node, open <strong>BROWSE SOUNDS</strong>, and select an engine.</li>
           <li>Use <strong>LOAD NODE WAV</strong> for a WAV on that node, or <strong>LOAD BANK WAV</strong>
           to share a break across the bank. <strong>USE BANK WAV</strong> makes a node follow the shared file again.
           ROUT reads mono and stereo WAVs up to 30 seconds.</li>
           <li>Use <strong>EDIT N1</strong> or the corresponding node editor to set its playback region.
-          Use <strong>Brush</strong> and, on Slicer nodes, <strong>Repeat FX</strong> to shape how a crossing plays the region. Record a path with
+          Use <strong>Brush</strong> to shape how a crossing plays the region. Record a path with
           <strong>PATH → CAPTURE</strong>.</li>
         </ol>
         <p>In the WAV chooser, use <strong>CHOOSE FOLDER</strong> to browse a folder on the Thor
         or <strong>SAMPLES</strong> to browse WAVs sent through <a href="projects.html#web-transfer">Web Transfer</a>.</p>
+
+        <h2 id="engines">Engines</h2>
+        <div class="table-scroll"><table>
+          <thead><tr><th scope="col">Engine</th><th scope="col">Use it for</th></tr></thead>
+          <tbody>
+            <tr id="oneshot"><td><a href="engine-oneshot.html">ONESHOT</a></td><td>Trimmed WAV regions played forward, in reverse, or in a loop.</td></tr>
+            <tr id="slice-edit"><td><a href="engine-slicer.html">SLICER</a></td><td>Playing and rearranging chops made with file markers, an even grid, or transient detection.</td></tr>
+          </tbody>
+        </table></div>
+
+        <h2 id="edit">Edit a sample node</h2>
         <p>In the node editor, tap <strong>PLAY</strong> to choose Forward, Reverse, or Loop.
         Drag a slider or its value label to adjust it. Double-tap a slider, or select a field and
         tap <strong>RESET</strong>, to restore that setting’s default. While recording a Control Clip,
         the reset is recorded as a parameter edit. <strong>RANDOM</strong> varies the active page.
-        <strong>SAVE</strong> creates a named preset with the node’s settings, WAV and edited
-        slice markers. To recall it, choose <strong>BROWSE SOUNDS → USER PRESETS</strong>.</p>
+        <strong>SAVE</strong> creates a named preset with the node’s settings and WAV.
+        To recall it, choose <strong>BROWSE SOUNDS → USER PRESETS</strong>.</p>
         <p><strong>L1/R1</strong> changes tabs. Use the D-pad to select a field, then press
         <strong>SELECT</strong> to adjust it or open its choices. <strong>X</strong> auditions,
         <strong>Y</strong> resets the selected field, and <strong>B</strong> closes the editor.</p>
-
-        <h2 id="oneshot">Oneshot</h2>
-        <p>Oneshot is the default for new Sample nodes. <strong>START</strong> sets the beginning of the
-        region and <strong>LENGTH</strong> sets its size, both as percentages of the WAV.
-        <strong>FORWARD</strong> plays the region once from the start. <strong>REVERSE</strong> starts at
-        the other end. <strong>LOOP</strong> plays from the start and then repeats from
-        <strong>LOOP FROM</strong> for up to <strong>LOOP TIME</strong>. The loop point is measured
-        inside the selected region. <strong>SPEED</strong> changes playback rate in all three directions.</p>
-        <p>Drag the <strong>START</strong> and <strong>END</strong> handles on the waveform to trim
-        by source frame. In Loop mode, drag the lower <strong>LOOP</strong> handle to set the wrap point.
-        Use <strong>Zoom −</strong>, <strong>Fit</strong>, and <strong>Zoom +</strong> above the waveform.
-        Drag the empty waveform to pan. <strong>Fit</strong> restores the whole WAV. Enable
-        <strong>Snap</strong> to look for a nearby zero crossing, or leave it off
-        for an exact frame. Moving a corresponding slider takes control of that boundary again.</p>
-        <figure class="screen">
-          <a class="figure-link" href="images/sample-engine.png">
-            <img src="images/sample-engine.png" width="1920" height="1080" alt="Oneshot editor for Example Break.wav with Start, Length, Speed, Loop From, and Loop Time, plus Random and Save buttons." loading="lazy" decoding="async">
-          </a>
-          <figcaption>In Loop mode, START and LENGTH set the playback region. LOOP FROM and LOOP TIME set the repeat point and duration. Use SAVE to keep the node as a preset.</figcaption>
-        </figure>
-
-        <h2 id="slice-edit">Slicer and Slice Edit</h2>
-        <p>Use <strong>SLICE</strong> on a Slicer node to select one chop. A new WAV uses its
-        embedded cue points when available. For other WAVs, ROUT starts with a 16-slice grid.
-        Open the node’s <strong>ENGINE → SLICE EDIT</strong> page. In <strong>MAP</strong>, choose
-        <strong>EQUAL SLICES</strong> for 4, 8, 16, 32 or 64 slices. ROUT snaps each cut to a nearby
-        zero crossing when possible. Choose <strong>WAV CUES</strong> to read file markers, or
-        <strong>DETECT TRANSIENTS</strong> to find attacks at Low, Normal or High sensitivity. The chooser
-        shows how many slices each setting found.</p>
-        <p>Tap the waveform, then choose <strong>+ CUT</strong> to insert a marker. Drag near the top
-        of a marker to move it, or use <strong>−1 FRAME</strong> and <strong>+1 FRAME</strong> to nudge it.
-        Tap the slice number below the waveform to jump to another slice. <strong>MARKER</strong> lets
-        you name the cut or enter its position in milliseconds. Use the zoom controls above the waveform,
-        in the same order as Oneshot. Drag the waveform below the handles to pan while zoomed in.
-        A map can hold 128 slice starts. <strong>AUDITION</strong> plays the selected slice and becomes
-        <strong>STOP</strong> while it is playing.
-        <strong>APPLY</strong> updates the node’s WAV, or the shared map if the node uses the bank WAV.
-        <strong>SAVE WAV COPY</strong> exports the audio with the cue points and names embedded.</p>
-        <p>Under <strong>ASSIGN</strong>, choose <strong>Assign to Node</strong> to give the selected chop
-        to a specific strike zone. <strong>Map Next Six</strong> assigns up to six consecutive slices starting at the selected slice
-        to N1–N6. Both actions keep existing brush and mixer settings and leave Slice Edit open. A
-        local WAV stays local to its assigned nodes. Assigning from a shared WAV applies the draft to
-        the shared bank map. <strong>PRE-ROLL</strong> adjusts the node’s playback lead-in. Slice Edit
-        shades the lead-in and includes it in forward audition.</p>
-        <figure class="screen">
-          <a class="figure-link" href="images/sample-slice-edit.png">
-            <img src="images/sample-slice-edit.png" width="1920" height="1080" alt="Slice Edit displays eight cut markers across a waveform." loading="lazy" decoding="async">
-          </a>
-          <figcaption>Find a cut in the waveform, then audition, move, or remove its marker.</figcaption>
-        </figure>
 
         <h2 id="sample-playback">Playback controls</h2>
         <table>
@@ -111,14 +72,8 @@
             <tr><td>RETRIGGER</td><td><strong>RESTART</strong> replaces a sounding hit on the same node. <strong>OVERLAP</strong> lets hits on the node ring together while voices are available.</td></tr>
             <tr><td>CHOKE</td><td>Assign related nodes to group 1–4. Each hit releases sounding voices on other nodes in its group with a short fade. Groups are local to the current bank. Scheduled repeats still fire at their own times.</td></tr>
             <tr><td>JOIN</td><td>In Loop mode, blends a short section from the end of the loop into the beginning of the next pass. Raise it just enough to hide the seam. Short loops limit the amount of overlap.</td></tr>
-            <tr><td>PRE-ROLL <small>(Slicer)</small></td><td>Starts a forward hit just before the slice start, or starts a reverse hit just after the slice end. This preserves the cue points. Loop mode plays the lead-in once before repeating the slice.</td></tr>
-            <tr><td>ADVANCE, SPAN <small>(Slicer)</small></td><td><strong>NEXT</strong> or <strong>PREV</strong> changes the starting slice once per crossing, even with HITS set to 1. The range starts at the node’s SLICE and covers SPAN slices, or continues to the end with <strong>TO END</strong>. PREV starts at SLICE and then wraps backward through that range. Audition plays the selected slice without advancing.</td></tr>
           </tbody>
         </table>
-        <p>Advance wraps within its range. A fresh scene or transport restart returns it to the
-        selected slice. <strong>WALK</strong> still controls repeats within a burst and can walk outside
-        the Advance range. For a drawn breakbeat, try assigning six chops, setting them to one choke
-        group, then enabling Advance on just one or two nodes.</p>
 
         <h2 id="sample-envelopes">Sample envelopes</h2>
         <p>In <strong>EDIT N1</strong> or the corresponding node editor, use <strong>AMP ADSR</strong>
@@ -138,9 +93,7 @@
         <h2 id="slice-brushes">Brush controls</h2>
         <p>Open a node’s <strong>Brush</strong> page to set its overall <strong>FX CHANCE</strong>
         and <strong>Burst</strong> timing. <strong>Per-hit effects</strong> groups Stutter and Jitter,
-        which can affect a single hit. On a Slicer node, open <strong>Repeat FX</strong> for
-        Slice Walk, Accent and Flip. These three effects need a burst of at least two hits. When
-        <strong>HITS</strong> is 1, the page shows <strong>Requires HITS 2+</strong>.</p>
+        which can affect a single hit.</p>
         <table>
           <thead><tr><th scope="col">Group</th><th scope="col">Control</th><th scope="col">What it changes</th></tr></thead>
           <tbody>
@@ -148,25 +101,22 @@
             <tr><td>Burst</td><td>HITS, SPACING, DIVISION</td><td><strong>HITS</strong> sets the total number of hits per crossing, including the first. Select <strong>MS</strong> to set <strong>SPACING</strong> in milliseconds, or choose a straight or triplet note division from 1/64 to 1/8. Beat divisions use the current BPM when each burst starts. The first hit uses the usual zone timing.</td></tr>
             <tr><td>Per-hit effects</td><td>STUTTER</td><td>Sets how many milliseconds play from the beginning of the region in the hit’s direction. Set to <strong>OFF</strong> for the full region.</td></tr>
             <tr><td>Per-hit effects</td><td>JITTER</td><td>Varies each hit’s playback speed by the selected range in semitones around <strong>SPEED</strong>.</td></tr>
-            <tr><td>Repeat FX</td><td>WALK</td><td>Every crossing starts at the node’s selected slice. <strong>SAME</strong> repeats it, <strong>NEXT</strong> and <strong>PREV</strong> step through the markers and wrap at the ends, and <strong>RAND</strong> picks a different slice for each repeat when possible.</td></tr>
-            <tr><td>Repeat FX</td><td>ACCENT</td><td><strong>FALL</strong> softens successive hits and <strong>RISE</strong> builds from a softer start to the normal strike level. <strong>FLAT</strong> keeps every hit at the same level.</td></tr>
-            <tr><td>Repeat FX</td><td>FLIP</td><td><strong>KEEP</strong> uses the engine’s direction, <strong>ALT</strong> alternates the direction from the second hit, and <strong>LAST</strong> flips only the final repeat. Flipped hits in Loop mode play backward once.</td></tr>
           </tbody>
         </table>
         <p>ROUT checks <strong>FX CHANCE</strong> once per crossing. If it passes, each effect’s
         <strong>WEIGHT</strong> is checked independently for that crossing. With FX CHANCE at 80%
         and BURST WEIGHT at 50%, the burst runs on 40% of crossings. Set a weight to 0% to bypass
         its effect or to 100% so it always passes the local check. The zone always sounds a first hit.</p>
-        <p>For a breakbeat fill, choose slice 7, set <strong>HITS</strong> to 4 and
-        <strong>DIVISION</strong> to 1/32, then choose <strong>NEXT</strong> for WALK and
-        <strong>LAST</strong> for FLIP. With all chances at 100% and enough markers, a single
-        crossing plays slices 7–10 and reverses the fourth hit.</p>
+
         <h2 id="mix-and-timing">Mix and time a sample bank</h2>
         <p>Open <strong>SOUND → MOVE CELLS</strong> to reposition the strike zones. Tap <strong>BPM</strong>
         to set the tempo, grid and playback rate. Use <strong>MIX</strong> for node levels and pans,
         <strong>EQ</strong> to shape each node, and <strong>SENDS</strong> to feed the effects.
         <a href="perc.html#cells-and-timing">Cells and timing</a> · <a href="perc.html#mix-and-fx">Mix and effects</a></p>
-        <p>Control Clips can record the sampler’s engine, envelope and brush controls, as well as mixer
+        <p>You can adjust BPM while samples play. Active voices continue, hits
+        already queued keep their scheduled time, and new crossings use the updated tempo.</p>
+        <p>Tap <strong>CONTROL CLIP</strong> beside <strong>BACK</strong> in the node editor or on
+        <strong>MIX</strong> or <strong>SENDS</strong> to record engine, envelope, brush, and mixer
         changes. Save or update the scene to keep its clips and WAV assignments.
         <a href="projects.html#clips">Record automation clips</a></p>
 
@@ -179,8 +129,8 @@
         <h2>On this page</h2>
         <ul>
           <li><a href="#load">Load and play a WAV</a></li>
-          <li><a href="#oneshot">Oneshot</a></li>
-          <li><a href="#slice-edit">Slicer and Slice Edit</a></li>
+          <li><a href="#engines">Engines</a></li>
+          <li><a href="#edit">Edit a sample node</a></li>
           <li><a href="#sample-playback">Playback controls</a></li>
           <li><a href="#sample-envelopes">Sample envelopes</a></li>
           <li><a href="#slice-brushes">Brush controls</a></li>

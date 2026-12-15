@@ -20,6 +20,7 @@
         <a href="perc.html">PERC</a>
         <a href="sample.html">SAMPLE</a>
         <a href="synth.html" aria-current="page">SYNTH</a>
+        <a href="engines.html">Engines</a>
         <a href="midi.html">MIDI</a>
         <a href="projects.html">Projects</a>
         <a href="https://github.com/s3g/s3g-rout">GitHub</a>
@@ -102,7 +103,7 @@
           <figcaption>PITCH uses height for the played note. Rests leave gaps in the trails.</figcaption>
         </figure>
 
-        <h2 id="sounds">Choose and edit a synth sound</h2>
+        <h2 id="sounds">Choose a sound</h2>
         <p>Tap a path strip on <strong>SYNTH → SOUND</strong> and open <strong>BROWSE SOUNDS</strong>.
         Choose an engine and a <strong>BASS</strong> or <strong>PAD</strong> preset. Tap
         <strong>AUDITION</strong> to hear the sound and <strong>LOAD</strong> to assign it to that
@@ -113,17 +114,21 @@
           </a>
           <figcaption>Browse Bass or Pad sounds inside each engine. LOAD applies the selected preset to the path.</figcaption>
         </figure>
+
+        <h2 id="engines">Engines</h2>
         <div class="table-scroll"><table>
-          <thead><tr><th scope="col">Engine</th><th scope="col">Starting points</th></tr></thead>
+          <thead><tr><th scope="col">Engine</th><th scope="col">Use it for</th></tr></thead>
           <tbody>
-            <tr><td>FM FULL</td><td>Operator-based basses and bright, evolving pads.</td></tr>
-            <tr><td>LOWFORM</td><td>Resonant basses such as Lowform Acid, and wider sounds such as Lowform Swarm.</td></tr>
-            <tr><td>NOISE FULL</td><td>Harmonic noise for breathy pads and textured low tones.</td></tr>
-            <tr><td>RESON FULL</td><td>Tuned resonators for ringing or woody sounds.</td></tr>
-            <tr><td>WT FULL</td><td>Wavetable basses and pads with pulse, shape, or spline changes.</td></tr>
-            <tr><td><a href="#scanned">SCANNED</a></td><td>Plucked, struck, and sustained tones from a moving virtual string.</td></tr>
+            <tr><td><a href="engine-fm.html">FM FULL</a></td><td>Operator-based basses and bright, evolving pads.</td></tr>
+            <tr><td><a href="engine-lowform.html">LOWFORM</a></td><td>Deep basses and layered pads with resonant filters or vowel-like tones.</td></tr>
+            <tr><td><a href="engine-noise.html">NOISE FULL</a></td><td>Harmonic noise for breathy pads and textured low tones.</td></tr>
+            <tr><td><a href="engine-reson.html">RESON FULL</a></td><td>Tuned resonators for ringing or woody sounds.</td></tr>
+            <tr id="scanned"><td><a href="engine-scanned.html">SCANNED</a></td><td>Plucked, struck, and sustained tones from a moving virtual string.</td></tr>
+            <tr><td><a href="engine-wt.html">WT FULL</a></td><td>Wavetable basses and pads with pulse, shape, or spline changes.</td></tr>
           </tbody>
         </table></div>
+
+        <h2 id="edit">Edit envelopes and the engine</h2>
         <p>Choose <strong>EDIT P1</strong> or the selected path’s number. In <strong>AMP ADSR</strong>,
         set how the note comes in, holds, and fades after release. <strong>FILTER ADSR</strong> shapes
         the low-pass cutoff over the note. <strong>ATTACK CURVE</strong> changes the shape of the rise
@@ -148,41 +153,8 @@
         playing, you can edit its envelopes and hear the changes on the held note. See the
         <a href="perc.html#edit">shared sound-editor controls</a>.</p>
 
-        <figure class="screen">
-          <a class="figure-link" href="images/synth-engine.png">
-            <img src="images/synth-engine.png" width="1920" height="1080" alt="FM FULL synthesis editor with a page selector, mode, algorithm, ratio, index, and feedback controls." loading="lazy" decoding="async">
-          </a>
-          <figcaption>Use the page arrows to reach the rest of the FM FULL parameters.</figcaption>
-        </figure>
-
-        <p>Open <strong>CONTROL CLIP</strong> in the sound editor to record engine or envelope changes.
+        <p>Tap <strong>CONTROL CLIP</strong> beside <strong>BACK</strong> to record engine or envelope changes.
         Continuous engine controls can shape held notes during playback. <a href="projects.html#clips">Record automation clips</a></p>
-
-        <h3 id="scanned">Scanned</h3>
-        <p>Load a Scanned preset on a SYNTH path. Each active path has its own virtual string,
-        tuned by the notes it plays. <strong>MOD</strong> switches between two models.</p>
-        <div class="table-scroll"><table>
-          <thead><tr><th scope="col">Model</th><th scope="col">What it controls</th></tr></thead>
-          <tbody>
-            <tr><td>SCAN</td><td>Reads the changing shape of a simulated string at the played pitch.
-              On BODY, <strong>RATE</strong> changes the speed of its motion and <strong>DAMP</strong>
-              adds resistance. <strong>BODY</strong> chooses a mass and tension profile.
-              <strong>MASS</strong> and <strong>TENS</strong> change uneven profiles, and
-              <strong>ANCH</strong> pulls the string toward rest. <strong>FRZ</strong> on EXCITE
-              holds the current shape and hides the movement controls.</td></tr>
-            <tr><td>STRING</td><td>Uses a tuned feedback delay in the Karplus–Strong style.
-              On BODY, <strong>DAMP</strong> darkens each round trip, <strong>DEC</strong> sets
-              the feedback decay and <strong>DISP</strong> spreads the partials for a stiffer wire sound.</td></tr>
-          </tbody>
-        </table></div>
-        <p>On <strong>EXCITE</strong>, <strong>EXC</strong> selects pluck, strike, or noise.
-        <strong>PICK</strong> sets the position for pluck and strike, and <strong>HIT</strong> sets
-        the initial strength. These settings apply at the start of the next note. While a note is
-        held, <strong>BRIT</strong> changes the tone, <strong>DRIV</strong> keeps the string moving, and
-        <strong>TCH</strong> uses touch or recorded contact size to add drive. The amp and filter ADSRs
-        still shape the note and its release.</p>
-        <p>Try <strong>Scanned Drift</strong> for evolving motion, <strong>Wound String</strong> for
-        a pluck, or <strong>Brittle Wire</strong> to hear dispersion.</p>
 
         <h2 id="mix-and-fx">Mix paths and effects</h2>
         <p><strong>SYNTH → MIX</strong> has a level fader, pan, mute, and solo for each path plus a
@@ -191,7 +163,7 @@
         are shared with PERC. <strong>ENSEMBLE</strong> is a stereo return local to this SYNTH bank.</p>
         <figure class="screen">
           <a class="figure-link" href="images/synth-mix.png">
-            <img src="images/synth-mix.png" width="1920" height="1080" alt="Upper SYNTH mixer with six path strips and a Bank B output fader." loading="lazy" decoding="async">
+            <img src="images/synth-mix.png" width="1920" height="1080" alt="Upper SYNTH mixer with six path strips, a bank output fader, and Control Clip beside Back." loading="lazy" decoding="async">
           </a>
           <figcaption>Mix six independent synth paths. The rightmost fader adjusts their bank output.</figcaption>
         </figure>
@@ -241,7 +213,7 @@
 
         <nav class="chapter-nav" aria-label="Adjacent chapters">
           <a href="sample.html" rel="prev">← SAMPLE</a>
-          <a href="midi.html" rel="next">MIDI →</a>
+          <a href="engines.html" rel="next">Engines →</a>
         </nav>
       </main>
       <nav class="toc" aria-label="On this page">
@@ -251,8 +223,9 @@
           <li><a href="#draw">Record DRAW</a></li>
           <li><a href="#keys">Record KEYS</a></li>
           <li><a href="#timing">Timing and SPACE</a></li>
-          <li><a href="#sounds">Sounds and envelopes</a></li>
-          <li><a href="#scanned">Scanned</a></li>
+          <li><a href="#sounds">Choose a sound</a></li>
+          <li><a href="#engines">Engines</a></li>
+          <li><a href="#edit">Edit a sound</a></li>
           <li><a href="#mix-and-fx">Mix and effects</a></li>
           <li><a href="#output">Output and MIDI</a></li>
         </ul>

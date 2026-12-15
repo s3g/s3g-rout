@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Scanned · s3g ROUT manual</title>
+    <meta name="description" content="Play a virtual string as a changing waveform or a tuned pluck. Each SYNTH path has its own string.">
+    <link rel="stylesheet" href="assets/styles.css">
+    <script src="assets/lightbox.js" defer></script>
+  </head>
+  <body>
+    <a class="skip" href="#content">Skip to content</a>
+    <header class="site-header">
+      <a class="brand" href="index.html">s3g ROUT <span>MANUAL</span></a>
+      <nav class="top-nav" aria-label="Manual chapters">
+        <a href="index.html">Start</a>
+        <a href="interface.html">Interface</a>
+        <a href="lanes.html">Lanes</a>
+        <a href="groups.html">Groups</a>
+        <a href="perc.html">PERC</a>
+        <a href="sample.html">SAMPLE</a>
+        <a href="synth.html">SYNTH</a>
+        <a href="engines.html" aria-current="location">Engines</a>
+        <a href="midi.html">MIDI</a>
+        <a href="projects.html">Projects</a>
+        <a href="https://github.com/s3g/s3g-rout">GitHub</a>
+      </nav>
+    </header>
+
+    <div class="page-shell">
+      <main class="content" id="content">
+        <h1>Scanned</h1>
+        <p class="lead">Play a virtual string as a changing waveform or a tuned pluck. Each SYNTH path has its own string.</p>
+        <p class="reference-parent"><a href="engines.html">All engines</a></p>
+
+        <h2 id="play">Play the string</h2>
+        <p>In <strong>SYNTH → SOUND → BROWSE SOUNDS</strong>, select <strong>SCANNED</strong>
+        and load a preset onto the selected path. Each path plays its own string. The note sets
+        pitch, and the string model sets how its tone evolves.</p>
+        <ol>
+          <li>Load <strong>Scanned Drift</strong> and hold a note. With <strong>MODEL</strong> set to <strong>SCAN</strong>, try <strong>FREEZE SHAPE</strong> to hold the current tone while the note continues.</li>
+          <li>Load <strong>Wound String</strong> for a Karplus–Strong pluck. Open <strong>BODY</strong> with <strong>R2</strong> or the right page arrow and adjust <strong>STRING DECAY</strong> and <strong>STRING DISPERSION</strong>. <strong>Brittle Wire</strong> gives a brighter strike with more dispersion.</li>
+          <li>Try <strong>Driven Strings</strong> with a drawn path or a held key. <strong>TOUCH DRIVE</strong> uses contact size, including contact captured in a recorded path.</li>
+        </ol>
+        <figure class="screen">
+          <a class="figure-link" href="images/scanned-string.png">
+            <img src="images/scanned-string.png" width="1920" height="1080" alt="Scanned String Body page with Damping, String Decay, and String Dispersion." loading="lazy" decoding="async">
+          </a>
+          <figcaption>The String model’s Body page shows damping, decay, and dispersion.</figcaption>
+        </figure>
+
+        <h2 id="controls">Scanned parameters</h2>
+        <div class="table-scroll"><table>
+          <thead><tr><th scope="col">Page</th><th scope="col">Control</th><th scope="col">What it controls</th></tr></thead>
+          <tbody>
+            <tr><td>EXCITE</td><td>MODEL</td><td>SCAN reads the changing shape of a simulated string. STRING uses a tuned feedback delay for plucked or struck tones.</td></tr>
+            <tr><td>EXCITE</td><td>NOTE EXCITER</td><td>How the next note starts the string moving. Choose PLUCK, STRIKE, or NOISE.</td></tr>
+            <tr><td>EXCITE</td><td>STRIKE POSITION / INITIAL EXCITATION</td><td>Where and how strongly the next note excites the string. Strike position is available for PLUCK and STRIKE.</td></tr>
+            <tr><td>EXCITE</td><td>BRIGHTNESS</td><td>Amount of high-frequency detail in the sound.</td></tr>
+            <tr><td>EXCITE</td><td>SUSTAINED DRIVE / TOUCH DRIVE</td><td>Energy added while a note is held. TOUCH DRIVE scales with contact size.</td></tr>
+            <tr><td>EXCITE</td><td>FREEZE SHAPE</td><td>In SCAN, holds the current string shape. Turn it off to resume motion and reveal the motion controls.</td></tr>
+            <tr><td>BODY</td><td>DAMPING</td><td>Adds resistance to the motion in SCAN and darkens repeated trips through the delay in STRING.</td></tr>
+            <tr><td>BODY · SCAN</td><td>MOTION RATE</td><td>How quickly the string shape evolves while the played pitch stays fixed.</td></tr>
+            <tr><td>BODY · SCAN</td><td>BODY PROFILE</td><td>Distribution of mass and tension. EVEN uses a uniform string. RAMP, COSINE, and IRREGULAR distribute them unevenly.</td></tr>
+            <tr><td>BODY · SCAN</td><td>MASS VARIATION / TENSION VARIATION</td><td>Strength of the chosen uneven profile.</td></tr>
+            <tr><td>BODY · SCAN</td><td>ANCHOR STIFFNESS</td><td>How strongly the string pulls toward its resting shape.</td></tr>
+            <tr><td>BODY · STRING</td><td>STRING DECAY</td><td>How long the delay loop rings.</td></tr>
+            <tr><td>BODY · STRING</td><td>STRING DISPERSION</td><td>How much the partials spread, giving the sound a stiffer wire character.</td></tr>
+          </tbody>
+        </table></div>
+        <p>Both models use the SYNTH amp and filter ADSRs, including the release after a key or path leaves a note.</p>
+
+        <nav class="chapter-nav" aria-label="Adjacent engine pages">
+          <a href="engine-medium.html" rel="prev">← Medium</a>
+          <a href="engine-oneshot.html" rel="next">Oneshot →</a>
+        </nav>
+      </main>
+      <nav class="toc" aria-label="On this page">
+        <h2>On this page</h2>
+        <ul>
+          <li><a href="#play">Play the string</a></li>
+          <li><a href="#controls">Scanned parameters</a></li>
+        </ul>
+      </nav>
+    </div>
+    <dialog class="lightbox" aria-label="Enlarged manual figure">
+      <form method="dialog"><button type="submit" autofocus>Close image</button></form>
+      <img alt="">
+    </dialog>
+  </body>
+</html>

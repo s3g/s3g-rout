@@ -41,7 +41,7 @@
         <p><a href="https://source.android.com/docs/core/audio/midi">Android USB MIDI</a> · <a href="https://support.apple.com/guide/audio-midi-setup/set-up-midi-devices-ams875bae1e0/mac">macOS MIDI Studio</a></p>
         <p>To use the Thor as the USB host, connect a class-compliant controller or interface directly
         to it, or use a powered USB hub. Choose the ports Android exposes in <strong>MIDI I/O</strong>.
-        <strong>Enable USB MIDI</strong> is for the reverse connection, where the Thor is plugged into
+        <strong>USB MIDI</strong> is for the reverse connection, where the Thor is plugged into
         a computer or another USB host.</p>
 
         <h2 id="midi-io">Select MIDI inputs and outputs</h2>
@@ -63,7 +63,7 @@
         unless you intend to control a learned parameter with that signal.</p>
 
         <h2 id="missing-midi">When MIDI is missing</h2>
-        <p>On AYN Thor firmware 1.0.0.377, <strong>MIDI</strong> is missing from Android’s <strong>Use USB for</strong> menu. Follow the steps below to run Shizuku and use ROUT’s <strong>Enable USB MIDI</strong> button, available in ROUT 0.18 and later.</p>
+        <p>On AYN Thor firmware 1.0.0.377, <strong>MIDI</strong> is missing from Android’s <strong>Use USB for</strong> menu. Follow the steps below to run Shizuku and use ROUT’s <strong>USB MIDI</strong> button, available in ROUT 0.18 and later.</p>
 
         <h3 id="shizuku">Pair Shizuku once</h3>
         <ol>
@@ -78,7 +78,7 @@
         <h3 id="enable-usb-midi">Switch to USB MIDI in ROUT</h3>
         <ol>
           <li>With Shizuku running, connect the Thor to your USB MIDI host and open ROUT.</li>
-          <li>Tap <strong>Enable USB MIDI</strong> in the lower footer. Approve ROUT’s Shizuku permission when prompted. Android briefly reconnects the USB cable in MIDI mode. The button disappears when ROUT detects the MIDI port.</li>
+          <li>Tap <strong>USB MIDI</strong> in SETUP. Approve ROUT’s Shizuku permission when prompted. Android briefly reconnects the USB cable in MIDI mode. The button disappears when ROUT detects the MIDI port.</li>
           <li>Select the Thor’s MIDI input if your host offers an input selector. Open <strong>SETUP → MIDI</strong> in ROUT to check the outgoing CCs.</li>
         </ol>
         <p>If Shizuku has stopped after a reboot, open it and tap <strong>Start</strong> again. To copy files over USB, select <strong>File Transfer</strong> under <strong>Use USB for</strong>.</p>

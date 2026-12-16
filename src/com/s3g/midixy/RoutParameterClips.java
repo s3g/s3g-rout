@@ -12,6 +12,7 @@ import java.util.TreeMap;
 
 /** Scene-local automation. The saved settings stay independent of the playhead. */
 final class RoutParameterClips {
+    static final int DEFAULT_LENGTH = 4000;
     static final int SLOTS = 4, MIN_MS = 250, MAX_MS = 30_000, TICKS = 4096;
     private static final int MAX_POINTS = 2048, MIX_STRIDE = 4;
     static final int LEVEL = 0, PAN = 1, DELAY = 2, REVERB = 3;
@@ -375,6 +376,6 @@ final class RoutParameterClips {
 
     private static final class Clip {
         final TreeMap<Integer, TreeMap<Integer, Integer>> values = new TreeMap<>();
-        int length = 4000, points;
+        int length = DEFAULT_LENGTH, points;
     }
 }

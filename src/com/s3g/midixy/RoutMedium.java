@@ -5,6 +5,8 @@ import java.util.Arrays;
 /** Two-way waveguides and a modal surface, shared by the six PERC nodes in one bank. */
 final class RoutMedium {
     private static final int POINTS = RoutPercussion.PADS;
+    private static final int WAVE_ENERGY_INTERVAL = 8;
+    private static final float WAVE_ENERGY_KNEE = .16f, MODAL_ENERGY_KNEE = .65f;
     private static final RoutDrumPatch DEFAULT = RoutDrumPatch.preset(
             RoutPercussion.Sound.TOM.ordinal(), RoutDrumPatch.Engine.MEDIUM);
     private static final float[] RATIOS = {1, 1.23f, 1.47f, 1.72f, 2.08f, 2.41f};
@@ -16,13 +18,13 @@ final class RoutMedium {
     private static final float[] LENGTH = {.83f, 1.05f, 1.31f, .91f, 1.13f, 1.41f, 1.04f, 1.26f, .93f};
 
     private final int rate, fadeFrames;
-    private final float slew, dcSlew, radiationSlew, delayFadeStep;
+    private final float slew, dcSlew, radiationSlew, delayFadeStep, waveEnergySlew;
     private final Point[] points = new Point[POINTS];
     private final Connection[] connections = new Connection[LINKS.length];
     private final Modes modes = new Modes();
     final float[] left = new float[POINTS], right = new float[POINTS];
     private int write, remaining;
-    private float tailGain, oldFade;
+    private float tailGain, oldFade, waveEnergy;
     private RoutPercussion.Hit owner;
     private MediumMaterial material = MediumMaterial.STEEL;
 
@@ -33,6 +35,7 @@ final class RoutMedium {
         dcSlew = Math.min(1f, 75f / rate);
         radiationSlew = (float) -Math.expm1(-2 * Math.PI * 1200 / rate);
         delayFadeStep = Math.min(1f, 125f / rate);
+        waveEnergySlew = (float) -Math.expm1(-WAVE_ENERGY_INTERVAL / (.008 * rate));
         Arrays.setAll(points, i -> new Point(eq));
         Arrays.setAll(connections, i -> new Connection(LINKS[i][0], LINKS[i][1], LENGTH[i]));
     }
@@ -69,6 +72,7 @@ final class RoutMedium {
                 point.clear(hit == null ? patch : hit.mediumPatch(i, DEFAULT));
             }
             write = 0;
+            waveEnergy = 0;
             oldFade = active() ? 1 : 0;
             tailGain = 1;
         }
@@ -97,7 +101,8 @@ final class RoutMedium {
         point.impulseStep = 1f / Math.max(1f, rate * (.0058f - .0051f * hard));
         point.grain = .14f + .76f * hard;
         point.noise = seed | 1;
-        point.force = patch.tone(MediumPatch.FORCE) * .009f * velocity * (.72f + .28f * size);
+        float force = patch.tone(MediumPatch.FORCE) * .009f * velocity * (.72f + .28f * size);
+        point.force = force * excitationGain(point);
         point.previous = point.impact;
         point.impulsePhase = 0;
         float x = X[index] + (hit == null ? 0 : hit.strikeX * .12f);
@@ -106,6 +111,23 @@ final class RoutMedium {
         int longest = 0;
         for (Point next : points) longest = Math.max(longest, next.patch.tone(MediumPatch.DECAY));
         remaining = Math.max(remaining, (int) (rate * (.14f + longest * .00132f)));
+    }
+
+    private float excitationGain(Point struck) {
+        float modalBlend = struck.targetModal;
+        float pending = 0;
+        for (Point point : points) {
+            if (point == struck || point.mix == null) continue;
+            modalBlend = Math.max(modalBlend, point.targetModal);
+            // Budget for strikes whose energy has yet to enter the shared body.
+            float pendingForce = point.force * (1 - Math.min(1f, point.impulsePhase));
+            pending += pendingForce * pendingForce;
+        }
+        float waveLoad = waveEnergy / WAVE_ENERGY_KNEE;
+        float modalLoad = modes.energy() * modalBlend / MODAL_ENERGY_KNEE;
+        float excess = Math.max(waveLoad, modalLoad) + .65f * pending - 1f;
+        // Reduce the new impulse without changing the ringing state or the decay.
+        return excess > 0 ? 1f / (float) Math.sqrt(1f + excess * excess) : 1f;
     }
 
     void release() { remaining = Math.min(remaining, fadeFrames); }
@@ -132,6 +154,12 @@ final class RoutMedium {
             edge.atB = edge.forward.read(write, slew, delayFadeStep);
             points[edge.a].incoming += edge.atA;
             points[edge.b].incoming += edge.atB;
+        }
+        if ((write & (WAVE_ENERGY_INTERVAL - 1)) == 0) {
+            float energy = 0;
+            for (Connection edge : connections) energy += edge.atA * edge.atA + edge.atB * edge.atB;
+            waveEnergy += waveEnergySlew * (energy - waveEnergy);
+            if (waveEnergy < 1e-20f) waveEnergy = 0;
         }
         for (Point point : points) {
             // Medium's pressure-junction scatter, mixed with a closed reflection at COUPLE=0.
@@ -364,6 +392,12 @@ final class RoutMedium {
                     imaginary[k] *= .985f;
                 }
             }
+        }
+
+        float energy() {
+            float energy = 0;
+            for (int k = 0; k < COUNT; k++) energy += real[k] * real[k] + imaginary[k] * imaginary[k];
+            return energy;
         }
 
         void pickup(int point, float radiation) {

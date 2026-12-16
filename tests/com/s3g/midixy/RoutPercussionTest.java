@@ -46,6 +46,7 @@ final class RoutPercussionTest {
         fullEngines();
         membraneKick();
         medium();
+        mediumExcitation();
         mediumTempo();
         linkedMediumNodes();
         engineClips();
@@ -1843,6 +1844,62 @@ final class RoutPercussionTest {
                 && recalled.percussion.patches[1].tone(MediumPatch.MATERIAL) == MediumMaterial.SPRUCE.ordinal()
                 && recalled.clips.soundPatch(false, 1, patch, 1500).tone(MediumPatch.MODAL) == 79,
                 "Medium patch and clip settings round trip with their node identity");
+    }
+
+    private static void mediumExcitation() {
+        int rate = 48_000;
+        RoutMixerEq.Table eq = new RoutMixerEq.Table(rate);
+        RoutDrumPatch bronze = RoutDrumPatch.preset(RoutPercussion.Sound.TOM.ordinal(), RoutDrumPatch.Engine.MEDIUM)
+                .editTone(MediumPatch.MATERIAL, MediumMaterial.DEEP_BRONZE.ordinal())
+                .editTone(MediumPatch.TUNE, 59).editTone(MediumPatch.DECAY, 3200).editTone(MediumPatch.DAMP, 1)
+                .editTone(MediumPatch.COUPLE, 95).editTone(MediumPatch.FORCE, 100).editTone(MediumPatch.HARD, 15);
+        for (int blend : new int[]{0, 100}) {
+            boolean modal = blend == 100;
+            RoutDrumPatch patch = bronze.editTone(MediumPatch.MODAL, blend);
+            RoutPercussion kit = new RoutPercussion();
+            java.util.Arrays.fill(kit.patches, patch);
+            RoutPercussion.Generation source = new RoutPercussion.Generation();
+            RoutPercussion.Hit[] hits = new RoutPercussion.Hit[RoutPercussion.PADS];
+            for (int node = 0; node < hits.length; node++) hits[node] = kit.hit(node, 0, 0, 1, 1, source);
+
+            float[] isolated = mediumOutput(rate, eq, hits[0], patch);
+            float[] softer = mediumOutput(rate, eq, hits[0], patch.editTone(MediumPatch.FORCE, 50));
+            check(peak(isolated) > .02f, "an isolated Medium hit rings");
+            for (int i = 0; i < isolated.length; i++) {
+                near(isolated[i], 2 * softer[i], 1e-6, "an isolated Medium hit keeps its full dynamics");
+            }
+
+            RoutMedium body = new RoutMedium(rate, eq);
+            int interval = rate / (modal ? 40 : 1000);
+            int rounds = modal ? 64 : 400;
+            int contacts = modal ? hits.length : 1;
+            float peak = 0;
+            for (int frame = 0; frame < interval * rounds; frame++) {
+                if (frame % interval == 0) {
+                    for (int contact = 0; contact < contacts; contact++) {
+                        int node = (frame / interval + contact) % hits.length;
+                        RoutPercussion.Hit hit = hits[node];
+                        body.strike(node, patch, hit.velocity, hit.size, hit.mix, hit, node + 1);
+                    }
+                    body.prepare();
+                }
+                body.tick();
+                float sum = 0;
+                for (float pickup : body.left) sum += pickup;
+                peak = Math.max(peak, Math.abs(sum));
+            }
+            check(peak > .1f && peak < (modal ? 1.6f : 1.1f),
+                    "Medium keeps dense " + (modal ? "modal" : "waveguide") + " rolls in range: " + peak);
+
+            while (body.active()) body.tick();
+            RoutPercussion.Hit hit = hits[0];
+            body.strike(0, patch, hit.velocity, hit.size, hit.mix, hit, 1);
+            body.prepare();
+            for (float sample : isolated) {
+                body.tick();
+                near(body.left[0], sample, 1e-6, "Medium fully recovers after the body stops ringing");
+            }
+        }
     }
 
     private static void mediumTempo() {

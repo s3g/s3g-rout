@@ -109,6 +109,23 @@ final class PanelStyle {
         view.setIncludeFontPadding(false);
     }
 
+    static android.widget.LinearLayout editorHeader(Context context) {
+        return new android.widget.LinearLayout(context) {
+            @Override protected void onMeasure(int widthSpec, int heightSpec) {
+                int slot = MeasureSpec.getSize(widthSpec) / 6;
+                for (int i = 0; i < getChildCount(); ++i) {
+                    if (getChildAt(i) instanceof Button) {
+                        LayoutParams params = (LayoutParams) getChildAt(i).getLayoutParams();
+                        params.weight = 0;
+                        params.width = Math.max(dp(context, 64), slot);
+                        params.height = dp(context, 46);
+                    }
+                }
+                super.onMeasure(widthSpec, heightSpec);
+            }
+        };
+    }
+
     static void menuButton(Button button, boolean plex, boolean primary) {
         Context context = button.getContext();
         menuText(button, plex, true);

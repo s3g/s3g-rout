@@ -39,6 +39,9 @@ abstract class RoutParameterField extends LinearLayout {
         if (travel == 0) {
             slider = null;
             face.setOnClickListener(view -> choose());
+            setOnClickListener(view -> choose());
+            Runnable restore = () -> { if (available()) { focusField(); restoreDefault(); } };
+            BoxTouch.bind(this, restore, face);
         } else {
             slider = new RoutSlider(context);
             slider.setPadding(dp(3), 0, dp(3), 0);
@@ -56,6 +59,7 @@ abstract class RoutParameterField extends LinearLayout {
             });
             slider.setOnTouchListener(this::touchSlider);
             face.setOnTouchListener(this::touchSlider);
+            setOnTouchListener(this::touchSlider);
             addView(slider, new LayoutParams(-1, dp(24)));
         }
     }

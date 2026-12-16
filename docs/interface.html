@@ -30,6 +30,7 @@
       <main class="content" id="content">
         <h1>Screens and controls</h1>
         <p class="lead">Play or inspect gestures on the upper display. Select views, record, and edit from the lower console. The six lane players stay visible as you change pages.</p>
+        <p>Double-tap a sound parameter box to restore its default, including fields with a choice list. The same gesture centers mixer pan, clears a send or restores a level. Drag to adjust continuously.</p>
 
         <h2 id="displays">Thor displays and control map</h2>
         <figure class="diagram">
@@ -94,7 +95,7 @@
             <tr><td><a href="perc.html">PERC</a></td><td>Choose and edit the sounds, mix, and sends for a percussion bank.</td></tr>
             <tr><td><a href="sample.html#load">SAMPLE</a></td><td>Choose Oneshot or Slicer for each strike zone and edit its playback controls.</td></tr>
             <tr><td><a href="synth.html">SYNTH</a></td><td>Set the root, octave, scale, output, and timing for a melodic bank.</td></tr>
-            <tr><td>SETUP</td><td>Settings, projects, MIDI monitor, recording, and browser file transfer.</td></tr>
+            <tr><td>SETUP</td><td>MIDI I/O, MIDI Learn, Output and Record. Open Files for Project and Web Transfer. USB MIDI connects Thor to a computer through a USB data cable.</td></tr>
           </tbody>
         </table></div>
         <p>Tap a lane’s trace to edit it. The button below the trace pauses or resumes its path. On <strong>GROUPS</strong>, tapping a trace assigns or unassigns the lane. On <strong>CREATE</strong>, it chooses the generation target. Returning to <strong>LANES</strong> reopens that bank’s last path editor. The lower footer holds the capture switch and capture mode while you’re on <strong>FIELD</strong>.</p>
@@ -173,12 +174,13 @@
         shapes the bank before its sends and offers soft clipping or folding, plus gain, blend, and trim.</p>
 
         <p>With an analog cable active, <strong>FX → OUTPUT</strong> shows the jack mode and
-        <strong>OUTPUT TRIM</strong>. <strong>HEADPHONES</strong> starts at 0 dB and
+        <strong>DEVICE TRIM</strong>. <strong>HEADPHONES</strong> starts at 0 dB and
         <strong>LINE OUT</strong> starts at +12 dB. ROUT remembers each preset’s trim and returns
         to Headphones when a wired jack reconnects. Trim applies to jack playback before the output
-        limiter. MAIN still controls the full mix, and WAV recordings keep the MAIN level.</p>
+        limiter. MASTER controls the full mix and the WAV recording level.</p>
 
-        <p><strong>FX → OUTPUT</strong> shows whether the shared audio stream is live and its sample
+        <p><strong>SETUP → OUTPUT</strong> and <strong>FX → OUTPUT</strong> open the same panel. Audio contains Bank Level, Master, Jack Mode, Buffer, Restart Audio and Device Trim. For banks with an internal/MIDI destination, open Bank Routing to select it.</p>
+        <p>The audio status shows whether the shared audio stream is live and its sample
         rate. If the stream stops, use <strong>RESTART AUDIO</strong> to reopen it. Paths keep their
         transport state. Restarting clears voice and effect tails and ends any active WAV capture.</p>
 

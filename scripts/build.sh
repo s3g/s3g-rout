@@ -67,7 +67,7 @@ case "$VARIANT" in
         VERSION_CODE=49
         VERSION_NAME=0.49
         if [[ "$VARIANT" == thor ]]; then
-            VERSION_NAME=0.49-test.22
+            VERSION_NAME=0.49-test.25
         fi
         ;;
     nout)
@@ -119,6 +119,7 @@ if $INCLUDE_ROUT_ICON; then
               "$APP_DIR/src/com/s3g/midixy/RoutReverb.java"
               "$APP_DIR/src/com/s3g/midixy/RoutDrumBus.java"
               "$APP_DIR/src/com/s3g/midixy/RoutMixerControl.java"
+              "$APP_DIR/src/com/s3g/midixy/BoxTouch.java"
               "$APP_DIR/src/com/s3g/midixy/RoutMixerNavigation.java"
               "$APP_DIR/src/com/s3g/midixy/RoutMixerEq.java"
               "$APP_DIR/src/com/s3g/midixy/RoutHistory.java"

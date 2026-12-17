@@ -79,6 +79,7 @@ final class RoutSoundBrowser extends LinearLayout {
         setDefaultFocusHighlightEnabled(false);
         owner.addEditorHeader(this, "SOUND BROWSER  ·  " + address, this::back);
         enginePicker = button(this, "", -1, dp(44), 0, this::toggleEnginePicker);
+        PanelStyle.choice(enginePicker);
         enginePicker.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
         enginePicker.setPaddingRelative(dp(12), 0, dp(12), 0);
 
@@ -152,7 +153,6 @@ final class RoutSoundBrowser extends LinearLayout {
         audition = button(footer, "Audition", 0, -1, 1, this::preview);
         autoButton = button(footer, "", 0, -1, 1, this::toggleAuto);
         load = button(footer, "Load", 0, -1, 1, this::load);
-        PanelStyle.menuButton(load, true, true);
         loadAll = button(footer, "Load all 6", 0, -1, 1, this::loadAllNodes);
         refreshOptions();
     }
@@ -212,13 +212,11 @@ final class RoutSoundBrowser extends LinearLayout {
         load.setVisibility(picker ? INVISIBLE : VISIBLE);
         loadAll.setVisibility(medium() && !picker ? VISIBLE : GONE);
         autoButton.setText(auto ? "Auto on" : "Auto off");
-        PanelStyle.action(autoButton, auto ? PanelStyle.ACTIVE_PANEL : PANEL, auto ? ACCENT : TEXT);
+        PanelStyle.toggle(autoButton, auto, ACCENT);
         help.setText(picker ? "D-pad selects  ·  A chooses  ·  B goes back"
                 : "X auditions  ·  Y toggles auto" + (medium() ? "  ·  R2 loads all 6" : ""));
         for (int i = 0; i < engineButtons.length; i++) {
-            PanelStyle.action(engineButtons[i], engineFocus == i ? PanelStyle.ACTIVE_PANEL : BACK,
-                    i == engine ? ACCENT : TEXT);
-            engineButtons[i].setSelected(i == engineFocus);
+            PanelStyle.engineOption(engineButtons[i], engines[i].label, i == engine, i == engineFocus);
         }
         for (int i = 0; i < categoryButtons.length; i++) {
             categoryButtons[i].setVisibility(fixedCategory() && i != category() ? GONE : VISIBLE);

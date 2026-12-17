@@ -1,5 +1,7 @@
 # Developing s3g ROUT
 
+For shared Thor controls, layout measurements and on-device comparison checks, see the [Thor GUI style guide](THOR_GUI_STYLE.md).
+
 ## Platform builds
 
 Use Bash, Zsh, JDK 17, Android SDK Platform 34, Build Tools 34.0.0, and

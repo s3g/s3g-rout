@@ -114,7 +114,7 @@ final class RoutDrumEditor extends LinearLayout {
         button(footer, "Audition", this::audition);
         button(footer, "Reset", () -> reset(focus));
         button(footer, "Random", this::randomizePage);
-        PanelStyle.menuButton(button(footer, "Save", () -> owner.nameSoundPreset(patch(), synth != null)), true, true);
+        button(footer, "Save", () -> owner.nameSoundPreset(patch(), synth != null));
         show(page);
     }
 
@@ -154,7 +154,7 @@ final class RoutDrumEditor extends LinearLayout {
 
     private void refreshMediumLink() {
         mediumLink.setText(kit.mediumLinked ? "Link Nodes On" : "Link Nodes Off");
-        PanelStyle.tab(mediumLink, kit.mediumLinked, ACCENT);
+        PanelStyle.toggle(mediumLink, kit.mediumLinked, ACCENT);
     }
 
     private void show(Page next) {

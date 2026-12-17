@@ -67,7 +67,7 @@ case "$VARIANT" in
         VERSION_CODE=49
         VERSION_NAME=0.49
         if [[ "$VARIANT" == thor ]]; then
-            VERSION_NAME=0.49-test.25
+            VERSION_NAME=0.49-test.33
         fi
         ;;
     nout)
@@ -127,6 +127,7 @@ if $INCLUDE_ROUT_ICON; then
               "$APP_DIR/src/com/s3g/midixy/RoutDialog.java"
               "$APP_DIR/src/com/s3g/midixy/RoutDrumSynth.java"
               "$APP_DIR/src/com/s3g/midixy/RoutOutputBuffer.java"
+              "$APP_DIR/src/com/s3g/midixy/ThorOutputLayout.java"
               "$APP_DIR/src/com/s3g/midixy/RoutOutputTrim.java"
               "$APP_DIR/src/com/s3g/midixy/RoutHighPass.java"
               "$APP_DIR/src/com/s3g/midixy/RoutHighPassPlot.java"
@@ -248,7 +249,7 @@ jar cf "$STAGING/classes.jar" -C "$STAGING/classes" .
 link_resources=()
 if $INCLUDE_ROUT_ICON; then
     "$BUILD_TOOLS/aapt2" compile --dir "$APP_DIR/res" -o "$STAGING/resources.zip"
-    link_resources=(-R "$STAGING/resources.zip")
+    link_resources=("$STAGING/resources.zip")
 fi
 "$BUILD_TOOLS/aapt2" link \
     "${link_resources[@]}" \

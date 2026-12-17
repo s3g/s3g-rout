@@ -95,7 +95,7 @@
             <tr><td><a href="perc.html">PERC</a></td><td>Choose and edit the sounds, mix, and sends for a percussion bank.</td></tr>
             <tr><td><a href="sample.html#load">SAMPLE</a></td><td>Choose Oneshot or Slicer for each strike zone and edit its playback controls.</td></tr>
             <tr><td><a href="synth.html">SYNTH</a></td><td>Set the root, octave, scale, output, and timing for a melodic bank.</td></tr>
-            <tr><td>SETUP</td><td>MIDI I/O, MIDI Learn, Output and Record. Open Files for Project and Web Transfer. USB MIDI connects Thor to a computer through a USB data cable.</td></tr>
+            <tr><td>SETUP</td><td>The first row holds Files, Settings, Output and Record. The second row holds MIDI I/O, MIDI Learn, USB MIDI and MIDI Monitor. USB MIDI appears when available.</td></tr>
           </tbody>
         </table></div>
         <p>Tap a lane’s trace to edit it. The button below the trace pauses or resumes its path. On <strong>GROUPS</strong>, tapping a trace assigns or unassigns the lane. On <strong>CREATE</strong>, it chooses the generation target. Returning to <strong>LANES</strong> reopens that bank’s last path editor. The lower footer holds the capture switch and capture mode while you’re on <strong>FIELD</strong>.</p>
@@ -105,7 +105,7 @@
         <strong>PERC</strong>, <strong>SYNTH</strong>, or <strong>SAMPLE</strong>. Each of the eight banks has six paths and
         its own mode. For example, use A and B for two drum kits, C and D for synth parts, and E
         through H for MIDI CC.</p>
-        <p>Tap <strong>BANK</strong> again or press <strong>B</strong> to close the picker. All eight
+        <p>Press <strong>B</strong> or tap a lower page tab to leave the bank picker. Tapping the active <strong>BANK</strong> tab keeps the picker open. All eight
         banks can play at once, and switching banks keeps the other paths running.
         <strong>CLEAR BANK</strong> clears the paths and group motion in the bank on screen.
         See the <a href="midi.html#banks">MIDI channel pairs</a> for each bank.</p>
@@ -185,8 +185,7 @@
         transport state. Restarting clears voice and effect tails and ends any active WAV capture.</p>
 
         <h3 id="audio-buffer">Output buffer</h3>
-        <p>In ROUT 0.48 and later, open <strong>FX → OUTPUT</strong> from PERC or SYNTH and find
-        <strong>BUFFER</strong> below the audio status. <strong>STANDARD</strong> is the default.
+        <p>Open <strong>SETUP → OUTPUT → AUDIO</strong> and tap the <strong>BUFFER</strong> field in the lower left. <strong>STANDARD</strong> is the default.
         Choose <strong>STABILITY</strong> if a dense set needs more buffer headroom. On the tested
         Thor headphone route at 48 kHz, STABILITY starts at 1,152 frames, compared with 960 in
         STANDARD. That gives the stream about 4 ms more queued audio. In either mode, ROUT can
@@ -196,9 +195,9 @@
         setting. Tap <strong>RESTART AUDIO</strong> to apply it when you are ready.</p>
         <figure class="screen">
           <a class="figure-link" href="images/output-buffer.png">
-            <img src="images/output-buffer.png" width="1920" height="1080" alt="SYNTH Output with Standard selected in the Buffer row below Audio Live and Restart Audio." loading="lazy" decoding="async">
+            <img src="images/output-buffer.png" width="1920" height="1080" alt="Upper Output screen with the Audio tab selected. Buffer shows Standard alongside Restart Audio and Device Trim." loading="lazy" decoding="async">
           </a>
-          <figcaption>The BUFFER row in SYNTH Output. PERC Output shows the same setting.</figcaption>
+          <figcaption>BUFFER selects the stream size. AUDIO STREAM lets you restart audio after changing it.</figcaption>
         </figure>
 
         <nav class="chapter-nav" aria-label="Adjacent chapters">

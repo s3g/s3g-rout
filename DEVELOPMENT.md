@@ -77,8 +77,7 @@ the app version. Include its SHA-256 checksum and the two USB helpers.
 
 - [ROUT-USB-MIDI.sh](docs/downloads/ROUT-USB-MIDI.sh) switches USB MIDI from a
   computer with ADB. See the [offline MIDI guide](docs/midi.html#offline-midi).
-- [ROUT-USB-Share.py](docs/downloads/ROUT-USB-Share.py) opens browser transfer
-  over USB. See [Web transfer](docs/projects.html#web-transfer).
+- [Mount ROUT.command](scripts/Mount%20ROUT.command) mounts the linked ROUT folder in Finder. See [Web transfer](docs/projects.html#web-transfer).
 
 Use the same signed APK for GitHub and itch.io. Android checks the signing
 certificate when updating an installed app. Save a `.routproject` backup

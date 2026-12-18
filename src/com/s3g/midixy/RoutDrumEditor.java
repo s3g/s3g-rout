@@ -114,6 +114,7 @@ final class RoutDrumEditor extends LinearLayout {
         button(footer, "Audition", this::audition);
         button(footer, "Reset", () -> reset(focus));
         button(footer, "Random", this::randomizePage);
+        button(footer, "Copy to…", () -> owner.copyAssignedSound(pad));
         button(footer, "Save", () -> owner.nameSoundPreset(patch(), synth != null));
         show(page);
     }
@@ -416,7 +417,7 @@ final class RoutDrumEditor extends LinearLayout {
     private final class Field extends RoutParameterField {
         final int index;
         final RoutDrumPatch.Parameter param;
-        final boolean peak, curved, attackCurve;
+        final boolean peak, attackCurve;
 
         Field(int index) { this(index, parameterAt(index)); }
 
@@ -427,7 +428,6 @@ final class RoutDrumEditor extends LinearLayout {
             int shape = page == Page.HIT ? -1 : shapeIndex(index);
             peak = shape == RoutDrumPatch.PEAK;
             attackCurve = shape == RoutDrumPatch.AMP_ATTACK_CURVE || shape == RoutDrumPatch.FILTER_ATTACK_CURVE;
-            curved = param.max >= 500 && (" MS".equals(param.unit) || " HZ".equals(param.unit));
         }
 
         @Override void focusField() { focus(index); }
@@ -467,16 +467,12 @@ final class RoutDrumEditor extends LinearLayout {
         }
 
         private int position(int value) {
-            if (param.full != null) return (int) Math.round(TRAVEL * param.full.sliderPosition(value));
-            double offset = value - param.min, span = param.max - param.min;
-            return (int) Math.round(TRAVEL * (curved ? Math.log1p(offset / 20) / Math.log1p(span / 20) : offset / span));
+            return (int) Math.round(TRAVEL * param.sliderPosition(value));
         }
 
         private int valueAt(int position) {
             double fraction = Math.max(0, Math.min(TRAVEL, position)) / (double) TRAVEL;
-            if (param.full != null) return param.full.sliderValue(fraction);
-            double span = param.max - param.min;
-            int value = param.min + (int) Math.round(curved ? 20 * Math.expm1(Math.log1p(span / 20) * fraction) : span * fraction);
+            int value = param.sliderValue(fraction);
             return peak && value < 40 ? 0 : value;
         }
     }

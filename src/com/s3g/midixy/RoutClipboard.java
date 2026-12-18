@@ -30,6 +30,7 @@ abstract class RoutClipboard {
 
     static final class Sound extends RoutClipboard {
         final boolean melodic;
+        final boolean followsBankWav;
         final int[] brush;
         final RoutSampler.Engine sampleEngine;
         final RoutSampler.Source sampleSource;
@@ -45,10 +46,95 @@ abstract class RoutClipboard {
                     brush[control.ordinal()] = bank.percussion.sampler.get(slot, control);
                 }
             }
+            followsBankWav = brush != null && !bank.percussion.sampler.hasNodeSource(slot);
             sampleEngine = bank.sampleMode() ? bank.percussion.sampler.engine(slot) : null;
             sampleSource = bank.sampleMode() ? bank.percussion.sampler.source(slot) : null;
             patch = melodic ? bank.synth.patches[slot] : brush == null ? bank.percussion.patches[slot] : null;
             name = melodic ? bank.synth.soundNames[slot] : null;
+        }
+
+        Sound(String label, boolean melodic, RoutDrumPatch patch, String name) {
+            super("SOUND " + label);
+            this.melodic = melodic;
+            this.patch = patch;
+            this.name = melodic ? name : null;
+            brush = null;
+            sampleEngine = null;
+            sampleSource = null;
+            followsBankWav = false;
+        }
+
+        private Sound(Sound original, RoutDrumPatch patch, int[] brush) {
+            super(original.source);
+            this.brush = brush;
+            melodic = original.melodic;
+            this.patch = patch;
+            name = original.name;
+            sampleEngine = original.sampleEngine;
+            sampleSource = original.sampleSource;
+            followsBankWav = original.followsBankWav;
+        }
+
+        static double near(double position, int percent, java.util.Random random) {
+            double range = percent * .01;
+            double lo = Math.max(0, position - range), hi = Math.min(1, position + range);
+            return lo + random.nextDouble() * (hi - lo);
+        }
+
+        Sound variation(java.util.Random random, int percent) {
+            if (percent <= 0) return this;
+            if (brush != null) {
+                int[] values = brush.clone();
+                for (RoutSampler.Control c : RoutSampler.CONTROLS) {
+                    int at = c.ordinal(), value = brush[at];
+                    switch (c) {
+                        case LOOP_TIME:
+                            if (brush[RoutSampler.Control.MODE.ordinal()] != RoutSampler.Mode.LOOP.ordinal()) continue;
+                            break;
+                        case FILTER_AMOUNT:
+                            if (brush[RoutSampler.Control.PEAK_CUTOFF.ordinal()] != 0) continue;
+                            break;
+                        case CUTOFF:
+                            if (value == c.max) continue;
+                            break;
+                        case PEAK_CUTOFF: case GATE:
+                            if (value == 0) continue;
+                            break;
+                        case SPEED: case AMP_ATTACK: case AMP_DECAY: case AMP_SUSTAIN: case AMP_RELEASE:
+                        case AMP_CURVE: case FILTER_ATTACK: case FILTER_DECAY: case FILTER_SUSTAIN:
+                        case FILTER_RELEASE: case FILTER_CURVE: case RESONANCE: break;
+                        default: continue; // Keep the slice, markers, exact trims and brush gestures.
+                    }
+                    double pos = (value - c.min) / (double)(c.max - c.min);
+                    boolean curved = c.curvedSlider();
+                    double varied = near(curved ? Math.sqrt(pos) : pos, percent, random);
+                    int raw = c.min + (int)Math.round((c.max - c.min) * (curved ? varied * varied : varied));
+                    values[at] = c == RoutSampler.Control.PEAK_CUTOFF || c == RoutSampler.Control.GATE ? Math.max(1, raw) : raw;
+                }
+                return new Sound(this, null, values);
+            }
+            if (patch == null) return this; // Basic has no stored engine parameters.
+            return new Sound(this, patch.variation(random, percent, melodic), null);
+        }
+
+        private RoutSampler.Source nodeSourceFor(RoutSampler target) {
+            return followsBankWav && (sampleSource == target.shared || sampleSource != null && sampleSource.same(target.shared))
+                    ? null : sampleSource;
+        }
+
+        boolean changes(GestureEngine bank, int slot) {
+            if (!canPaste(bank)) return false;
+            if (brush == null) {
+                RoutDrumPatch old = melodic ? bank.synth.patches[slot] : bank.percussion.patches[slot];
+                return !(patch == old || patch != null && patch.sameSound(old))
+                        || melodic && !java.util.Objects.equals(name, bank.synth.soundNames[slot]);
+            }
+            RoutSampler target = bank.percussion.sampler;
+            RoutSampler.Source node = nodeSourceFor(target);
+            if (sampleEngine != target.engine(slot) || target.hasNodeSource(slot) != (node != null)
+                    || node != null && !node.same(target.source(slot))) return true;
+            for (RoutSampler.Control c : RoutSampler.CONTROLS) if (brush[c.ordinal()] != target.get(slot,c)) return true;
+            return false;
         }
 
         boolean canPaste(GestureEngine bank) {
@@ -61,7 +147,7 @@ abstract class RoutClipboard {
                 bank.synth.soundNames[slot] = name;
             } else if (brush != null) {
                 bank.percussion.sampler.setEngine(slot, sampleEngine);
-                bank.percussion.sampler.setSource(slot, sampleSource);
+                bank.percussion.sampler.setSource(slot, nodeSourceFor(bank.percussion.sampler));
                 for (RoutSampler.Control control : RoutSampler.CONTROLS) {
                     bank.percussion.sampler.set(slot, control, brush[control.ordinal()]);
                 }

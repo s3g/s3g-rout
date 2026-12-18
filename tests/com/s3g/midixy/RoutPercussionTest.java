@@ -24,6 +24,7 @@ final class RoutPercussionTest {
         timedSynthKeys();
         mixedSynthCapture();
         clipboardAndHistory();
+        soundDestinations();
         synthCells();
         synthTiming();
         sustainedAudio();
@@ -623,6 +624,44 @@ final class RoutPercussionTest {
         to.synth.applySettings(bank.state.synth);
         check(to.lanes[1].keys != null && to.noteMode() && to.synth.keyboard,
                 "a bank copy restores the instrument settings and mixed take types");
+    }
+
+    private static void soundDestinations() {
+        GestureEngine bank = new GestureEngine(0);
+        bank.setSynth(true, 0);
+        RoutDrumPresets.Preset preset = RoutSynthPresets.FACTORY.get(0);
+        RoutClipboard.Sound sound = new RoutClipboard.Sound(preset.name, true, preset.patch, preset.name);
+        check(bank.synth.patches[0] == null, "browsing a preset leaves the source path alone");
+        java.util.Random random = new java.util.Random(71);
+        for (int slot = 1; slot < GestureEngine.LANES; slot++) {
+            RoutClipboard.Sound result = slot == 1 ? sound : sound.variation(random, 8);
+            check(result.changes(bank, slot), "empty destination accepts a sound");
+            result.paste(bank, slot);
+            check(!result.changes(bank, slot) && preset.name.equals(bank.synth.soundNames[slot]),
+                    "repeating an exact paste needs no undo entry");
+            check(slot == 1 ? result.patch == preset.patch : !result.patch.sameSound(preset.patch),
+                    "exact and varied destinations use the highlighted preset");
+        }
+        check(bank.synth.patches[0] == null && bank.synth.patches[1] == preset.patch,
+                "variations leave the source and earlier destinations alone");
+        for (boolean melodic : new boolean[]{false, true}) {
+            for (RoutDrumPresets.Preset entry : melodic ? RoutSynthPresets.FACTORY : RoutDrumPresets.FACTORY) {
+                RoutDrumPatch before = entry.patch, after = before.variation(random, 8, melodic);
+                check(before.engine == after.engine && before.sound == after.sound && before.ampAdsr == after.ampAdsr,
+                        "variation keeps the selected model and articulation");
+                for (int i = 0; i < before.engine.parameters.length; i++) {
+                    RoutDrumPatch.Parameter p = before.engine.parameters[i];
+                    if (p.choices != null || p.label.equals("SEED"))
+                        check(before.tone(i) == after.tone(i), "variation preserves menu and seed settings");
+                    else {
+                        double pos = p.sliderPosition(before.tone(i));
+                        int lo = p.sliderValue(Math.max(0, pos - .08)), hi = p.sliderValue(Math.min(1, pos + .08));
+                        check(after.tone(i) >= Math.min(lo, before.tone(i)) && after.tone(i) <= Math.max(hi, before.tone(i)),
+                                "variation respects slider range: " + entry.name + " " + p.label);
+                    }
+                }
+            }
+        }
     }
 
     private static void synthCells() throws Exception {

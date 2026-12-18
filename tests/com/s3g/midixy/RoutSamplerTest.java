@@ -22,10 +22,46 @@ final class RoutSamplerTest {
         System.out.println("Sample engines passed: Oneshot, slice grids, brushes, audio, clip routing and portable scene assets");
     }
 
+    private static void testSoundDestinations(RoutSliceSample sample) {
+        GestureEngine from = new GestureEngine(0);
+        from.setPercussion(true, 0);
+        RoutSampler sampler = from.percussion.sampler;
+        sampler.enabled = true;
+        sampler.load(RoutSampler.BANK_SOURCE, sample, "Break.wav");
+        RoutSampler.Source marked = sampler.shared.withMarkers(RoutSampler.markersAt(new int[]{0, 1234, 5678}));
+        sampler.setSource(RoutSampler.BANK_SOURCE, marked);
+        sampler.setEngine(0, RoutSampler.Engine.SLICER);
+        sampler.set(0, RoutSampler.Control.SLICE, 3);
+        sampler.set(0, RoutSampler.Control.START, 235);
+        sampler.set(0, RoutSampler.Control.HITS, 4);
+        RoutClipboard.Sound sound = new RoutClipboard.Sound("A:N1", from, 0);
+        require(!sound.changes(from, 0), "copy to the original node is a no-op");
+        sound.paste(from, 2);
+        require(!sampler.hasNodeSource(2) && sampler.source(2) == marked && !sound.changes(from, 2),
+                "same-bank copy keeps following the bank WAV and edited markers");
+
+        GestureEngine other = new GestureEngine(1);
+        other.setPercussion(true, 0);
+        require(!sound.canPaste(other), "sample sounds cannot replace percussion patches");
+        RoutSampler dest = other.percussion.sampler;
+        dest.enabled = true;
+        dest.load(RoutSampler.BANK_SOURCE, sample, "Other.wav");
+        RoutClipboard.Sound varied = sound.variation(new java.util.Random(9), 8);
+        varied.paste(other, 5);
+        require(dest.hasNodeSource(5) && dest.source(5) == marked && dest.source(4) == dest.shared
+                && !varied.changes(other, 5), "cross-bank copy carries the exact source and marker map on one node");
+        require(dest.engine(5) == RoutSampler.Engine.SLICER && dest.get(5, RoutSampler.Control.SLICE) == 3
+                && dest.get(5, RoutSampler.Control.START) == 235 && dest.get(5, RoutSampler.Control.HITS) == 4,
+                "sample variation retains the chosen slice, timing and brush");
+        require(!java.util.Arrays.equals(varied.brush, sound.brush) && !sound.changes(from, 0),
+                "sample variation starts from an immutable copy");
+    }
+
     private static void test(File folder) throws IOException {
         RoutSliceSample.Store store = new RoutSliceSample.Store(new File(folder, "samples"));
         RoutSliceSample sample = store.load(new ByteArrayInputStream(wav()));
         testContours(store, sample);
+        testSoundDestinations(sample);
         testWeightedBrush(store, sample);
         testSamplePlayback(store, sample);
         testTempoContinuity(sample);

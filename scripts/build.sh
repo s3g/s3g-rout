@@ -67,7 +67,8 @@ case "$VARIANT" in
         VERSION_CODE=49
         VERSION_NAME=0.49
         if [[ "$VARIANT" == thor ]]; then
-            VERSION_NAME=0.49-test.33
+            VERSION_CODE=50
+            VERSION_NAME=0.49-test.41
         fi
         ;;
     nout)
@@ -151,7 +152,7 @@ if $INCLUDE_ROUT_ICON; then
               "$APP_DIR/src/com/s3g/midixy/RoutScreenVideo.java"
               "$APP_DIR/src/com/s3g/midixy/RoutTransferLibrary.java"
               "$APP_DIR/src/com/s3g/midixy/RoutVideo.java"
-              "$APP_DIR/src/com/s3g/midixy/RoutWebShare.java")
+              "$APP_DIR/src/com/s3g/midixy/RoutWebShare.java" "$APP_DIR"/src/com/s3g/finder/*.java)
 fi
 source "$APP_DIR/scripts/jdk.sh"
 if [[ "$OSTYPE" == darwin* ]]; then

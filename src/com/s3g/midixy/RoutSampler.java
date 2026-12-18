@@ -84,6 +84,14 @@ final class RoutSampler {
             this.discrete = discrete;
         }
 
+        boolean curvedSlider() {
+            switch (this) {
+                case AMP_ATTACK: case AMP_DECAY: case AMP_RELEASE: case GATE:
+                case FILTER_ATTACK: case FILTER_DECAY: case FILTER_RELEASE: return true;
+                default: return false;
+            }
+        }
+
         String format(int value) {
             switch (this) {
                 case MODE: return MODES[value].label;

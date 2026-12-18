@@ -31,7 +31,7 @@ final class RoutSoundBrowser extends LinearLayout {
     };
     private final GestureActivity owner;
     private final int pad;
-    private final RoutDrumPatch current;
+    private RoutDrumPatch current;
     private final boolean melodic;
     private final RoutDrumPatch.Engine[] engines;
     private final int engineRows;
@@ -40,7 +40,7 @@ final class RoutSoundBrowser extends LinearLayout {
     private List<RoutDrumPresets.Preset> users = Collections.emptyList();
     private int engine, engineFocus = -1, selected, first;
     private boolean keepSettings, auto, reading;
-    private final Button enginePicker, up, down, audition, autoButton, load, loadAll;
+    private final Button enginePicker, up, down, audition, autoButton, load, loadAll, copyTo;
     private final Button[] engineButtons, categoryButtons;
     private final TextView[] rows = new TextView[VISIBLE_ROWS], details = new TextView[VISIBLE_ROWS];
     private final LinearLayout[] presetRows = new LinearLayout[VISIBLE_ROWS];
@@ -153,11 +153,18 @@ final class RoutSoundBrowser extends LinearLayout {
         audition = button(footer, "Audition", 0, -1, 1, this::preview);
         autoButton = button(footer, "", 0, -1, 1, this::toggleAuto);
         load = button(footer, "Load", 0, -1, 1, this::load);
+        copyTo = button(footer, "Copy to…", 0, -1, 1,
+                () -> owner.copyBrowserSound(pad, melodic, options.get(selected)));
         loadAll = button(footer, "Load all 6", 0, -1, 1, this::loadAllNodes);
         refreshOptions();
     }
 
     boolean melodic() { return melodic; }
+
+    void assignedSound(RoutDrumPatch patch) {
+        current = patch;
+        refreshOptions();
+    }
 
     void setUserPresets(List<RoutDrumPresets.Preset> presets, boolean loading) {
         users = presets;
@@ -210,6 +217,8 @@ final class RoutSoundBrowser extends LinearLayout {
         audition.setVisibility(picker ? INVISIBLE : VISIBLE);
         autoButton.setVisibility(picker ? INVISIBLE : VISIBLE);
         load.setVisibility(picker ? INVISIBLE : VISIBLE);
+        copyTo.setVisibility(picker ? INVISIBLE : VISIBLE);
+        copyTo.setEnabled(!options.isEmpty());
         loadAll.setVisibility(medium() && !picker ? VISIBLE : GONE);
         autoButton.setText(auto ? "Auto on" : "Auto off");
         PanelStyle.toggle(autoButton, auto, ACCENT);

@@ -34,6 +34,20 @@ final class RoutDrumPatch {
             choices = full.choices.length == 0 ? null : full.choices;
         }
 
+        double sliderPosition(int value) {
+            if (full != null) return full.sliderPosition(value);
+            double offset = value - min, span = max - min;
+            return curved() ? Math.log1p(offset / 20) / Math.log1p(span / 20) : offset / span;
+        }
+
+        int sliderValue(double position) {
+            if (full != null) return full.sliderValue(position);
+            double span = max - min;
+            return min + (int) Math.round(curved() ? 20 * Math.expm1(Math.log1p(span / 20) * position) : span * position);
+        }
+
+        private boolean curved() { return max >= 500 && (" MS".equals(unit) || " HZ".equals(unit)); }
+
         String value(int value) {
             if (full != null) return full.display(value).toUpperCase(Locale.ROOT);
             return choices == null ? String.format(Locale.US, "%d%s", value, unit) : choices[value];
@@ -464,6 +478,48 @@ final class RoutDrumPatch {
             }
         }
         return edited == tone ? this : withTone(edited);
+    }
+
+    boolean sameSound(RoutDrumPatch other) {
+        return this == other || other != null && engine == other.engine && sound == other.sound
+                && ampAdsr == other.ampAdsr && java.util.Arrays.equals(shape, other.shape)
+                && java.util.Arrays.equals(tone, other.tone);
+    }
+
+    RoutDrumPatch variation(java.util.Random random, int percent, boolean melodic) {
+        boolean[] editable = new boolean[tone.length];
+        TonePages pages = engine.pages;
+        if (pages == null) java.util.Arrays.fill(editable, true);
+        else {
+            TonePages.Selection selection = new TonePages.Selection().update(pages, field -> tone[field - pages.first]);
+            for (int i = 0; i < selection.count(); i++)
+                for (int field : selection.fields(selection.advance(selection.page(0), i))) editable[field - pages.first] = true;
+        }
+        for (int i = 0; i < tone.length; i++) {
+            Parameter p = engine.parameters[i];
+            editable[i] &= p.choices == null && !p.label.equals("SEED");
+        }
+        RoutDrumPatch next = this;
+        for (int i = 0; i < tone.length; i++) {
+            if (!editable[i]) continue;
+            Parameter p = engine.parameters[i];
+            double position = p.sliderPosition(tone[i]);
+            int value = p.sliderValue(RoutClipboard.Sound.near(position, percent, random));
+            if (value == next.tone[i]) continue;
+            RoutDrumPatch candidate = next.editTone(i, value);
+            if (next.sameHiddenTone(candidate, editable)) next = candidate;
+        }
+        // Medium has its own excitation and decay. Legacy hit envelopes also keep their original behavior.
+        if (engine == Engine.MEDIUM) return next;
+        int[] envelope = shape.clone();
+        for (int i = 0; i < envelope.length; i++) {
+            if (i == TUNE || i == GATE && melodic || i == PEAK && shape[i] == 0
+                    || i == AMOUNT && shape[PEAK] > 0 || i == CUTOFF && shape[i] == SHAPE[i].max) continue;
+            Parameter p = SHAPE[i];
+            int value = p.sliderValue(RoutClipboard.Sound.near(p.sliderPosition(shape[i]), percent, random));
+            envelope[i] = i == PEAK ? Math.max(40, value) : value;
+        }
+        return new RoutDrumPatch(sound, engine, next.tone, envelope, ampAdsr);
     }
 
     RoutDrumPatch randomizePage(boolean enginePage, int[] visible, java.util.Random random) {

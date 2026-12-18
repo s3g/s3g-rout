@@ -1,6 +1,6 @@
 # s3g Thor GUI style guide
 
-Use this guide when adding a screen to ROUT, SLAB or TRKR, or building another dual-screen instrument. ROUT is the reference for shared navigation, editors, sound browsing and dialogs. The Output card layout comes from TRKR. Start with the corresponding component and keep the instrument’s own lane count, engines and performance surface.
+Use this guide when adding a screen to ROUT, SLAB, TRKR or FIZR, or building another dual-screen instrument. ROUT is the reference for shared navigation, editors, sound browsing and dialogs. The Output card layout comes from TRKR. Start with the corresponding component and keep the instrument’s own lane count, engines and performance surface.
 
 ## Navigation
 
@@ -51,13 +51,21 @@ Keep solid function colors for performance controls such as Play, Stop and Recor
 | --- | --- |
 | Lower console | Use equal-weight columns, 42 dp action buttons and a 5 dp horizontal gap on ordinary action rows. Preserve the separate lane and footer spacing. Allocate leftover pixels in the same order as Android’s weighted layout. Use one set of rectangles for drawing and input. |
 | Sound and engine editors | Place Amp ADSR, Filter ADSR and engine tabs in the same order. The common envelope fields read Attack, Attack Curve, Decay, Sustain and Release. Keep the amp fields on one row on the wide display. Put filter-specific controls below. The graph expands into the space above the fields. |
-| Parameter and FX cards | Use four columns for engine and FX parameters. ROUT uses a 94 dp row including its 5 dp gutter, and a 68 dp row for envelope parameters. Keep the label, value and slider in the same order. Show engine-specific paging above the cards. |
+| Parameter and FX cards | Use four columns for engine and FX parameters. ROUT uses a 94 dp row including its 5 dp gutter, and a 68 dp row for envelope parameters. Keep the label, value and slider in the same order. Give text in bordered controls at least 8 dp horizontal inset (or the equivalent canvas inset). In compact rows reserve space for the value before fitting the label. Inset the text within its column so the slider rail and touch target stay aligned. Show engine-specific paging above the cards. |
 | Sound browser | Keep the header, engine selector, preset list and bottom audition/load row aligned. Change the number of category tabs or footer actions to suit the instrument. |
 | Mix, Sends and Bank Mix | Align strip tops, dividers and bottoms across the display. Keep mute/solo under the channel and the selected lane identifiable by both its label and focus state. Bank Mix uses eight strips with a level fader and mute for each audio bank. |
 | Output | Use the three-column, two-row card grid with a label above each value. Keep its measured outer rectangles when a card has a different parameter or is unavailable. |
 | Dialogs | Use a centered panel up to 560 dp wide, 14 dp inner padding, an 18 sp accent heading, a divider and a fixed action row. Keep the list or body scrollable when space is limited. |
 
 The native implementations are available in [parameter fields](src/com/s3g/midixy/RoutParameterField.java), [envelope and engine editing](src/com/s3g/midixy/RoutDrumEditor.java), [FX](src/com/s3g/midixy/RoutFxEditor.java), [sound browsing](src/com/s3g/midixy/RoutSoundBrowser.java), [mixer controls](src/com/s3g/midixy/RoutMixerControl.java), [Output layout](src/com/s3g/midixy/ThorOutputLayout.java) and [dialogs](src/com/s3g/midixy/RoutDialog.java).
+
+### Mixer drawing
+
+FIZR is the reference for the strip drawing. Use a dark face (`#181C19`) with a fine divider on the left. Give the output strip and the selected bank in Bank Mix the panel face (`#1D231E`). On the 960 × 540 canvas, draw the fader rail about 1.2 units wide, the active level 1.6 units wide, and the horizontal handle about 2.8 units high. At 0, 50 and 100 percent use longer tick marks. Keep the full strip control area available to touch.
+
+For pan, sends and channel EQ, draw an open arc with a radial pointer. Pan and EQ gain start their value arcs at center. A send starts at the low end. Preserve lane colors, a separate live modulation mark where available, and distinct focus and adjustment outlines. Mute and solo use the existing labeled switches.
+
+On FIZR’s Wires page, draw an audio trace for GAIN. For MOD, keep the cable fixed and fade its full length with the magnitude of the live route gain. Retain a faint trace when a connected route closes. Color identifies the signed modulation assignment, while the selected ports and line weight identify the route being edited. Use this distinction wherever the same connections show audio and a control signal.
 
 ## Thor pixel reference
 

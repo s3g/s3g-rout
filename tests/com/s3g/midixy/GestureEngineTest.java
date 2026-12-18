@@ -3,7 +3,8 @@ package com.s3g.midixy;
 import java.util.ArrayList;
 
 final class GestureEngineTest {
-    public static void main(String[] args) {
+    public static void main(String[] args) throws Exception {
+        sceneTransport();
         float[] x = {.625f, .75f};
         GestureEngine engine = new GestureEngine();
         byte[] bytes = new byte[GestureEngine.MIDI_BUFFER_BYTES];
@@ -1065,6 +1066,57 @@ final class GestureEngineTest {
             }
         }
         throw new AssertionError("No 14-bit CC " + controller);
+    }
+
+    private static void sceneTransport() throws java.io.IOException {
+        GestureEngine[] banks = new GestureEngine[GestureEngine.MIDI_BANKS];
+        for (int i=0; i<banks.length; i++) banks[i] = new GestureEngine(i);
+        GestureEngine a = banks[0], b = banks[1];
+        a.putGeneratedPath(a.lanes[0], GestureGenerator.path(GestureGenerator.anchors(11, 0), .1f, 11, 500), 500, 100, false);
+        a.putGeneratedPath(a.lanes[1], GestureGenerator.path(GestureGenerator.anchors(22, 1), .1f, 22, 900), 900, 100, false);
+        b.putGeneratedPath(b.lanes[2], GestureGenerator.path(GestureGenerator.anchors(33, 2), .1f, 33, 700), 700, 100, false);
+        a.setTransport(a.lanes[1], .5f, GestureEngine.Direction.REVERSE, false, 110);
+        a.toggle(a.lanes[1], 120);
+        check(GestureEngine.togglePathTransport(banks, false, 150), "global pause");
+        check(!GestureEngine.anyPathPlaying(banks) && !a.lanes[0].gate, "global pause silences output");
+        GestureScenes.Scene[] bankScenes = new GestureScenes.Scene[GestureEngine.MIDI_BANKS];
+        for (int i = 0; i < banks.length; i++) {
+            GestureEngine bank = banks[i];
+            bankScenes[i] = new GestureScenes.Scene(bank.snapshot(), 40, bank.snapshotGroupMotions(), bank.snapshotGroupBlends());
+        }
+        java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
+        GestureScenes.write(new java.io.DataOutputStream(bytes), GestureScenes.Scene.withBanks(bankScenes, 0));
+        GestureScenes.Scene scene = GestureScenes.read(new java.io.DataInputStream(new java.io.ByteArrayInputStream(bytes.toByteArray())));
+        check(scene.bank(0).takes[0].playing && !scene.bank(0).takes[1].playing && scene.bank(1).takes[2].playing,
+                "scene file preserves two enabled paths across banks and the individually stopped path");
+        check(scene.bank(0).takes[1].speed == .5f && scene.bank(0).takes[1].direction == GestureEngine.Direction.REVERSE,
+                "stopped path retains rate and direction");
+        RoutSceneChain.Step step = new RoutSceneChain.Step("scene", "Scene", 1).withRepeats(2);
+        RoutSceneChain chain = new RoutSceneChain(java.util.Collections.singletonList(step), false);
+        double[] phrases = RoutSceneChain.resolvePhrases(chain, java.util.Collections.singletonList(scene), 120);
+        check(phrases[0] > 0, "Auto phrase resolves a globally paused save");
+        for (int i = 0; i < banks.length; i++) {
+            GestureScenes.Scene saved = scene.bank(i);
+            banks[i].load(saved.takes, saved.groupMotions, saved.groupBlends, 300);
+            banks[i].tick(330);
+        }
+        check(a.lanes[0].playing && a.lanes[0].gate && !a.lanes[1].playing && !a.lanes[1].gate
+                && b.lanes[2].playing && b.lanes[2].gate, "chain recall gates only the enabled paths");
+        GestureEngine.PausedLoops held = a.pauseForChain(350);
+        check(!a.lanes[0].gate && a.snapshot()[0].playing, "saving during chain pause keeps enabled state");
+        a.resumeForChain(held, 370);
+        a.pause(390);
+        a.pause(400);
+        b.pause(400);
+        check(!GestureEngine.togglePathTransport(banks, true, 410) && a.lanes[0].playing && !a.lanes[1].playing
+                && b.lanes[2].playing, "chain stop or a repeated lifecycle pause preserves the resume set");
+        a.toggle(a.lanes[0], 420);
+        check(!a.snapshot()[0].playing && !a.snapshot()[1].playing, "individually stopped scene stays silent");
+        a.load(scene.bank(0).takes, 500);
+        a.pause(510);
+        a.clear(a.lanes[0]);
+        check(a.snapshot()[0] == null && !a.lanes[0].transportHeld, "deleted path cannot be reactivated");
+        System.out.println("PASS: scene transport, paused save/recall, chain gating, Auto phrase and silent paths");
     }
 
     private static void check(boolean condition, String what) {

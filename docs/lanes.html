@@ -53,12 +53,13 @@
             <tr><td>RATE</td><td>Change speed from 0.25× to 4×. Changes take effect from the current playhead.</td></tr>
             <tr><td>FORWARD / REVERSE / PING-PONG</td><td>Cycle the direction of the path.</td></tr>
             <tr><td>RETRIGGER / CONTINUOUS</td><td>Retrigger briefly releases the gate at the loop seam. Continuous keeps the gate up and interpolates across the seam.</td></tr>
-            <tr><td>Z / NORMALIZE Z</td><td>Set contact-size gain, or map the take’s measured range to the full Z range. RESET BASE restores the lane’s base placement and Z settings.</td></tr>
+            <tr><td>Z / NORM Z</td><td>Set contact-size gain, or map the take’s measured range to the full Z range. RESET restores the lane’s base placement and Z settings.</td></tr>
             <tr><td>DELETE LANE</td><td>Erase the path and its automation. Holding its transport button also deletes it. CLEAR BANK on Lanes erases the recorded loops in the active bank.</td></tr>
           </tbody>
         </table></div>
         <p>To steer a playing lane temporarily, hold its lane tile or select it and press
         <strong>B</strong> in Field view, then drag on the Field. Lift to return to the loop at its current phase.</p>
+        <p>After a global pause, <strong>Held</strong> identifies a path that will resume with the transport. Saving the scene keeps that choice for <a href="projects.html#chains">Chains</a>.</p>
         <p>For hands-on scrubbing, choose <strong>RINGS</strong>. Releasing a held ring resumes a playing lane. A paused lane stays paused at the position you chose.</p>
 
         <h2 id="automation">Record automation</h2>
@@ -121,12 +122,16 @@
 
         <h2 id="clipboard">Undo and clipboard</h2>
         <p><strong>UNDO</strong> and <strong>REDO</strong> step through up to 32 session edits. One drag, one capture, or one paste counts as one edit. Unedited playheads keep their transport position. A fresh edit clears the redo history.</p>
-        <p>Select a path, sound, or bank, open <strong>CLIPBOARD</strong>, and choose what to copy. Select the destination and reopen the clipboard to paste. The available paste button shows its destination. Use <strong>UNDO</strong> to recover material replaced by a paste.</p>
+        <p>For paths and whole banks, select the source, open <strong>CLIPBOARD</strong> and choose what to copy. Select the destination, then reopen the clipboard to paste.</p>
         <ul>
           <li><strong>PATH</strong> copies the gesture or timed notes, including Z, timing, rate, direction, and lane motion. The destination supplies the sound and mix. Timed KEYS takes paste into SYNTH banks.</li>
-          <li><strong>SOUND</strong> copies the engine and envelopes between nodes in PERC or between paths in SYNTH.</li>
+          <li><strong>SOUND</strong> copies between PERC nodes, SAMPLE nodes or SYNTH paths in matching banks. SAMPLE copies the WAV, slice map, engine and brush settings. The destination keeps its gestures, mixer settings and clips.</li>
           <li><strong>BANK</strong> copies the instrument, paths, sound setup, cells, mixer, sends, and groups to another bank. The copy uses the destination MIDI channels and the project’s shared tempo and effects.</li>
         </ul>
+        <h3>Copy a sound to several destinations</h3>
+        <p>In the PERC or SYNTH sound browser, highlight a preset and tap <strong>Copy to…</strong>. In a sound editor or the SAMPLE browser, <strong>Copy to…</strong> uses the currently assigned sound. You can also hold <strong>CLIPBOARD</strong> to copy the selected node or path.</p>
+        <p>Tap a destination in the <strong>Paste</strong> row for an exact copy, or in <strong>Paste with variation</strong> for a fresh variation of the original. <strong>Variation range</strong> sets the maximum slider movement from the source, from 1% to 25%. Engine and menu choices stay fixed. Basic SYNTH sounds offer exact copies only.</p>
+        <p>The chooser stays open for more destinations. Tap <strong>Done</strong> when finished. To use the same sound in another bank, select a bank in the same mode and open <strong>CLIPBOARD → Paste sound to…</strong>. Each paste that changes a destination takes one <strong>UNDO</strong>.</p>
         <nav class="chapter-nav" aria-label="Adjacent chapters">
           <a href="interface.html" rel="prev">← Interface</a>
           <a href="groups.html" rel="next">Groups →</a>

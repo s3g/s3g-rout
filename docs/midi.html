@@ -170,9 +170,9 @@
         <h2 id="lane-cc">Lane CC map</h2>
         <figure class="screen screen-native">
           <a class="figure-link" href="images/settings.webp">
-            <img src="images/settings.webp" width="1240" height="1080" alt="The MIDI CC page shows Bank A path channel 1, spatial channel 2, 14-bit CC, and the CC Assignments button." loading="lazy" decoding="async">
+            <img src="images/settings.webp" width="1240" height="1080" alt="MIDI CC page with 14-bit CC, Spatial, CC Assignments and MIDI Monitor." loading="lazy" decoding="async">
           </a>
-          <figcaption>Bank A shows 14-bit CC and SPATIAL ON. CC ASSIGNMENTS opens the controller map for the selected format.</figcaption>
+          <figcaption>Set the CC resolution and spatial output here. CC Assignments opens the controller map for this bank.</figcaption>
         </figure>
         <p>On the <strong>MIDI CC</strong> page, choose <strong>7-bit CC</strong> to use one CC per control. Open <strong>CC ASSIGNMENTS</strong>, pick a path, and edit its numbers. Use 0–119 or leave a field blank to disable it. Keep assignments unique across all six paths. Tap <strong>DONE</strong> to apply the map. Resolution, assignments, and spatial enable apply to all MIDI CC banks.</p>
         <p>With 14-bit CC enabled, the five continuous lane signals use automatic pairs on the bank’s lane channel. The low seven bits use CC MSB + 32. The monitor shows the two bytes as separate messages. In a host that reads the pairs separately, assemble the value as <code>(MSB × 128) + LSB</code>.</p>

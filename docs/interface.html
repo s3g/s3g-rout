@@ -168,6 +168,14 @@
         effects and <strong>MAIN</strong>. Muting fades the bank’s internal audio and lets the shared
         effects ring out. MIDI notes and CCs keep running. Scenes store bank mutes with the mixer
         settings.</p>
+        <p>Mix All reopens the last tab you used, including after restarting ROUT. On first use it opens Banks.</p>
+        <p>In <strong>BANK → MIX ALL → GROUPS</strong>, tap <strong>SPLIT 4+4</strong> to put A–D in Group 1 and E–H in Group 2. Tap any bank letter to cycle through Direct, 1 and 2. The two group faders scale their member banks together. Their individual fader positions stay where you set them on the Banks tab.</p>
+        <p>Turn <strong>XFADE ON</strong> and drag the wide crossfader left for Group 1 or right for Group 2. The center blends both groups at equal power. With Xfade off, both group faders work independently. A Direct bank plays through either setting. Paths and outgoing MIDI keep running, and shared delay and reverb can ring out after a fade. Saving the scene recalls the assignments, both group levels, the crossfader position and its on/off setting.</p>
+        <figure class="screen">
+          <a class="figure-link" data-lightbox href="images/bank-groups.webp"><img src="images/bank-groups.webp" width="1920" height="1080" alt="Bank Mix with A through D in Group 1, E through G in Group 2 and H set to Direct. Both group faders are at 100%." loading="lazy" decoding="async"></a>
+          <figcaption>Bank H stays audible across the fade. The handle shows the position between Group 1 on the left and Group 2 on the right.</figcaption>
+        </figure>
+        <p><a href="midi.html#dj-controller">Set up two group faders and a crossfader on a DJ controller.</a></p>
         <h2 id="output">Effects and audio output</h2>
         <p><strong>SYNTH → FX</strong> includes a stereo <strong>ENSEMBLE</strong> return with rate,
         depth, and width controls. Raise a path’s ENSEMBLE send to feed it. <strong>DRIVE</strong>
@@ -198,6 +206,10 @@
             <img src="images/output-buffer.png" width="1920" height="1080" alt="Upper Output panel with the Audio tab selected, bank and master level, Jack Mode, Buffer, Audio Stream and Device Trim." loading="lazy" decoding="async">
           </a>
           <figcaption>BUFFER selects the stream size. AUDIO STREAM lets you restart audio after changing it.</figcaption>
+        </figure>
+        <figure class="screen-narrow">
+          <a class="figure-link" href="images/audio-buffer.webp"><img src="images/audio-buffer.webp" width="1292" height="344" alt="Audio Buffer chooser with Standard selected and Stability available." loading="lazy" decoding="async"></a>
+          <figcaption>The filled square marks the active buffer. Select Stability for more headroom in a dense set.</figcaption>
         </figure>
 
         <nav class="chapter-nav" aria-label="Adjacent chapters">

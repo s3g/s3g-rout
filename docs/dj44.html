@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Faderfox DJ44 control map · s3g ROUT manual</title>
+    <meta name="description" content="Use the DJ44 controls for bank mixing, Control Clips, paths, scenes and MIDI feedback.">
+    <link rel="stylesheet" href="assets/styles.css">
+    <script src="assets/lightbox.js" defer></script>
+  </head>
+  <body>
+    <a class="skip" href="#content">Skip to content</a>
+    <header class="site-header">
+      <a class="brand" href="index.html">s3g ROUT <span>MANUAL</span></a>
+      <nav class="top-nav" aria-label="Manual chapters">
+        <a href="index.html">Start</a>
+        <a href="interface.html">Interface</a>
+        <a href="lanes.html">Lanes</a>
+        <a href="groups.html">Groups</a>
+        <a href="perc.html">PERC</a>
+        <a href="sample.html">SAMPLE</a>
+        <a href="synth.html">SYNTH</a>
+        <a href="engines.html">Engines</a>
+        <a href="midi.html" aria-current="location">MIDI</a>
+        <a href="projects.html">Projects</a>
+        <a href="https://github.com/s3g/s3g-rout">GitHub</a>
+      </nav>
+    </header>
+    <div class="page-shell">
+      <main class="content" id="content">
+        <p class="reference-parent"><a href="midi.html#dj-controller">MIDI setup and routing</a></p>
+        <h1>Faderfox DJ44 control map</h1>
+        <p class="lead">Mix all eight banks and perform two paths independently. Each deck can address any bank. Either mix group can contain any combination of PERC, SAMPLE and SYNTH.</p>
+        <h2 id="connect">Connect the DJ44</h2>
+        <ol>
+          <li>Connect the DJ44 to Thor over USB. In <strong>SETUP → MIDI I/O → DJ44</strong>, tap the DJ44 button next to Back and select its port. ROUT remembers that port and sends feedback there. Use the separate OUT selector for an external instrument.</li>
+          <li>The tested DJ44 used setup <strong>4</strong> (Ableton Live slot), decks A/B, FX slots 1/2, and hotcues 1–4. Use momentary CC keys and relative encoders. ROUT accepts global controls on channel 1 or 2.</li>
+          <li>On the DJ44, hold <strong>Browser + Tree</strong> to enter System mode (yellow SYS light). The lit left hotcue identifies your setup. Turn the right <strong>Size</strong> encoder to choose display scale <strong>1 · Percent</strong> or <strong>9 · Direct</strong>. Hold <strong>Shift</strong> and turn the same encoder to set the bank display scale. Use the Browser encoder to select LED bar mode 6 for fader position. Hold Browser + Tree again to exit.</li>
+          <li>In ROUT, open <strong>DJ44 → LCD scale</strong>. Match <strong>Playheads</strong> to the normal hardware scale and <strong>Banks (Shift)</strong> to the shifted scale. If the playhead numbers look right but Shift shows values such as 96 or 64, change only the shifted scale on the DJ44 and match it in ROUT.</li>
+        </ol>
+        <figure class="diagram">
+          <a class="figure-link" href="assets/diagrams/dj44-control-map.svg"><img src="assets/diagrams/dj44-control-map.svg" width="1200" height="1448" alt="DJ44 panel with fifteen numbered control groups described in the tables below."></a>
+          <figcaption>Numbers 1–5 and 14 identify mix and output controls. Numbers 6–13 and 15 cover path performance, scenes and feedback. <a href="assets/diagrams/dj44-control-map.svg">Open the full-size drawing</a>.</figcaption>
+        </figure>
+        <p>In <strong>SETUP → MIDI I/O</strong>, sweep the horizontal fader. The DJ44 row shows the incoming channel, CC number and value. For the crossfader, look for <strong>CC 92</strong>. If ROUT says <strong>Pick up at 50%</strong>, pass through the middle of the physical fader. The readout then shows the crossfade position, even with XFADE off.</p>
+        <h2 id="mix">Mix the banks</h2>
+        <p>In <strong>Bank → Mix All → Groups</strong>, assign each bank to <strong>1</strong>, <strong>2</strong> or <strong>Direct</strong>. <strong>Split 4+4</strong> is an optional starting layout. Changing deck focus leaves these assignments intact. The eight top knobs stay assigned to banks A–H even if you change which path you play. A bank assigned to <strong>Direct</strong> keeps its own level and mute and plays through either end of the crossfade.</p>
+        <div class="table-scroll"><table>
+          <thead><tr><th scope="col">Map</th><th scope="col">DJ44 control</th><th scope="col">ROUT target</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">1</th><td>Upper FX knobs and the four keys below them</td><td>Bank level and mute in matching order. Left A, B, C, D and right E, F, G, H.</td></tr>
+            <tr><th scope="row">2</th><td>Gain, High, Mid, Low, Filter and Pan</td><td>Levels, sends, pan and synth cutoff on individual sounds. Both decks use the assignments below.</td></tr>
+            <tr><th scope="row">3</th><td>Two vertical channel faders</td><td>Group 1 level on the left and Group 2 level on the right.</td></tr>
+            <tr><th scope="row">4</th><td>Horizontal crossfader</td><td>Group 1 at the left end, Group 2 at the right end, equal-power blend in between.</td></tr>
+            <tr><th scope="row">5</th><td>Left Kill key</td><td>Toggle the crossfader. The key lights when the crossfader is enabled.</td></tr>
+            <tr><th scope="row">14</th><td>Main</td><td>Overall stereo output. Move the knob through the current <strong>Setup → Output → Master</strong> level to pick it up. Mix and Monitor are unassigned.</td></tr>
+          </tbody>
+        </table></div>
+        <h3 id="strips">2 · Sound strips</h3>
+        <p>The selected path sets the starting strip. In PERC and SAMPLE the strip number addresses a strike node. A path can cross several nodes. In SYNTH the strip belongs to the path itself. Adjacent strip numbers wrap after 6.</p>
+        <div class="table-scroll"><table>
+          <thead><tr><th>Knob</th><th>PERC / SAMPLE</th><th>SYNTH</th></tr></thead>
+          <tbody>
+            <tr><th>Gain</th><td>Selected node level</td><td>Selected path level</td></tr>
+            <tr><th>High</th><td>Level two nodes ahead</td><td>Level two paths ahead</td></tr>
+            <tr><th>Mid</th><td>Next node delay send</td><td>Next path delay send</td></tr>
+            <tr><th>Low</th><td>Selected node reverb send</td><td>Selected path reverb send</td></tr>
+            <tr><th>Filter</th><td>Next node reverb send</td><td>Next path filter cutoff</td></tr>
+            <tr><th>Pan</th><td>Selected node pan</td><td>Selected path pan</td></tr>
+          </tbody>
+        </table></div>
+        <p>Move a knob or fader through the current ROUT value to pick it up. Pickup also applies after switching targets, recalling a scene or reconnecting the DJ44.</p>
+        <h2 id="performance">Play paths, clips and scenes</h2>
+        <p>Start with bank A on the left and E on the right. Press <strong>− / +</strong> on a deck to select its previous or next playhead. P1 wraps back to P6. Thor’s lower status line shows both targets, for example <strong>L A:P2　 R E:P1</strong>. The playhead tiles in the visible bank carry L, R or L/R. You can follow either deck while keeping the current bank and page open. Hold <strong>Shift + − / +</strong> to browse all eight banks on either deck. Each deck remembers its last path in each bank during the session.</p>
+        <p>For example, select bank C on the left, tap + twice from P1, then press Play to toggle C’s P3. The right deck can still play a different path. <strong>Shift + hotcue 1–4</strong> selects A–D directly on the left or E–H on the right.</p>
+        <div class="table-scroll"><table>
+          <thead><tr><th scope="col">Map</th><th scope="col">DJ44 control</th><th scope="col">ROUT action</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">6</th><td>Seek</td><td>Turn to scrub the selected path. Press to rewind.</td></tr>
+            <tr><th scope="row">7</th><td>Pitch / Sync</td><td>Turn Pitch to vary the path’s speed. Press Sync to return to the speed saved in the scene.</td></tr>
+            <tr><th scope="row">8</th><td>Four numbered hotcue keys on each side</td><td>Launch or restart a populated Control Clip 1–4 in that deck’s bank. An empty slot or an active clip recording leaves playback alone. One clip can play per bank. The adjacent BNK key selects the DJ44’s hotcue layer. The drawing uses its 1–4 layer.</td></tr>
+            <tr><th scope="row">9</th><td>Play / Cue</td><td>Play or pause the selected path. Cue returns that path to its beginning while other paths continue.</td></tr>
+            <tr><th scope="row">10</th><td>Browser / Load</td><td>Turn Browser to highlight a scene. Either Load key recalls it for all eight banks.</td></tr>
+            <tr><th scope="row">13</th><td>Loop In / Out / Size</td><td>Press <strong>In</strong> to mark the position of every playing path in the deck’s bank. Press <strong>Out</strong> to close the capture and immediately loop from In. Press Out again to leave the loop and continue from the current position. Press <strong>Size</strong> to restart the captured loop from In at its current length, including after an exit.</td></tr>
+          </tbody>
+        </table></div>
+        <p>Turn <strong>Size</strong> left to halve the loop or right to lengthen it up to the original capture. The temporary LCD number counts halvings. <strong>00</strong> is the full In–Out interval, <strong>01</strong> half, <strong>02</strong> a quarter and <strong>03</strong> an eighth. The shortest interval is 20 ms. Turn right to 00 to recover the exact original length.</p>
+        <p>For example, if P1–P4 are playing at In, they repeat together even if their speeds, lengths or directions differ. P5 and P6 stay paused. Starting another path later lets it play alongside the loop. In Rings, each captured path has an inward tick at In and an outward tick at Out. The marks brighten and the deck’s loop light turns on when looping.</p>
+        <p>If all paths in the bank are paused at In, use Seek, In and Out to mark the selected path individually. Out starts that path on its own. Rings shows the region as an arc. Changing deck focus leaves a loop in its bank. Recalling a scene or disconnecting the DJ44 clears temporary loops.</p>
+        <h2 id="feedback">Read the controller</h2>
+        <p>Connecting the DJ44 or recalling a scene refreshes its indicators. A lit mute key marks a muted bank. A lit hotcue key identifies the playing clip. Play follows the selected path.</p>
+        <div class="table-scroll"><table>
+          <thead><tr><th scope="col">Map</th><th scope="col">Indicator</th><th scope="col">Readout</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">11</th><td>Two numeric displays</td><td>Each deck normally shows its selected playhead (01–06). Closing a loop, restarting it or turning Size shows the loop size for 1.5 seconds, then the playhead number returns.</td></tr>
+            <tr><th scope="row">12</th><td>Two eight-segment LED bars</td><td>Current Group 1 and 2 fader positions. Set bar mode 6 for a filled bar. After recall, fader pickup holds the saved level until the physical fader crosses it.</td></tr>
+            <tr><th scope="row">15</th><td>Shift + displays</td><td>Hold Shift to read each deck’s bank, 01–08 (A–H). Release Shift to see its selected playhead again. The DJ44 accepts CC26 for the normal display and CC27 for the shifted display.</td></tr>
+          </tbody>
+        </table></div>
+        <p>The DJ44 handles its deck, FX-slot and hotcue-bank selection indicators locally. Other controls without an assignment in this drawing are available for later layouts. <a href="https://faderfox.de/dj44.html">Faderfox panel and downloads</a> · <a href="https://www.faderfox.de/PDF/Manual%20DJ44%20V01.pdf#page=5">DJ44 feedback commands</a> · <a href="https://www.faderfox.de/PDF/short%20description%20DJ44%20sytem%20V0100.pdf">DJ44 system settings</a></p>
+        <nav class="chapter-nav" aria-label="Related pages">
+          <a href="midi.html#dj-controller">← DJ controller setup</a>
+          <a href="interface.html#bank-mix">Bank Mix →</a>
+        </nav>
+      </main>
+      <nav class="toc" aria-label="On this page">
+        <h2>On this page</h2>
+        <ul>
+          <li><a href="#connect">Connect the DJ44</a></li>
+          <li><a href="#mix">Mix the banks</a></li>
+          <li><a href="#strips">Sound strips</a></li>
+          <li><a href="#performance">Play paths, clips and scenes</a></li>
+          <li><a href="#feedback">Read the controller</a></li>
+        </ul>
+      </nav>
+    </div>
+    <dialog class="lightbox" aria-label="Enlarged manual figure">
+      <form method="dialog"><button type="submit" autofocus>Close image</button></form>
+      <img alt="">
+    </dialog>
+  </body>
+</html>

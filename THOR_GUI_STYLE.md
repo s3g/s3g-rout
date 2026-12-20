@@ -1,6 +1,6 @@
 # s3g Thor GUI style guide
 
-Use this guide when adding a screen to ROUT, SLAB, TRKR or FIZR, or building another dual-screen instrument. ROUT is the reference for shared navigation, editors, sound browsing and dialogs. The Output card layout comes from TRKR. Start with the corresponding component and keep the instrument’s own lane count, engines and performance surface.
+Use this guide when adding a screen to ROUT, SLAB, TRKR, FIZR or SIFT, or building another dual-screen instrument. ROUT is the reference for shared navigation, editors, sound browsing and dialogs. The Output card layout comes from TRKR. Start with the corresponding component and keep the instrument’s own lane count, engines and performance surface.
 
 ## Navigation
 
@@ -14,7 +14,7 @@ Use this guide when adding a screen to ROUT, SLAB, TRKR or FIZR, or building ano
 
 ## Type, color and input
 
-Use **IBM Plex Mono Medium** for navigation and button labels, and **IBM Plex Mono Regular** for ordinary readouts. Shared navigation uses uppercase single-line labels, centered, with font padding disabled. ROUT fits them from 14 sp down to 10 sp in 1 sp steps. Use the same width, height and font metrics for canvas labels. Acronyms and short labels should still read at the same weight as their neighbors.
+Use **IBM Plex Mono Medium** for navigation and button labels, and **IBM Plex Mono Regular** for ordinary readouts. Navigation, browser commands and dialog actions use uppercase single-line labels, centered, with font padding disabled. Preserve mixed case for user names, descriptive text and units such as ms, Hz and dB. ROUT fits them from 14 sp down to 10 sp in 1 sp steps. Use the same width, height and font metrics for canvas labels. Acronyms and short labels should still read at the same weight as their neighbors.
 
 | Role | Source color (sRGB) | Use |
 | --- | --- | --- |
@@ -39,7 +39,7 @@ Use the purpose of a tap to choose its appearance. METERS’ LANES / MIX selecto
 | Turns a function on or off | Show its state in words or with a check. A tinted face can reinforce the state. | Lane Bypass On / Off |
 | Reads information | Use plain text aligned with the graph or meter. Reserve lane colors for lane identity. | Visit count, cell number, signal level |
 
-Draw a persistent underline for the selected view and keep both view names in place. A tap on the current tab keeps it selected. Give keyboard and D-pad focus their own outline so moving focus leaves the selection legible. For a compact mixer switch use M ON / M OFF or S ON / S OFF, with an accent and tinted face while engaged. A command shows feedback during the press and returns to its neutral face on release or cancel. In the Sound Browser’s engine chooser, a check marks the current engine and a separate outline follows the D-pad candidate. In a scoped editor such as TRKR Cell Locks, show the selected target and its eligible controls. Put Back in its normal slot and omit destinations that would silently leave that edit. Reserve a bright primary button for a dialog’s confirmation.
+Draw a persistent underline for the selected view and keep both view names in place. A tap on the current tab keeps it selected. Give keyboard and D-pad focus their own outline so moving focus leaves the selection legible. For a compact mixer switch use M ON / M OFF or S ON / S OFF, with an accent and tinted face while engaged. A command shows feedback during the press and returns to its neutral face on release or cancel. In the Sound Browser’s engine chooser, a check marks the current engine and a separate outline follows the D-pad candidate. In a scoped editor such as TRKR Cell Locks, show the selected target and its eligible controls. Put Back in its normal slot and omit destinations that would silently leave that edit. In a floating dialog, reserve accent text and a short underline for its primary action.
 
 TRKR’s upper WARPS and METERS share header tab positions and touch geometry. DRAW / PARAMETERS uses the same baseline as LANES / MIX. On GEOMETRY, Rotate Hits is a momentary action. On WARPS, Lane Bypass and Audition Draft display their lasting state, while each editable warp field encloses its name, value and rail or choice arrow. Read-only values use plain text.
 
@@ -55,9 +55,18 @@ Keep solid function colors for performance controls such as Play, Stop and Recor
 | Sound browser | Keep the header, engine selector, preset list and bottom audition/load row aligned. Change the number of category tabs or footer actions to suit the instrument. |
 | Mix, Sends and Bank Mix | Align strip tops, dividers and bottoms across the display. Keep mute/solo under the channel and the selected lane identifiable by both its label and focus state. Bank Mix uses eight strips with a level fader and mute for each audio bank. |
 | Output | Use the three-column, two-row card grid with a label above each value. Keep its measured outer rectangles when a card has a different parameter or is unavailable. |
-| Dialogs | Use a centered panel up to 560 dp wide, 14 dp inner padding, an 18 sp accent heading, a divider and a fixed action row. Keep the list or body scrollable when space is limited. |
+| Full-screen editors | Use the upper display when the performer compares or auditions several related controls. Keep the active recipe’s controls visible together at native size, Back in the header and audition or commit actions at the bottom. Keep path tabs accessible when editing multiple paths. Allow scrolling when the keyboard or a smaller display reduces available space. |
+| Dialogs | Use a centered panel up to 560 dp wide (602 dp for SIFT’s multi-control editors). Give it 16 dp side insets, 10 dp above the title and 8 dp below the footer. Use a 16 sp medium heading, a fine divider and a fixed action row. Keep the list or body scrollable when space is limited. |
 
 The native implementations are available in [parameter fields](src/com/s3g/midixy/RoutParameterField.java), [envelope and engine editing](src/com/s3g/midixy/RoutDrumEditor.java), [FX](src/com/s3g/midixy/RoutFxEditor.java), [sound browsing](src/com/s3g/midixy/RoutSoundBrowser.java), [mixer controls](src/com/s3g/midixy/RoutMixerControl.java), [Output layout](src/com/s3g/midixy/ThorOutputLayout.java) and [dialogs](src/com/s3g/midixy/RoutDialog.java).
+
+### Floating windows and Settings
+
+Give the window one dark surface and one quiet frame. Use the mixer hairline for its frame, dividers and slider rail (0.65 dp rounded to the nearest physical pixel, minimum 1 px). Dim the underlying screen by 36%. The body sits between the fixed heading and action row. A narrow screen or the on-screen keyboard must leave the actions reachable.
+
+Use plain rows for settings and lists. Keep a check or state label on the current choice, a mint outline on keyboard focus and a subtle fill during a press. For a continuous sound or timing parameter, use an engine parameter box. Place an 11 sp uppercase name above the 16 sp value and unit, then a 2 dp rail and 4 × 19 dp thumb inside a 40 dp slider target. Give the box a 9 dp horizontal inset and related boxes a 5 dp gutter. Keep exact numeric entry where supported. Show the center of a bipolar range and keep the D-pad increment in the parameter’s units where practical. A stored choice has a visible current selection, and a filename has a text field. Keep the existing 44–48 dp choice and command targets. Center the primary footer label above a 24 dp accent rule. Secondary actions use plain text. Preserve the established header and transport sizes in full-screen editors.
+
+In Wi-Fi File Sharing, place the selectable address and pairing code on separate lines. **Done** is the rightmost primary action and keeps the service running. **Stop sharing** is secondary. A transfer inbox or other app-specific action may precede those two buttons.
 
 ### Mixer drawing
 

@@ -7,6 +7,7 @@ import java.util.Arrays;
 
 /** A shared stereo waveshaper and a three-tap ensemble return for one SYNTH bank. */
 final class RoutSynthBankFx {
+    RoutBankGroups.Ramp groupRamp;
     enum Control {
         ENSEMBLE_LEVEL("RETURN", 0, 100, 45),
         ENSEMBLE_RATE("RATE", 5, 500, 48),
@@ -165,6 +166,11 @@ final class RoutSynthBankFx {
             float left = dry[index] * leftGain, right = dry[index + 1] * rightGain;
             ensemble[index] *= leftGain;
             ensemble[index + 1] *= rightGain;
+            float group = groupRamp == null ? 1f : groupRamp.at(bank, frame - start);
+            left *= group;
+            right *= group;
+            leftGain *= group;
+            rightGain *= group;
             if (meters != null) meters.add(bank, frame, left, right);
             if (effects == null) add(stereo, 2 * frame, left, right);
             else effects.addSynthBank(frame - start, left, right, delay[index] * leftGain,
@@ -201,6 +207,9 @@ final class RoutSynthBankFx {
                     + tap(lineR, 24 + depth * a)) / 3f;
             float mid = .5f * (left + right), side = .5f * width * (left - right);
             float outL = (mid + side) * level, outR = (mid - side) * level;
+            float group = groupRamp == null ? 1f : groupRamp.at(bank, frame - start);
+            outL *= group;
+            outR *= group;
             if (meters != null) meters.add(bank, frame, outL, outR);
             add(stereo, 2 * frame, outL, outR);
             if (++head == lineL.length) head = 0;

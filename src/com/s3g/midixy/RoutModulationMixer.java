@@ -46,6 +46,7 @@ final class RoutModulationMixer {
             }
         }
         for (RoutModulation.Mapping mapping : midi) {
+            if (RoutModulation.mixTarget(mapping.target)) continue; // Applied as fader events by the mixer.
             frame.awaiting(mapping.target, RoutModulation.Status.WAITING);
             int[] values = input.get(mapping.port);
             if (values != null && values[mapping.source] >= 0) {

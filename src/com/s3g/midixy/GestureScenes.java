@@ -20,7 +20,10 @@ final class GestureScenes {
     private static final int PHYSICAL_VERSION = 40, MEDIUM_LINK_VERSION = 41;
     private static final int MAX_SAMPLES = GestureEngine.MAX_CAPTURE_MS / 8 + 2;
 
+    private static final int BANK_GROUP_VERSION = 42;
+
     static final class Scene {
+        final RoutBankGroups groups;
         final GestureEngine.Take[] takes;
         final int zRange;
         final GestureGroupMotion.State[] groupMotions;
@@ -74,6 +77,7 @@ final class GestureScenes {
                       int bpm, int master,
                       RoutPercussionMix.Settings effects, RoutModulation.Config modulation, boolean muted,
                       RoutParameterClips clips) {
+            this.groups = RoutBankGroups.DIRECT;
             this.phrase = RoutSceneChain.Phrase.AUTO;
             this.modulation = modulation;
             this.muted = muted;
@@ -92,6 +96,7 @@ final class GestureScenes {
         }
 
         private Scene(Scene[] banks, int activeBank, int bpm, int master, RoutPercussionMix.Settings effects) {
+            this.groups = RoutBankGroups.DIRECT;
             this.phrase = RoutSceneChain.Phrase.AUTO;
             this.bpm = bpm;
             this.master = master;
@@ -110,7 +115,8 @@ final class GestureScenes {
             this.activeBank = activeBank;
         }
 
-        private Scene(Scene scene, RoutSceneChain.Phrase phrase) {
+        private Scene(Scene scene, RoutSceneChain.Phrase phrase, RoutBankGroups groups) {
+            this.groups = groups;
             this.phrase = phrase;
             this.takes = scene.takes;
             this.zRange = scene.zRange;
@@ -128,8 +134,12 @@ final class GestureScenes {
             this.banks = scene.banks;
         }
 
+        Scene withGroups(RoutBankGroups setting) {
+            return groups.same(setting) ? this : new Scene(this, phrase, setting);
+        }
+
         Scene withPhrase(RoutSceneChain.Phrase setting) {
-            return phrase.setting() == setting.setting() ? this : new Scene(this, setting);
+            return phrase.setting() == setting.setting() ? this : new Scene(this, setting, groups);
         }
 
         static Scene withBanks(Scene[] banks, int activeBank) {
@@ -178,7 +188,7 @@ final class GestureScenes {
         }
 
         boolean sameEdit(Scene other) {
-            if (zRange != other.zRange || bpm != other.bpm || master != other.master || effects != other.effects
+            if (!groups.same(other.groups) || zRange != other.zRange || bpm != other.bpm || master != other.master || effects != other.effects
                     || phrase.setting() != other.phrase.setting()) {
                 return false;
             }
@@ -258,6 +268,7 @@ final class GestureScenes {
         else if (percussion) version = FULL_DRUM_VERSION;
         else version = banks.length == 1 ? SINGLE_BANK_VERSION : MULTI_BANK_VERSION;
 
+        if (!scene.groups.same(RoutBankGroups.DIRECT)) version = BANK_GROUP_VERSION;
         out.writeInt(version);
         if (version >= LEGACY_PERCUSSION) {
             out.writeByte(banks.length);
@@ -270,6 +281,7 @@ final class GestureScenes {
         }
         for (Scene bank : banks) writeBank(out, bank, version, portable);
         if (version >= PHRASE_VERSION) out.writeShort(scene.phrase.setting());
+        if (version >= BANK_GROUP_VERSION) scene.groups.write(out);
     }
 
     private static boolean hasAttackCurves(RoutDrumPatch[] patches) {
@@ -341,7 +353,7 @@ final class GestureScenes {
     static Scene read(DataInputStream in, RoutSliceSample.Store store) throws IOException {
         if (in.readInt() != MAGIC) throw new IOException("Unsupported scene format");
         int version = in.readInt();
-        if (version < 1 || version > MEDIUM_LINK_VERSION) {
+        if (version < 1 || version > BANK_GROUP_VERSION) {
             throw new IOException("Unsupported scene format");
         }
         Scene result;
@@ -374,6 +386,7 @@ final class GestureScenes {
                 throw new IOException("Invalid scene phrase", invalid);
             }
         }
+        if (version >= BANK_GROUP_VERSION) result = result.withGroups(RoutBankGroups.read(in));
         if (in.read() != -1) throw new IOException("Unexpected scene data");
         return result;
     }

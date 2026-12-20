@@ -31,6 +31,8 @@ final class RoutDrumSynth {
 
     private final int rate, fadeFrames, clapPeriod;
     private final float noiseSmoothing, mixSlew, dcSlew, msPerSample;
+    RoutBankGroups bankGroups = RoutBankGroups.DIRECT;
+    private final RoutBankGroups.Ramp groupRamp;
     private final RoutPercussionMix effects;
     private final RoutHighPass highPass;
     static final int VOICES = POLYPHONY + 1;
@@ -55,6 +57,8 @@ final class RoutDrumSynth {
     RoutDrumSynth(int rate, RoutNativeDrums fullDrums, RoutSynthVoices synthVoices) {
         this.fullDrums = fullDrums;
         this.synthVoices = synthVoices;
+        groupRamp = new RoutBankGroups.Ramp(rate);
+        if (synthVoices != null) synthVoices.groupRamp = groupRamp;
         this.rate = rate;
         msPerSample = 1000f / rate;
         previewMix.route = RoutPercussion.Route.PREVIEW;
@@ -279,8 +283,9 @@ final class RoutDrumSynth {
 
     /** Sums each bank before measuring its stereo peaks. Shared FX join after this tap. */
     static final class BankPeaks {
-        private final float[][] stereo = new float[GestureEngine.MIDI_BANKS][2 * RoutPercussionMix.BLOCK];
-        private final float[] peaks = new float[2 * GestureEngine.MIDI_BANKS];
+        RoutBankGroups groups = RoutBankGroups.DIRECT;
+        private final float[][] stereo = new float[GestureEngine.MIDI_BANKS + 2][2 * RoutPercussionMix.BLOCK];
+        private final float[] peaks = new float[2 * (GestureEngine.MIDI_BANKS + 2)];
         private final float decay;
 
         BankPeaks(int sampleRate) {
@@ -296,6 +301,12 @@ final class RoutDrumSynth {
             float[] samples = stereo[bank];
             samples[2 * frame] += left;
             samples[2 * frame + 1] += right;
+            int group = groups.group(bank);
+            if (group != 0) {
+                float[] sum = stereo[GestureEngine.MIDI_BANKS + group - 1];
+                sum[2 * frame] += left;
+                sum[2 * frame + 1] += right;
+            }
         }
 
         float[] measure() {
@@ -326,6 +337,8 @@ final class RoutDrumSynth {
     }
 
     private void renderBlock(float[] stereo, int start, int end, float[] recording) {
+        groupRamp.begin(bankGroups, end - start);
+        if (meters != null) meters.groups = bankGroups;
         boolean wet = effects.ringing();
         if (synthVoices != null) wet |= synthVoices.prepare();
         for (Voice v : voices) {
@@ -434,6 +447,7 @@ final class RoutDrumSynth {
             }
             for (int frame = start; frame < end && v.tailFrames > 0; frame++) {
                 float fade = (float) v.tailFrames-- / fadeFrames;
+                fade *= groupRamp.at(v.tailBank, frame - start);
                 if (meters != null) meters.add(v.tailBank, frame, v.tailL * fade, v.tailR * fade);
                 if (wet) effects.add(frame - start, v.tailL * fade, v.tailR * fade, v.tailSends);
                 else {
@@ -451,11 +465,13 @@ final class RoutDrumSynth {
                     addOutput(stereo, start, frame, voice.left, voice.right, voice.route, voice.sends, wet, voice.bank);
                 }
                 if (voice.tailLeft != 0 || voice.tailRight != 0) {
-                    if (meters != null) meters.add(voice.tailBank, frame, voice.tailLeft, voice.tailRight);
-                    if (wet) effects.add(frame - start, voice.tailLeft, voice.tailRight, voice.tailSends);
+                    float gain = groupRamp.at(voice.tailBank, frame - start);
+                    float left = voice.tailLeft * gain, right = voice.tailRight * gain;
+                    if (meters != null) meters.add(voice.tailBank, frame, left, right);
+                    if (wet) effects.add(frame - start, left, right, voice.tailSends);
                     else {
-                        stereo[2 * frame] += voice.tailLeft;
-                        stereo[2 * frame + 1] += voice.tailRight;
+                        stereo[2 * frame] += left;
+                        stereo[2 * frame + 1] += right;
                     }
                 }
             }
@@ -499,6 +515,9 @@ final class RoutDrumSynth {
 
     private void addOutput(float[] stereo, int start, int frame, float left, float right,
                            RoutPercussion.Route route, float[] sends, boolean wet, int bank) {
+        float gain = groupRamp.at(bank, frame - start);
+        left *= gain;
+        right *= gain;
         if (meters != null) meters.add(bank, frame, left, right);
         if (wet) {
             route.smoothSends(sends, mixSlew);

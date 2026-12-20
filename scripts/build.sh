@@ -31,6 +31,7 @@ case "$VARIANT" in
                  "$APP_DIR/src/com/s3g/midixy/RoutSceneLibrary.java"
                  "$APP_DIR/src/com/s3g/midixy/RoutDocuments.java"
                  "$APP_DIR/src/com/s3g/midixy/PanelStyle.java"
+                 "$APP_DIR/src/com/s3g/midixy/PopupInk.java"
                  "$APP_DIR/src/com/s3g/midixy/RoutThorPresentation.java"
                  "$APP_DIR/src/com/s3g/midixy/RoutLoopTimeline.java"
                  "$APP_DIR/src/com/s3g/midixy/RoutSlider.java"
@@ -58,6 +59,7 @@ case "$VARIANT" in
                  "$APP_DIR/src/com/s3g/midixy/RoutSceneLibrary.java"
                  "$APP_DIR/src/com/s3g/midixy/RoutDocuments.java"
                  "$APP_DIR/src/com/s3g/midixy/PanelStyle.java"
+                 "$APP_DIR/src/com/s3g/midixy/PopupInk.java"
                  "$APP_DIR/src/com/s3g/midixy/RoutThorPresentation.java"
                  "$APP_DIR/src/com/s3g/midixy/RoutLoopTimeline.java"
                  "$APP_DIR/src/com/s3g/midixy/RoutSlider.java"
@@ -67,8 +69,8 @@ case "$VARIANT" in
         VERSION_CODE=49
         VERSION_NAME=0.49
         if [[ "$VARIANT" == thor ]]; then
-            VERSION_CODE=50
-            VERSION_NAME=0.49-test.41
+            VERSION_CODE=63
+            VERSION_NAME=0.49-test.54
         fi
         ;;
     nout)
@@ -87,11 +89,12 @@ esac
 
 if $INCLUDE_ROUT_ICON; then
     SOURCES+=("$APP_DIR/src/com/s3g/midixy/RoutMidiNotes.java"
-              "$APP_DIR/src/com/s3g/midixy/RoutModulation.java"
+              "$APP_DIR/src/com/s3g/midixy/RoutModulation.java" "$APP_DIR/src/com/s3g/midixy/RoutBankGroups.java"
               "$APP_DIR/src/com/s3g/midixy/RoutModulationMixer.java"
               "$APP_DIR/src/com/s3g/midixy/RoutModEditor.java"
               "$APP_DIR/src/com/s3g/midixy/RoutModPatchView.java"
               "$APP_DIR/src/com/s3g/midixy/RoutMidiInput.java"
+              "$APP_DIR/src/com/s3g/midixy/RoutDj44.java"
               "$APP_DIR/src/com/s3g/midixy/LowformPatch.java"
               "$APP_DIR/src/com/s3g/midixy/MembraneKickPatch.java"
               "$APP_DIR/src/com/s3g/midixy/MediumMaterial.java"

@@ -45,6 +45,12 @@ final class RoutMixerNavigation {
 
     Position position() { return position; }
 
+    void readValue(int strip, String parameter, int value) {
+        if (strip < 0 || strip >= strips.size()) return;
+        View view = strips.get(strip).get(parameter);
+        if (view instanceof RoutMixerControl) ((RoutMixerControl) view).readValue(value);
+    }
+
     void showModulation(int bank, boolean synth, RoutModulationMixer mixer) {
         for (int i = 0; i < Math.min(GestureEngine.LANES, strips.size()); i++) {
             Map<String, View> strip = strips.get(i);

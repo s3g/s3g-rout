@@ -63,7 +63,20 @@ final class RoutMixerControl extends View {
         paint.setColor(modulated ? PanelStyle.MODULATION : PanelStyle.TEXT);
         canvas.drawText(format.apply(modulated ? Math.round(live * max) : value),
                 center, getHeight() - dp(8), paint);
-        if (fader) {
+        if (horizontal) {
+            float edge = dp(20), end = getWidth() - edge;
+            float y = (railTop() + railBottom()) * .5f;
+            float x = edge + (end - edge) * fraction;
+            paint.setColor(PanelStyle.LINE);
+            paint.setStrokeWidth(dp(1));
+            canvas.drawLine(edge, y, end, y, paint);
+            for (int i = 0; i <= 10; i++) {
+                float tick = edge + (end - edge) * i / 10f;
+                canvas.drawLine(tick, y - dp(i % 5 == 0 ? 7 : 3), tick, y + dp(3), paint);
+            }
+            paint.setColor(PanelStyle.ACCENT);
+            canvas.drawRect(x - dp(2), y - dp(12), x + dp(2), y + dp(12), paint);
+        } else if (fader) {
             float top = railTop(), bottom = railBottom(), y = bottom - (bottom - top) * fraction;
             for (int tick = 0; tick <= 10; tick++) {
                 float mark = top + (bottom - top) * tick / 10f;
@@ -111,6 +124,16 @@ final class RoutMixerControl extends View {
         }
     }
 
+    private boolean horizontal;
+
+    void horizontal() { horizontal = true; }
+
+    void readValue(int updated) {
+        if (value == updated) return;
+        value = updated;
+        invalidate();
+    }
+
     float basePosition() { return value / (float) max; }
 
     private int displayValue() {
@@ -133,10 +156,12 @@ final class RoutMixerControl extends View {
                 downX = event.getX();
                 downY = event.getY();
                 changing = false;
-                if (fader) setUserValue(faderValue(downY));
+                if (horizontal) setUserValue(horizontalValue(downX));
+                else if (fader) setUserValue(faderValue(downY));
                 return true;
             case MotionEvent.ACTION_MOVE:
-                if (fader) setUserValue(faderValue(event.getY()));
+                if (horizontal) setUserValue(horizontalValue(event.getX()));
+                else if (fader) setUserValue(faderValue(event.getY()));
                 else {
                     float travel = downY - event.getY() + .5f * (event.getX() - downX);
                     if (changing || Math.abs(travel) > dp(2)) {
@@ -158,6 +183,10 @@ final class RoutMixerControl extends View {
     }
 
     @Override public boolean performClick() { return super.performClick(); }
+
+    private int horizontalValue(float x) {
+        return Math.round(max * GestureEngine.clamp((x - dp(20)) / Math.max(1f, getWidth() - dp(40))));
+    }
 
     private int faderValue(float y) {
         return Math.round(max * (railBottom() - y) / (railBottom() - railTop()));

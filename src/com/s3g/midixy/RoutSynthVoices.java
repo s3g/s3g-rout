@@ -5,6 +5,7 @@ import java.util.concurrent.atomic.AtomicReferenceArray;
 
 /** One sustained voice per path, mixed before the shared master. */
 final class RoutSynthVoices {
+    RoutBankGroups.Ramp groupRamp;
     static final int COUNT = GestureEngine.MIDI_BANKS * GestureEngine.LANES;
     static final int PREVIEW = COUNT, SLOTS = COUNT + 1, NATIVE_SLOTS = 2 * SLOTS;
     private static final int CONTACT_MASK = 127, VELOCITY_SHIFT = 7, NOTE_SHIFT = 14;
@@ -127,6 +128,7 @@ final class RoutSynthVoices {
         if (effectSettings != null) {
             for (int bank = 0; bank < bankEffects.length; bank++) {
                 RoutSynthBankFx.Settings settings = effectSettings.get(bank);
+                bankEffects[bank].groupRamp = groupRamp;
                 bankEffects[bank].begin(settings == null ? RoutSynthBankFx.Settings.DEFAULT : settings, end - start);
             }
         }
@@ -396,6 +398,9 @@ final class RoutSynthVoices {
                 return;
             }
         }
+        float gain = groupRamp == null ? 1f : groupRamp.at(voice.bank, frame - start);
+        left *= gain;
+        right *= gain;
         if (meters != null) meters.add(voice.bank, frame, left, right);
         if (effects == null) {
             stereo[2 * frame] += left;

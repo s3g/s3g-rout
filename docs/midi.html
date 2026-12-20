@@ -129,6 +129,16 @@
         the incoming 7-bit CC by its device port, channel, and controller number. MIDI Learn assignments
         are included in project backups and stay in place when you recall scenes.</p>
 
+        <h3 id="dj-controller">Set up a DJ controller</h3>
+        <p>For the Faderfox DJ44, open <strong>SETUP → MIDI I/O</strong> and select its port with the <strong>DJ44</strong> button beside Back. The readout beside DJ44 shows its incoming controls. The IN row counts incoming MIDI messages across ports. ROUT supplies the assignments and returns LED and display feedback. For other controllers, follow the MIDI Learn steps below. <a href="dj44.html">DJ44 controls and hardware settings</a>.</p>
+        <ol>
+          <li>Connect the controller and set its faders to send <strong>absolute 7-bit MIDI CC</strong>. In <strong>SETUP → MIDI I/O</strong>, choose its input port or <strong>All inputs</strong>.</li>
+          <li>Open <strong>SETUP → MIDI LEARN → ADD → TARGET → BANK MIX</strong>. Select <strong>GROUP 1 LEVEL</strong>, tap <strong>LEARN CC</strong>, move the left channel fader, then tap <strong>SAVE</strong>.</li>
+          <li>Repeat for <strong>GROUP 2 LEVEL</strong> with the right channel fader and <strong>CROSSFADE</strong> with the horizontal fader. If a fader runs backwards, swap <strong>FROM</strong> and <strong>TO</strong> for that assignment.</li>
+          <li>In <strong>BANK → MIX ALL → GROUPS</strong>, choose <strong>SPLIT 4+4</strong> and turn <strong>XFADE ON</strong>. Move the horizontal fader to hear the transition. You can return to a playing page and keep mixing from the controller.</li>
+        </ol>
+        <p>To mix banks individually, learn <strong>BANK A LEVEL</strong> through <strong>BANK H LEVEL</strong>. For <strong>BANK A MUTE</strong> through <strong>BANK H MUTE</strong> or <strong>CROSSFADE ON</strong>, use latching buttons that send 127 for on and 0 for off. With Xfade off, the controller can still set the starting position for the next fade.</p>
+
         <h2 id="mod-map">Modulate another bank</h2>
         <p>From a MIDI CC bank, open <strong>OUTPUT</strong> and choose <strong>INTERNAL</strong> or
         <strong>BOTH</strong>. Open <strong>MOD MAP</strong> for the wiring view. Choose a bank at the
@@ -156,8 +166,8 @@
         <strong>OFFSET</strong> adds movement around the knob’s set value. The range endpoints can be
         reversed. Offset depths add together. If several active ranges target the same control, the
         last assignment in the list takes precedence, with MIDI Learn applied after internal banks
-        in A–H order. An idle source relinquishes its target. MIDI Learn holds its last value while
-        the controller remains connected.</p>
+        in A–H order. An idle source relinquishes its target. For strip parameters, MIDI Learn holds its last value while
+        the controller remains connected. Bank Mix assignments write to the fader or switch when a CC arrives.</p>
 
         <h2 id="note-banks">PERC and SYNTH notes</h2>
         <p>Choose <strong>PERC</strong> or <strong>SYNTH</strong> in the bank picker. Each note bank uses its odd channel, for example channel 1 for A and channel 3 for B. Only <strong>MIDI CC</strong> banks send the lane and spatial CC streams.</p>
@@ -174,7 +184,11 @@
           </a>
           <figcaption>Set the CC resolution and spatial output here. CC Assignments opens the controller map for this bank.</figcaption>
         </figure>
-        <p>On the <strong>MIDI CC</strong> page, choose <strong>7-bit CC</strong> to use one CC per control. Open <strong>CC ASSIGNMENTS</strong>, pick a path, and edit its numbers. Use 0–119 or leave a field blank to disable it. Keep assignments unique across all six paths. Tap <strong>DONE</strong> to apply the map. Resolution, assignments, and spatial enable apply to all MIDI CC banks.</p>
+        <p>On the <strong>MIDI CC</strong> page, choose <strong>7-bit CC</strong> to use one CC per control. Open <strong>CC ASSIGNMENTS</strong> and use the P1–P6 tabs on the upper screen to choose a path. Use 0–119 or leave a field blank to disable it. Keep assignments unique across all six paths. Tap <strong>DONE</strong> to apply the map. Resolution, assignments, and spatial enable apply to all MIDI CC banks.</p>
+        <figure class="screen">
+          <a class="figure-link" href="images/cc-assignments.webp"><img src="images/cc-assignments.webp" width="1920" height="1080" alt="Seven editable MIDI CC fields below the six path tabs on the upper display." loading="lazy" decoding="async"></a>
+          <figcaption>Use the P1–P6 tabs to edit several paths before choosing Done. Back discards the pending assignments.</figcaption>
+        </figure>
         <p>With 14-bit CC enabled, the five continuous lane signals use automatic pairs on the bank’s lane channel. The low seven bits use CC MSB + 32. The monitor shows the two bytes as separate messages. In a host that reads the pairs separately, assemble the value as <code>(MSB × 128) + LSB</code>.</p>
         <div class="table-scroll"><table>
           <thead><tr><th scope="col">Signal</th><th scope="col">7-bit defaults</th><th scope="col">14-bit MSB / LSB</th></tr></thead>
@@ -217,6 +231,7 @@
           <li><a href="#monitor">Monitor output</a></li>
           <li><a href="#banks">MIDI banks</a></li>
           <li><a href="#midi-learn">MIDI Learn</a></li>
+          <li><a href="#dj-controller">DJ controller setup</a></li>
           <li><a href="#mod-map">Modulate another bank</a></li>
           <li><a href="#lane-cc">Lane CC map</a></li>
           <li><a href="#spatial">Spatial MIDI</a></li>

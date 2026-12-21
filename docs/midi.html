@@ -130,14 +130,14 @@
         are included in project backups and stay in place when you recall scenes.</p>
 
         <h3 id="dj-controller">Set up a DJ controller</h3>
-        <p>For the Faderfox DJ44, open <strong>SETUP → MIDI I/O</strong> and select its port with the <strong>DJ44</strong> button beside Back. The readout beside DJ44 shows its incoming controls. The IN row counts incoming MIDI messages across ports. ROUT supplies the assignments and returns LED and display feedback. For other controllers, follow the MIDI Learn steps below. <a href="dj44.html">DJ44 controls and hardware settings</a>.</p>
+        <p>For the Faderfox DJ44, open <strong>SETUP → MIDI I/O</strong> and select its port with the <strong>DJ44</strong> button beside Back. The readout beside DJ44 shows its incoming controls. The IN row counts incoming MIDI messages across ports. ROUT supplies the assignments and returns LED and display feedback. Enable <a href="dj44.html#follow">Follow on Thor</a> in the DJ44 menu to show the mixer control you move on the upper screen. For other controllers, follow the MIDI Learn steps below. <a href="dj44.html">DJ44 controls and hardware settings</a>.</p>
         <ol>
           <li>Connect the controller and set its faders to send <strong>absolute 7-bit MIDI CC</strong>. In <strong>SETUP → MIDI I/O</strong>, choose its input port or <strong>All inputs</strong>.</li>
           <li>Open <strong>SETUP → MIDI LEARN → ADD → TARGET → BANK MIX</strong>. Select <strong>GROUP 1 LEVEL</strong>, tap <strong>LEARN CC</strong>, move the left channel fader, then tap <strong>SAVE</strong>.</li>
           <li>Repeat for <strong>GROUP 2 LEVEL</strong> with the right channel fader and <strong>CROSSFADE</strong> with the horizontal fader. If a fader runs backwards, swap <strong>FROM</strong> and <strong>TO</strong> for that assignment.</li>
           <li>In <strong>BANK → MIX ALL → GROUPS</strong>, choose <strong>SPLIT 4+4</strong> and turn <strong>XFADE ON</strong>. Move the horizontal fader to hear the transition. You can return to a playing page and keep mixing from the controller.</li>
         </ol>
-        <p>To mix banks individually, learn <strong>BANK A LEVEL</strong> through <strong>BANK H LEVEL</strong>. For <strong>BANK A MUTE</strong> through <strong>BANK H MUTE</strong> or <strong>CROSSFADE ON</strong>, use latching buttons that send 127 for on and 0 for off. With Xfade off, the controller can still set the starting position for the next fade.</p>
+        <p>To mix banks individually, learn <strong>BANK A LEVEL</strong> through <strong>BANK H LEVEL</strong>. For <strong>BANK A MUTE</strong> through <strong>BANK H MUTE</strong>, <strong>GROUP 1 MUTE</strong>, <strong>GROUP 2 MUTE</strong> or <strong>CROSSFADE ON</strong>, use latching buttons that send 127 for on and 0 for off. With Xfade off, the controller can still set the starting position for the next fade.</p>
 
         <h2 id="mod-map">Modulate another bank</h2>
         <p>From a MIDI CC bank, open <strong>OUTPUT</strong> and choose <strong>INTERNAL</strong> or

@@ -194,10 +194,12 @@ final class RoutPercussionMix {
         Arrays.fill(keyInput, 0, frames * 2, 0);
     }
 
+    static boolean isPriority(float key) { return key > .001f; }
+
     void add(int frame, float left, float right, float[] sends) {
         int sample = 2 * frame;
         float key = sends[DUCK];
-        boolean priority = key > .001f;
+        boolean priority = isPriority(key);
         float[][] mix = priority ? protectedMix : targetMix;
         if (priority) sum(keyInput, sample, left, right, key);
         sum(mix[0], sample, left, right, 1);
@@ -206,11 +208,16 @@ final class RoutPercussionMix {
         sum(mix[3], sample, left, right, sends[REVERB]);
     }
 
-    void addSynthBank(int frame, float left, float right, float delayL, float delayR, float reverbL, float reverbR) {
+    void addKey(int frame, float left, float right) {
+        sum(keyInput, 2 * frame, left, right, 1);
+    }
+
+    void addSynthBank(boolean priority, int frame, float left, float right, float delayL, float delayR, float reverbL, float reverbR) {
         int sample = 2 * frame;
-        sum(targetMix[0], sample, left, right, 1);
-        sum(targetMix[2], sample, delayL, delayR, 1);
-        sum(targetMix[3], sample, reverbL, reverbR, 1);
+        float[][] mix = priority ? protectedMix : targetMix;
+        sum(mix[0], sample, left, right, 1);
+        sum(mix[2], sample, delayL, delayR, 1);
+        sum(mix[3], sample, reverbL, reverbR, 1);
     }
 
     private static void sum(float[] bus, int sample, float left, float right, float gain) {

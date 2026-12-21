@@ -223,8 +223,7 @@ final class GestureEngine {
         void articulateKey() { keyPress = keyPress % 1023 + 1; }
         final RoutPercussion.Contact percussionContact = new RoutPercussion.Contact();
         // Temporary performance region in original path milliseconds. A zero Out means path end.
-        int loopIn, loopOut, pendingRegionIn = -1;
-        final LoopSize regionSize = new LoopSize();
+        int loopIn, loopOut;
         boolean regionPlaying;
         int regionEnd() { return loopOut == 0 ? duration : loopOut; }
         int travelStart() { return regionPlaying ? loopIn : 0; }
@@ -289,123 +288,183 @@ final class GestureEngine {
     final Lane[] lanes = new Lane[LANES];
     final BankLoop bankLoop = new BankLoop();
 
-    /** Temporary DJ loop. All members travel for the same wall-clock interval,
-     * starting at their individual transport phases (including the return leg). */
-    final class BankLoop {
-        private final double[] entry = new double[LANES];
-        private int members;
-        private long markedAt, origin, pausedAt = -1;
+    /** One DJ transport per mixer group. Banks share a clock and subdivision,
+     * while each captured path keeps its own speed, direction and entry phase. */
+    static final class GroupLoop {
         final LoopSize size = new LoopSize();
+        private final GestureEngine[] banks;
+        private final int number;
+        private int members; // Banks with at least one captured path.
+        private long markedAt, origin, pausedAt = -1;
         private boolean enabled;
 
-        boolean marked() { return members != 0; }
-        boolean includes(Lane lane) { return (members & (1 << lane.index)) != 0; }
-        boolean active() { return enabled; }
-        boolean active(Lane lane) { return enabled && includes(lane); }
-        boolean complete() { return size.length > 0; }
+        GroupLoop(GestureEngine[] banks, int number) {
+            this.banks = banks;
+            this.number = number;
+        }
 
-        boolean markIn(long now) {
+        boolean active() { return enabled; }
+
+        void markIn(RoutBankGroups groups, long now) {
             clear(now);
-            for (Lane lane : lanes) {
-                if (!lane.playing || lane.duration == 0) continue;
-                if (lane.regionPlaying) setRegion(lane, lane.loopIn, lane.loopOut, false, now);
-                lane.regionSize.capture(0);
-                lane.pendingRegionIn = -1;
-                lane.loopIn = lane.loopOut = 0;
-                members |= 1 << lane.index;
-                entry[lane.index] = lane.scrubPointer >= 0
-                        ? phaseAtPosition(lane, Math.round(lane.scrubPosition), lane.scrubBackward)
-                        : preciseElapsedPosition(lane, now) % cycleLength(lane);
-            }
-            if (!marked()) return false;
             markedAt = now;
-            return true;
+            for (int b = 0; b < banks.length; b++) {
+                if (groups.group(b) == number && banks[b].bankLoop.capture(this, b, now)) members |= 1 << b;
+            }
+        }
+
+        void releaseUnassigned(RoutBankGroups groups, long now) {
+            for (int b = 0; b < banks.length; b++) {
+                if (includes(b) && groups.group(b) != number) banks[b].bankLoop.detach(now);
+            }
+        }
+
+        private boolean includes(int bank) { return (members & (1 << bank)) != 0; }
+
+        private void remove(int bank) {
+            members &= ~(1 << bank);
+            if (members == 0) {
+                enabled = false;
+                pausedAt = -1;
+                size.capture(0);
+            }
+        }
+
+        void clear(long now) {
+            for (int b = 0; b < banks.length; b++) if (includes(b)) banks[b].bankLoop.detach(now);
         }
 
         void markOut(long now) {
-            if (enabled) exit(now);
-            else if (marked() && !complete() && now - markedAt >= 20) {
+            if (enabled) {
+                // Anchor every path against the running clock before disabling it.
+                for (int b = 0; b < banks.length; b++) if (includes(b)) banks[b].bankLoop.anchorExit(now);
+                enabled = false;
+                pausedAt = -1;
+                for (int b = 0; b < banks.length; b++) if (includes(b)) banks[b].bankLoop.refreshMembers(now);
+            } else if (members != 0 && size.length == 0 && now - markedAt >= 20) {
                 size.capture(Math.min(Integer.MAX_VALUE, now - markedAt));
-                startPass(now);
+                restart(now);
             }
         }
 
         void resize(int detents, long now) {
-            if (size.turn(detents) && enabled) startPass(now);
+            if (size.turn(detents) && enabled) restart(now);
         }
 
         void restart(long now) {
-            if (complete()) startPass(now);
-        }
-
-        private void exit(long now) {
-            for (Lane lane : lanes) {
-                if (!includes(lane) || !lane.playing) continue;
-                double phase = preciseElapsedPosition(lane, now) % cycleLength(lane);
-                anchor(lane, now, phase);
-                lane.lastBankPass = -1;
-            }
-            enabled = false;
-            pausedAt = -1;
-            for (Lane lane : lanes) if (includes(lane)) updatePlayback(lane, now);
-        }
-
-        private void startPass(long now) {
+            if (size.length == 0) return;
             enabled = true;
             origin = now;
             pausedAt = -1;
-            for (Lane lane : lanes) {
-                if (!includes(lane) || !lane.playing) continue;
-                anchor(lane, now, entry[lane.index]);
-                lane.lastBankPass = -1;
-                resetSynthGrid(lane);
-                updatePlayback(lane, now);
-            }
+            for (int b = 0; b < banks.length; b++) if (includes(b)) banks[b].bankLoop.startPass(now);
             pauseIfIdle(now);
         }
 
-        void clear(long now) {
-            if (enabled) exit(now);
-            members = 0;
-            size.capture(0);
-        }
-
-        void forget(Lane lane) {
-            members &= ~(1 << lane.index);
-            lane.lastBankPass = -1;
-            if (!marked()) {
-                enabled = false;
-                size.capture(0);
-                pausedAt = -1;
-            }
-        }
-
         private void pauseIfIdle(long now) {
-            for (Lane lane : lanes) if (includes(lane) && lane.playing) return;
-            if (pausedAt < 0) pausedAt = now;
+            if (pausedAt >= 0) return;
+            for (int b = 0; b < banks.length; b++) {
+                if (!includes(b)) continue;
+                for (Lane lane : banks[b].lanes) if (lane.playing && banks[b].bankLoop.includes(lane)) return;
+            }
+            pausedAt = now;
         }
 
-        void transportChanged(Lane lane, long now) {
-            if (!active(lane)) return;
-            if (!lane.playing) {
-                pauseIfIdle(now);
-                return;
-            }
-            if (pausedAt >= 0) {
-                origin += now - pausedAt;
-                pausedAt = -1;
-            }
-            double phase = (entry[lane.index] + (now - passStart(now)) * playbackSpeed(lane)) % cycleLength(lane);
-            anchor(lane, now, phase);
+        private void resume(long now) {
+            if (pausedAt < 0) return;
+            origin += now - pausedAt;
+            pausedAt = -1;
         }
 
         private long passStart(double time) {
             long clock = pausedAt >= 0 ? pausedAt : (long) Math.floor(time);
             return clock - Math.floorMod(clock - origin, size.length);
         }
+    }
+
+    final class BankLoop {
+        private final double[] entry = new double[LANES];
+        private int members, bankIndex;
+        private GroupLoop group;
+
+        boolean marked() { return members != 0; }
+        boolean includes(Lane lane) { return (members & (1 << lane.index)) != 0; }
+        boolean active() { return group != null && group.active(); }
+        boolean active(Lane lane) { return includes(lane) && active(); }
+        long length() { return group == null ? 0 : group.size.length; }
+
+        private boolean capture(GroupLoop owner, int index, long now) {
+            detach(now);
+            for (Lane lane : lanes) {
+                if (!lane.playing || lane.duration == 0) continue;
+                if (lane.regionPlaying) setRegion(lane, lane.loopIn, lane.loopOut, false, now);
+                members |= 1 << lane.index;
+                entry[lane.index] = lane.scrubPointer >= 0
+                        ? phaseAtPosition(lane, Math.round(lane.scrubPosition), lane.scrubBackward)
+                        : preciseElapsedPosition(lane, now) % cycleLength(lane);
+            }
+            if (!marked()) return false;
+            group = owner;
+            bankIndex = index;
+            return true;
+        }
+
+        private void anchorExit(long now) {
+            for (Lane lane : lanes) {
+                if (!includes(lane) || !lane.playing) continue;
+                double phase = preciseElapsedPosition(lane, now) % cycleLength(lane);
+                anchor(lane, now, phase);
+                lane.lastBankPass = -1;
+            }
+        }
+
+        private void refreshMembers(long now) {
+            for (Lane lane : lanes) if (includes(lane)) updatePlayback(lane, now);
+        }
+
+        private void startPass(long now) {
+            for (Lane lane : lanes) {
+                if (!includes(lane) || !lane.playing || lane.pointer >= 0 || lane.scrubPointer >= 0) continue;
+                anchor(lane, now, entry[lane.index]);
+                lane.lastBankPass = -1;
+                resetSynthGrid(lane);
+                updatePlayback(lane, now);
+            }
+        }
+
+        private void detach(long now) {
+            if (group == null) return;
+            boolean playing = active();
+            if (playing) anchorExit(now);
+            GroupLoop previous = group;
+            group = null;
+            if (playing) refreshMembers(now);
+            members = 0;
+            previous.remove(bankIndex);
+            if (previous.active()) previous.pauseIfIdle(now);
+        }
+
+        void forget(Lane lane) {
+            members &= ~(1 << lane.index);
+            lane.lastBankPass = -1;
+            if (!marked() && group != null) {
+                group.remove(bankIndex);
+                group = null;
+            }
+        }
+
+        void transportChanged(Lane lane, long now) {
+            if (!active(lane)) return;
+            if (!lane.playing) {
+                group.pauseIfIdle(now);
+                return;
+            }
+            group.resume(now);
+            double phase = (entry[lane.index] + (now - group.passStart(now)) * playbackSpeed(lane)) % cycleLength(lane);
+            anchor(lane, now, phase);
+        }
 
         float marker(Lane lane, boolean end) {
-            double phase = entry[lane.index] + (end ? size.length * (double) playbackSpeed(lane) : 0);
+            double phase = entry[lane.index] + (end ? length() * (double) playbackSpeed(lane) : 0);
             return pathTime(lane, (int) (phase % cycleLength(lane))) / (float) lane.duration;
         }
     }
@@ -754,8 +813,6 @@ final class GestureEngine {
         bankLoop.forget(lane);
         lane.regionPlaying = false;
         lane.loopIn = lane.loopOut = 0;
-        lane.pendingRegionIn = -1;
-        lane.regionSize.capture(0);
         lane.duration = 0;
         lane.phase = 0;
         lane.keys = null;
@@ -1011,6 +1068,25 @@ final class GestureEngine {
         if (lane.playing) advance(lane, time);
     }
 
+    /** Re-cue paths together without launching paused paths or restarting Control Clips. */
+    boolean rewindPlayheads(long time) {
+        boolean changed = false;
+        for (Lane lane : lanes) {
+            if (lane.duration == 0 || lane.pointer >= 0 || lane.scrubPointer >= 0) continue;
+            changed = true;
+            if (synthMode()) release(lane);
+            if (bankLoop.active(lane)) {
+                // The shared loop clock restarts all running members at their own In marks below.
+                if (!lane.playing) anchor(lane, time, bankLoop.entry[lane.index]);
+            } else {
+                rewind(lane, time);
+                if (synthMode() && lane.playing) advanceSynthGrid(lane, time);
+            }
+        }
+        // The DJ transport restarts the shared group clock once after all banks have rewound.
+        return changed;
+    }
+
     void restartPhrase(long time) {
         for (GestureGroupMotion motion : groupMotions) motion.rewindPlaying(time);
         for (Lane lane : lanes) {
@@ -1111,7 +1187,7 @@ final class GestureEngine {
 
     private double elapsedAt(Lane lane, double time, float rate) {
         if (bankLoop.active(lane)) {
-            long pass = bankLoop.passStart(time);
+            long pass = bankLoop.group.passStart(time);
             if (pass >= lane.playStart) return bankLoop.entry[lane.index] + (time - pass) * rate;
         }
         return lane.startPhase + (time - lane.playStart) * rate;
@@ -1340,9 +1416,9 @@ final class GestureEngine {
             percussionSpan(lane, start, now, lane.playStart, lane.startPhase, false, output);
             return;
         }
-        long pass = bankLoop.passStart(start);
+        long pass = bankLoop.group.passStart(start);
         while (true) {
-            long next = pass + bankLoop.size.length;
+            long next = pass + bankLoop.length();
             boolean wraps = next <= now;
             boolean useEntry = pass >= lane.playStart;
             percussionSpan(lane, start, wraps ? next : now, useEntry ? pass : lane.playStart,
@@ -1568,7 +1644,7 @@ final class GestureEngine {
 
     private void advance(Lane lane, long time) {
         if (bankLoop.active(lane)) {
-            long pass = bankLoop.passStart(time);
+            long pass = bankLoop.group.passStart(time);
             if (pass != lane.lastBankPass) {
                 lane.playingKey = null;
                 lane.outputTime = -1;
@@ -2094,6 +2170,21 @@ final class GestureEngine {
 
     RoutModulation.Config modulation = RoutModulation.Config.DEFAULT;
     boolean bankMuted;
+
+    boolean stripMuted(int strip) {
+        int mask = synthMode() ? synth.muteMask : percussionMode() ? percussion.muteMask : 0;
+        return (mask & (1 << strip)) != 0;
+    }
+
+    void toggleStripMute(int strip) {
+        if (synthMode()) {
+            synth.muteMask ^= 1 << strip;
+            synth.updateMix();
+        } else if (percussionMode()) {
+            percussion.muteMask ^= 1 << strip;
+            percussion.updateMix(strip);
+        }
+    }
 
     void setBankMuted(boolean muted) {
         bankMuted = muted;

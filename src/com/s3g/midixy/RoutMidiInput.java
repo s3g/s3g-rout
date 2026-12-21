@@ -26,6 +26,7 @@ final class RoutMidiInput {
     interface Listener {
         void cc(String port, int source, int value);
         void disconnected(String port);
+        void feedbackOpened();
     }
 
     /** Input and output labels use ROUT's direction. Port numbers are zero-based on Android. */
@@ -124,7 +125,7 @@ final class RoutMidiInput {
             return true;
         } catch (IOException | IllegalStateException unplugged) {
             closeFeedback(surfaceOwner);
-            listener.disconnected(surfaceKey);
+            // Only the return port failed. Input and live loops still belong to this connection.
             scheduleRetry();
             return false;
         }
@@ -239,7 +240,10 @@ final class RoutMidiInput {
                 feedbackPort = null;
             }
             if (feedbackPort == null) scheduleRetry();
-            else surfaceOwner = connection;
+            else {
+                surfaceOwner = connection;
+                listener.feedbackOpened();
+            }
         }
     }
 

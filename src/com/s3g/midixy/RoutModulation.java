@@ -71,7 +71,9 @@ final class RoutModulation {
     static final int CROSSFADE = GROUP_2 + 1, BANK_MUTE = CROSSFADE + 1;
     static final int CROSS_ENABLE = BANK_MUTE + GestureEngine.MIDI_BANKS;
 
-    static boolean mixTarget(int target) { return target >= MIX_BASE && target <= CROSS_ENABLE; }
+    static final int GROUP_MUTE_1 = CROSS_ENABLE + 1, GROUP_MUTE_2 = GROUP_MUTE_1 + 1;
+
+    static boolean mixTarget(int target) { return target >= MIX_BASE && target <= GROUP_MUTE_2; }
 
     static int targetBank(int target) { return target / (PARAMETERS.length * GestureEngine.LANES * 2); }
     static boolean targetSynth(int target) { return target / (PARAMETERS.length * GestureEngine.LANES) % 2 != 0; }
@@ -84,6 +86,7 @@ final class RoutModulation {
             if (target == GROUP_1) return "GROUP 1 LEVEL";
             if (target == GROUP_2) return "GROUP 2 LEVEL";
             if (target == CROSSFADE) return "CROSSFADE";
+            if (target >= GROUP_MUTE_1) return "GROUP " + (target - GROUP_MUTE_1 + 1) + " MUTE";
             if (target == CROSS_ENABLE) return "CROSSFADE ON";
             return "BANK " + RoutPercussion.bankName(target - BANK_MUTE) + " MUTE";
         }
@@ -173,7 +176,7 @@ final class RoutModulation {
             String port = external ? in.readUTF() : null;
             if (external && (port.isEmpty() || port.length() > 512)) throw new IOException("Invalid MIDI port");
             int source = check(in.readUnsignedShort(), 0, external ? 2047 : SOURCES - 1);
-            int target = check(in.readUnsignedShort(), 0, external ? CROSS_ENABLE : MIX_BASE - 1);
+            int target = check(in.readUnsignedShort(), 0, external ? GROUP_MUTE_2 : MIX_BASE - 1);
             if (!mixTarget(target) && !targetSynth(target) && targetParameter(target) == Parameter.CUTOFF) {
                 throw new IOException("Invalid modulation target");
             }

@@ -29,6 +29,14 @@ final class RoutMixerControl extends View {
     private int value, downValue;
     private float downX, downY, live = Float.NaN;
     private boolean changing, automated;
+    private String pickupHint;
+
+    void showPickup(int percent) {
+        String hint = percent < 0 ? null : "Pick up at " + percent + "%";
+        if (java.util.Objects.equals(hint, pickupHint)) return;
+        pickupHint = hint;
+        invalidate();
+    }
 
     RoutMixerControl(Context context, String label, String description, boolean fader, boolean bipolar,
                      int max, int value, int defaultValue, IntFunction<String> format, Runnable begin, IntConsumer change) {
@@ -61,8 +69,14 @@ final class RoutMixerControl extends View {
         canvas.drawText(label, center, dp(15), paint);
         boolean modulated = !Float.isNaN(live) && (!automated || !isPressed() && !changing);
         paint.setColor(modulated ? PanelStyle.MODULATION : PanelStyle.TEXT);
-        canvas.drawText(format.apply(modulated ? Math.round(live * max) : value),
-                center, getHeight() - dp(8), paint);
+        String valueText = pickupHint != null ? pickupHint : format.apply(modulated ? Math.round(live * max) : value);
+        if (pickupHint != null) {
+            paint.setColor(PanelStyle.ACCENT);
+            float available = Math.max(1f, getWidth() - dp(8));
+            float width = paint.measureText(valueText);
+            if (width > available) paint.setTextSize(paint.getTextSize() * available / width);
+        }
+        canvas.drawText(valueText, center, getHeight() - dp(8), paint);
         if (horizontal) {
             float edge = dp(20), end = getWidth() - edge;
             float y = (railTop() + railBottom()) * .5f;

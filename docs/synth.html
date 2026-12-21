@@ -159,8 +159,8 @@
         <h2 id="mix-and-fx">Mix paths and effects</h2>
         <p><strong>SYNTH → MIX</strong> has a level fader, pan, mute, and solo for each path plus a
         bank fader. Use <strong>EQ</strong> on individual paths. In <strong>SENDS</strong>, set each
-        path’s delay, reverb, and ensemble send. <strong>DELAY</strong> and <strong>REVERB</strong>
-        are shared with PERC. <strong>ENSEMBLE</strong> is a stereo return local to this SYNTH bank.</p>
+        path’s Delay, Reverb, Ensemble and Duck Key. Raise <strong>DUCK KEY</strong> on a path to make it lower other sounds when it plays. At zero, the path can be ducked by another key. <strong>DELAY</strong> and <strong>REVERB</strong>
+        are shared across the PERC, SAMPLE and SYNTH banks. <strong>ENSEMBLE</strong> is a stereo return local to this SYNTH bank.</p>
         <figure class="screen">
           <a class="figure-link" href="images/synth-mix.png">
             <img src="images/synth-mix.png" width="1920" height="1080" alt="Upper SYNTH mixer with six path strips, a bank output fader, and Control Clip beside Back." loading="lazy" decoding="async">
@@ -173,7 +173,7 @@
           <a class="figure-link" href="images/synth-eq.png">
             <img src="images/synth-eq.png" width="1920" height="1080" alt="SYNTH EQ with low and high shelves and a sweepable mid band on each of six paths." loading="lazy" decoding="async">
           </a>
-          <figcaption>Each path has its own EQ. MID FREQ sets the center of the mid band.</figcaption>
+          <figcaption>Each path has its own EQ. From top to bottom the dials are HIGH, MID, MID FREQ and LOW.</figcaption>
         </figure>
         <figure class="screen">
           <a class="figure-link" href="images/synth-sends.png">
@@ -190,7 +190,7 @@
         </figure>
         <p>Under <strong>FX</strong>, shape the bank with <strong>DRIVE</strong> and choose soft clipping
         or folding. For <strong>ENSEMBLE</strong>, raise a path’s send, then adjust the return, rate,
-        depth, and width. The FX parameters use the
+        depth, and width. Open <strong>DUCK</strong> to set the shared depth, threshold and timing. The FX parameters use the
         <a href="perc.html#effects">same adjustment and reset controls</a> as PERC.
         <a href="perc.html#high-pass">High Pass</a> filters the final stereo mix. Open <strong>OUTPUT</strong> for bank level, <strong>MAIN</strong>, and the
         <a href="interface.html#audio-buffer">shared audio buffer</a>.</p>

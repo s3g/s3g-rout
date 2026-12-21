@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1448" viewBox="0 0 1200 1448" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1508" viewBox="0 0 1200 1508" role="img" aria-labelledby="title desc">
 <title id="title">Faderfox DJ44 · s3g ROUT control map</title>
-<desc id="desc">Fifteen numbered callouts identify the mixer, performance controls and readouts. 13 marks the temporary path loop and 14 the main stereo output.</desc>
+<desc id="desc">Fifteen numbered callouts identify the mixer, performance controls and readouts. On each deck, the two FX Assign keys select the sound strip, Filter On/Off toggles MIX and SENDS, and CUP mutes that strip.</desc>
 <defs>
 <style>
 .shell{fill:#eeeeec;stroke:#252525;stroke-width:2}.plate{fill:#ddddda;stroke:#252525;stroke-width:1.5}.key,.ring{fill:white;stroke:#252525;stroke-width:1.6}
@@ -16,7 +16,7 @@ text{fill:#252525;font-family:Arial,Helvetica,sans-serif}.title{font-size:19px;f
 <g id="encoder"><circle r="22" class="plate"/><circle r="17" class="key"/><path d="M-12 -10a16 16 0 0 1 14 -5" class="seam"/></g>
 <g id="vertical"><rect x="-4" y="-74" width="8" height="157" rx="3" class="ink"/><path d="M-26 -69h14M-23 -45h11M-23 -21h11M-26 3h14M-23 27h11M-23 51h11M-26 75h14" class="seam"/><rect x="-17" y="-6" width="34" height="23" rx="3" class="plate"/><path d="M-15 4h30" class="lead"/></g>
 </defs>
-<rect x="0" y="0" width="1200" height="1448" rx="0" class="key"/>
+<rect x="0" y="0" width="1200" height="1508" rx="0" class="key"/>
 <text x="55" y="48" class="title" text-anchor="start">FADERFOX DJ44  ·  s3g ROUT CONTROL MAP</text>
 <text x="1145" y="48" class="mono" text-anchor="end">ROUT CONTROLLER PRESET</text>
 <path d="M55 66H1145" class="lead"/>
@@ -137,8 +137,10 @@ text{fill:#252525;font-family:Arial,Helvetica,sans-serif}.title{font-size:19px;f
 <text x="383" y="556" class="hw" text-anchor="middle">PAN</text>
 <text x="384.0" y="417" class="hwsmall" text-anchor="middle">FX ASSIGN</text>
 <circle cx="363" cy="447" r="13" class="key"/>
+<path d="M363 447m5 -5l-5 5 5 5" class="lead"/>
 <circle cx="363" cy="429" r="3" class="off"/>
 <circle cx="405" cy="447" r="13" class="key"/>
+<path d="M405 447m-5 -5l5 5 -5 5" class="lead"/>
 <circle cx="405" cy="429" r="3" class="off"/>
 <circle cx="477" cy="592" r="13" class="key"/>
 <circle cx="455" cy="592" r="3" class="lamp"/>
@@ -147,6 +149,7 @@ text{fill:#252525;font-family:Arial,Helvetica,sans-serif}.title{font-size:19px;f
 <text x="383" y="643" class="hw" text-anchor="middle">FILTER</text>
 <circle cx="383" cy="665" r="13" class="key"/>
 <circle cx="361" cy="665" r="3" class="lamp"/>
+<text x="383" y="668" class="hwsmall" text-anchor="middle">M/S</text>
 <text x="383" y="689" class="hwsmall" text-anchor="middle">ON/OFF</text>
 <use href="#knob" x="856" y="354"/>
 <text x="856" y="385" class="hw" text-anchor="middle">GAIN</text>
@@ -160,8 +163,10 @@ text{fill:#252525;font-family:Arial,Helvetica,sans-serif}.title{font-size:19px;f
 <text x="856" y="556" class="hw" text-anchor="middle">PAN</text>
 <text x="857.0" y="417" class="hwsmall" text-anchor="middle">FX ASSIGN</text>
 <circle cx="836" cy="447" r="13" class="key"/>
+<path d="M836 447m5 -5l-5 5 5 5" class="lead"/>
 <circle cx="836" cy="429" r="3" class="off"/>
 <circle cx="878" cy="447" r="13" class="key"/>
+<path d="M878 447m-5 -5l5 5 -5 5" class="lead"/>
 <circle cx="878" cy="429" r="3" class="off"/>
 <circle cx="762" cy="592" r="13" class="key"/>
 <circle cx="740" cy="592" r="3" class="lamp"/>
@@ -170,6 +175,7 @@ text{fill:#252525;font-family:Arial,Helvetica,sans-serif}.title{font-size:19px;f
 <text x="856" y="643" class="hw" text-anchor="middle">FILTER</text>
 <circle cx="856" cy="665" r="13" class="key"/>
 <circle cx="834" cy="665" r="3" class="lamp"/>
+<text x="856" y="668" class="hwsmall" text-anchor="middle">M/S</text>
 <text x="856" y="689" class="hwsmall" text-anchor="middle">ON/OFF</text>
 <use href="#vertical" x="571" y="484"/>
 <use href="#vertical" x="670" y="484"/>
@@ -222,7 +228,8 @@ text{fill:#252525;font-family:Arial,Helvetica,sans-serif}.title{font-size:19px;f
 <circle cx="407" cy="708" r="3" class="lamp"/>
 <rect x="401" y="761" width="48" height="46" rx="3" class="plate"/>
 <circle cx="425" cy="784" r="18" class="key"/>
-<text x="425" y="788" class="padtext" text-anchor="middle">CUP</text>
+<text x="425" y="783" class="padtext" text-anchor="middle">CUP</text>
+<text x="425" y="794" class="hwsmall" text-anchor="middle">MUTE</text>
 <rect x="461" y="702" width="48" height="46" rx="3" class="plate"/>
 <circle cx="485" cy="725" r="18" class="key"/>
 <text x="485" y="729" class="padtext" text-anchor="middle">3</text>
@@ -259,7 +266,8 @@ text{fill:#252525;font-family:Arial,Helvetica,sans-serif}.title{font-size:19px;f
 <circle cx="817" cy="708" r="3" class="lamp"/>
 <rect x="811" y="761" width="48" height="46" rx="3" class="plate"/>
 <circle cx="835" cy="784" r="18" class="key"/>
-<text x="835" y="788" class="padtext" text-anchor="middle">CUP</text>
+<text x="835" y="783" class="padtext" text-anchor="middle">CUP</text>
+<text x="835" y="794" class="hwsmall" text-anchor="middle">MUTE</text>
 <rect x="871" y="702" width="48" height="46" rx="3" class="plate"/>
 <circle cx="895" cy="725" r="18" class="key"/>
 <text x="895" y="729" class="padtext" text-anchor="middle">3</text>
@@ -415,8 +423,8 @@ text{fill:#252525;font-family:Arial,Helvetica,sans-serif}.title{font-size:19px;f
 <circle cx="66" cy="933" r="11" class="disc"/>
 <text x="66" y="937" class="whiteNum" text-anchor="middle">2</text>
 <text x="89" y="938" class="keyhead" text-anchor="start">Gain, EQ, Filter and Pan</text>
-<text x="89" y="958" class="detail" text-anchor="start">Six strip controls per deck.</text>
-<text x="89" y="975" class="detail" text-anchor="start">Strip assignments appear below.</text>
+<text x="89" y="958" class="detail" text-anchor="start">All six knobs address one sound.</text>
+<text x="89" y="975" class="detail" text-anchor="start">FX Assign selects the previous / next strip.</text>
 <circle cx="66" cy="1001" r="11" class="disc"/>
 <text x="66" y="1005" class="whiteNum" text-anchor="middle">3</text>
 <text x="89" y="1006" class="keyhead" text-anchor="start">Channel faders</text>
@@ -429,19 +437,19 @@ text{fill:#252525;font-family:Arial,Helvetica,sans-serif}.title{font-size:19px;f
 <text x="89" y="1111" class="detail" text-anchor="start">The center is an equal-power mix.</text>
 <circle cx="66" cy="1137" r="11" class="disc"/>
 <text x="66" y="1141" class="whiteNum" text-anchor="middle">5</text>
-<text x="89" y="1142" class="keyhead" text-anchor="start">Left Kill key</text>
-<text x="89" y="1162" class="detail" text-anchor="start">Switch crossfade on or off.</text>
+<text x="89" y="1142" class="keyhead" text-anchor="start">Group mute keys</text>
+<text x="89" y="1162" class="detail" text-anchor="start">Left Kill mutes G1. Right mutes G2.</text>
 <text x="89" y="1179" class="detail" text-anchor="start">Direct banks stay audible throughout.</text>
 <circle cx="436" cy="865" r="11" class="ring"/>
 <text x="436" y="869" class="blackNum" text-anchor="middle">6</text>
 <text x="459" y="870" class="keyhead" text-anchor="start">Seek encoder</text>
-<text x="459" y="890" class="detail" text-anchor="start">Turn to scrub the selected path.</text>
-<text x="459" y="907" class="detail" text-anchor="start">Press to rewind.</text>
+<text x="459" y="890" class="detail" text-anchor="start">Turn to scrub. Press to rewind.</text>
+<text x="459" y="907" class="detail" text-anchor="start">With Shift, select strip or MIX/SENDS.</text>
 <circle cx="436" cy="933" r="11" class="ring"/>
 <text x="436" y="937" class="blackNum" text-anchor="middle">7</text>
 <text x="459" y="938" class="keyhead" text-anchor="start">Pitch encoder + Sync</text>
 <text x="459" y="958" class="detail" text-anchor="start">Turn to change path speed.</text>
-<text x="459" y="975" class="detail" text-anchor="start">Press Sync to restore its saved speed.</text>
+<text x="459" y="975" class="detail" text-anchor="start">Sync rewinds G1 (left) or G2 (right).</text>
 <circle cx="436" cy="1001" r="11" class="ring"/>
 <text x="436" y="1005" class="blackNum" text-anchor="middle">8</text>
 <text x="459" y="1006" class="keyhead" text-anchor="start">Four hotcue keys per side</text>
@@ -460,7 +468,7 @@ text{fill:#252525;font-family:Arial,Helvetica,sans-serif}.title{font-size:19px;f
 <circle cx="806" cy="865" r="11" class="ring"/>
 <text x="806" y="869" class="blackNum" text-anchor="middle">11</text>
 <text x="829" y="870" class="keyhead" text-anchor="start">Two-digit displays</text>
-<text x="829" y="890" class="detail" text-anchor="start">Playhead 01–06 or temporary loop size.</text>
+<text x="829" y="890" class="detail" text-anchor="start">Playhead, temporary strip or loop size.</text>
 <text x="829" y="907" class="detail" text-anchor="start">Match the Shift scale for banks 01–08.</text>
 <circle cx="806" cy="933" r="11" class="ring"/>
 <text x="806" y="937" class="blackNum" text-anchor="middle">12</text>
@@ -469,7 +477,7 @@ text{fill:#252525;font-family:Arial,Helvetica,sans-serif}.title{font-size:19px;f
 <text x="829" y="975" class="detail" text-anchor="start">and update when a scene is recalled.</text>
 <circle cx="806" cy="1001" r="11" class="ring"/>
 <text x="806" y="1005" class="blackNum" text-anchor="middle">13</text>
-<text x="829" y="1006" class="keyhead" text-anchor="start">Loop Size, In and Out</text>
+<text x="829" y="1006" class="keyhead" text-anchor="start">Group loop · Size, In and Out</text>
 <text x="829" y="1026" class="detail" text-anchor="start">In marks. Out loops. Out again exits.</text>
 <text x="829" y="1043" class="detail" text-anchor="start">Size turns halve/double. Press restarts.</text>
 <circle cx="806" cy="1069" r="11" class="disc"/>
@@ -480,24 +488,33 @@ text{fill:#252525;font-family:Arial,Helvetica,sans-serif}.title{font-size:19px;f
 <circle cx="806" cy="1137" r="11" class="ring"/>
 <text x="806" y="1141" class="blackNum" text-anchor="middle">15</text>
 <text x="829" y="1142" class="keyhead" text-anchor="start">Shift</text>
-<text x="829" y="1162" class="detail" text-anchor="start">Shift + − / + selects a bank.</text>
-<text x="829" y="1179" class="detail" text-anchor="start">Release Shift to see the playhead.</text>
+<text x="829" y="1162" class="detail" text-anchor="start">− / + browses G1 (left) or G2 (right).</text>
+<text x="829" y="1179" class="detail" text-anchor="start">On release: bank briefly, then path.</text>
 <path d="M55 1206H1145" class="lead"/>
-<text x="55" y="1232" class="section" text-anchor="start">02   SOUND STRIPS</text>
+<text x="55" y="1232" class="section" text-anchor="start">02   SELECTED SOUND STRIP</text>
 <text x="55" y="1260" class="micro" text-anchor="start">CONTROL</text>
-<text x="290" y="1260" class="micro" text-anchor="start">PERC / SAMPLE · EITHER DECK</text>
-<text x="724" y="1260" class="micro" text-anchor="start">SYNTH · EITHER DECK</text>
+<text x="290" y="1260" class="micro" text-anchor="start">MIX</text>
+<text x="724" y="1260" class="micro" text-anchor="start">SENDS</text>
 <text x="55" y="1285" class="detail" text-anchor="start">Gain / High</text>
-<text x="290" y="1285" class="detail" text-anchor="start">Node level / level two nodes ahead</text>
-<text x="724" y="1285" class="detail" text-anchor="start">Path level / level two paths ahead</text>
+<text x="290" y="1285" class="detail" text-anchor="start">Level / High EQ gain</text>
+<text x="724" y="1285" class="detail" text-anchor="start">Level / Delay send</text>
 <text x="55" y="1310" class="detail" text-anchor="start">Mid / Low</text>
-<text x="290" y="1310" class="detail" text-anchor="start">Next node delay / selected reverb</text>
-<text x="724" y="1310" class="detail" text-anchor="start">Next path delay / selected reverb</text>
+<text x="290" y="1310" class="detail" text-anchor="start">Mid EQ gain / Low EQ gain</text>
+<text x="724" y="1310" class="detail" text-anchor="start">Reverb / Drum Bus or synth Ensemble</text>
 <text x="55" y="1335" class="detail" text-anchor="start">Filter / Pan</text>
-<text x="290" y="1335" class="detail" text-anchor="start">Next node reverb / selected pan</text>
-<text x="724" y="1335" class="detail" text-anchor="start">Next path cutoff / selected pan</text>
+<text x="290" y="1335" class="detail" text-anchor="start">Mid EQ frequency / Pan</text>
+<text x="724" y="1335" class="detail" text-anchor="start">Duck Key / Pan</text>
 <path d="M55 1357H1145" class="thin"/>
-<text x="55" y="1382" class="foot" text-anchor="start">Solid numbers = mixer and output controls. Outlined numbers = performance and display feedback.</text>
-<text x="55" y="1404" class="foot" text-anchor="start">Illuminated mutes and transport follow ROUT. Unnumbered controls keep their hardware role or are unassigned.</text>
-<text x="55" y="1426" class="foot" text-anchor="start">Player-facing view · example focus on banks A and E · Faderfox DJ44</text>
+<text x="55" y="1385" class="keyhead">FX Assign · left / right</text>
+<text x="55" y="1407" class="detail">Previous / next strip, wrapping 1–6.</text>
+<text x="55" y="1426" class="detail">LCD briefly shows the selected strip.</text>
+<text x="425" y="1385" class="keyhead">Filter On/Off · M/S</text>
+<text x="425" y="1407" class="detail">Switch these six knobs between MIX and SENDS.</text>
+<text x="425" y="1426" class="detail">The Filter lamp lights in SENDS.</text>
+<text x="795" y="1385" class="keyhead">CUP · strip mute</text>
+<text x="795" y="1407" class="detail">Mute this sound. Its path keeps playing.</text>
+<text x="795" y="1426" class="detail">Read MUTE on Thor or M on the mixer.</text>
+<path d="M55 1447H1145" class="thin"/>
+<text x="55" y="1471" class="foot">Solid numbers = mixer and output controls. Outlined numbers = performance and display feedback.</text>
+<text x="55" y="1491" class="foot">Player-facing view · example focus on banks A and E · Faderfox DJ44</text>
 </svg>

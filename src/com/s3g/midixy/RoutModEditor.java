@@ -180,7 +180,7 @@ final class RoutModEditor {
         labels.add("BANK MIX");
         select("TARGET", labels.toArray(new String[0]), -1, choice -> {
             if (choice == banks.size()) {
-                String[] names = new String[RoutModulation.CROSS_ENABLE - RoutModulation.MIX_BASE + 1];
+                String[] names = new String[RoutModulation.GROUP_MUTE_2 - RoutModulation.MIX_BASE + 1];
                 for (int i = 0; i < names.length; i++) names[i] = RoutModulation.targetLabel(RoutModulation.MIX_BASE + i);
                 select("BANK MIX", names, -1, index -> use.accept(RoutModulation.MIX_BASE + index));
                 return;

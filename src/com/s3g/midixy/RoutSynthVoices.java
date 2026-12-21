@@ -116,7 +116,8 @@ final class RoutSynthVoices {
         voice.route = route;
         if (voice.level == 0) voice.eq.reset(route.eq);
         else voice.eq.prepare(route.eq);
-        return route.hasSends() || voice.sends[RoutPercussionMix.DELAY] > .0001f
+        return route.hasSends() || voice.sends[RoutPercussionMix.DUCK] > .0001f
+                || voice.sends[RoutPercussionMix.DELAY] > .0001f
                 || voice.sends[RoutPercussionMix.REVERB] > .0001f;
     }
 
@@ -394,7 +395,7 @@ final class RoutSynthVoices {
             if (bank.driving()) {
                 voice.route.smoothSends(voice.sends, mixSlew);
                 bank.feedDrive(2 * (frame - start), left, right,
-                        voice.sends[RoutPercussionMix.DELAY], voice.sends[RoutPercussionMix.REVERB]);
+                        voice.sends[RoutPercussionMix.DELAY], voice.sends[RoutPercussionMix.REVERB], voice.sends[RoutPercussionMix.DUCK]);
                 return;
             }
         }

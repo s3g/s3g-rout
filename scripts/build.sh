@@ -69,8 +69,8 @@ case "$VARIANT" in
         VERSION_CODE=49
         VERSION_NAME=0.49
         if [[ "$VARIANT" == thor ]]; then
-            VERSION_CODE=63
-            VERSION_NAME=0.49-test.54
+            VERSION_CODE=72
+            VERSION_NAME=0.49-test.63
         fi
         ;;
     nout)

@@ -20,7 +20,7 @@ final class GestureScenes {
     private static final int PHYSICAL_VERSION = 40, MEDIUM_LINK_VERSION = 41;
     private static final int MAX_SAMPLES = GestureEngine.MAX_CAPTURE_MS / 8 + 2;
 
-    private static final int BANK_GROUP_VERSION = 42;
+    private static final int BANK_GROUP_VERSION = 42, GROUP_MUTE_VERSION = 43, SYNTH_DUCK_VERSION = 44;
 
     static final class Scene {
         final RoutBankGroups groups;
@@ -216,7 +216,7 @@ final class GestureScenes {
         boolean noteBanks = false, synthBanks = false, timedKeys = false;
         boolean mixerEq = false, eqFrequency = false, modulation = false, synthEffects = false;
         boolean attackCurves = false, bankMute = false, slicerClip = false, extended = false, weightedBrush = false;
-        boolean samplePlayback = false, physical = false, mediumLinked = false;
+        boolean samplePlayback = false, physical = false, mediumLinked = false, synthDuck = false;
         for (Scene bank : banks) {
             percussion |= bank.percussion != null;
             slicerClip |= bank.clips.hasState() || bank.percussion != null && bank.percussion.sampler.hasState();
@@ -244,6 +244,7 @@ final class GestureScenes {
                 attackCurves |= hasAttackCurves(bank.synth.patches);
                 for (RoutDrumPatch patch : bank.synth.patches) physical |= patch != null && patch.hasPhysicalSettings();
                 synthEffects |= bank.synth.hasBankEffects();
+                for (int key : bank.synth.duckKeys) synthDuck |= key != 0;
                 mixerEq |= hasEq(bank.synth.equalizers);
                 eqFrequency |= hasEqFrequency(bank.synth.equalizers);
             }
@@ -268,7 +269,9 @@ final class GestureScenes {
         else if (percussion) version = FULL_DRUM_VERSION;
         else version = banks.length == 1 ? SINGLE_BANK_VERSION : MULTI_BANK_VERSION;
 
-        if (!scene.groups.same(RoutBankGroups.DIRECT)) version = BANK_GROUP_VERSION;
+        if (synthDuck) version = SYNTH_DUCK_VERSION;
+        else if (scene.groups.muteMask != 0) version = GROUP_MUTE_VERSION;
+        else if (!scene.groups.same(RoutBankGroups.DIRECT)) version = BANK_GROUP_VERSION;
         out.writeInt(version);
         if (version >= LEGACY_PERCUSSION) {
             out.writeByte(banks.length);
@@ -281,7 +284,7 @@ final class GestureScenes {
         }
         for (Scene bank : banks) writeBank(out, bank, version, portable);
         if (version >= PHRASE_VERSION) out.writeShort(scene.phrase.setting());
-        if (version >= BANK_GROUP_VERSION) scene.groups.write(out);
+        if (version >= BANK_GROUP_VERSION) scene.groups.write(out, version >= GROUP_MUTE_VERSION);
     }
 
     private static boolean hasAttackCurves(RoutDrumPatch[] patches) {
@@ -339,6 +342,7 @@ final class GestureScenes {
         if (version >= SYNTH_EFFECT_VERSION && scene.synth != null) {
             scene.synth.effects.write(out);
             for (int send : scene.synth.ensembleSends) out.writeByte(send);
+            if (version >= SYNTH_DUCK_VERSION) for (int key : scene.synth.duckKeys) out.writeByte(key);
         }
         if (version >= BANK_MUTE_VERSION) out.writeBoolean(scene.muted);
         if (version >= SLICER_CLIP_VERSION) {
@@ -353,7 +357,7 @@ final class GestureScenes {
     static Scene read(DataInputStream in, RoutSliceSample.Store store) throws IOException {
         if (in.readInt() != MAGIC) throw new IOException("Unsupported scene format");
         int version = in.readInt();
-        if (version < 1 || version > BANK_GROUP_VERSION) {
+        if (version < 1 || version > SYNTH_DUCK_VERSION) {
             throw new IOException("Unsupported scene format");
         }
         Scene result;
@@ -386,7 +390,7 @@ final class GestureScenes {
                 throw new IOException("Invalid scene phrase", invalid);
             }
         }
-        if (version >= BANK_GROUP_VERSION) result = result.withGroups(RoutBankGroups.read(in));
+        if (version >= BANK_GROUP_VERSION) result = result.withGroups(RoutBankGroups.read(in, version >= GROUP_MUTE_VERSION));
         if (in.read() != -1) throw new IOException("Unexpected scene data");
         return result;
     }
@@ -480,6 +484,9 @@ final class GestureScenes {
             synth.effects = RoutSynthBankFx.Settings.read(in);
             for (int i = 0; i < synth.ensembleSends.length; i++) {
                 synth.ensembleSends[i] = bounded(in.readUnsignedByte(), 0, 100);
+            }
+            if (version >= SYNTH_DUCK_VERSION) {
+                for (int i = 0; i < synth.duckKeys.length; i++) synth.duckKeys[i] = bounded(in.readUnsignedByte(), 0, 100);
             }
             synth.updateMix();
         }

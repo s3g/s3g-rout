@@ -27,10 +27,12 @@ final class RoutDialog extends Dialog {
     private final int selected;
     private final ListView list;
     private final boolean fullScreen;
+    private final GestureActivity owner;
 
     private RoutDialog(Builder builder) {
         super(builder.context, builder.editor != null ? android.R.style.Theme_Material_NoActionBar_Fullscreen : 0);
         Context context = builder.context;
+        owner = context instanceof GestureActivity ? (GestureActivity) context : null;
         fullScreen = builder.editor != null;
         requestWindowFeature(Window.FEATURE_NO_TITLE);
         setTitle(builder.title);
@@ -166,6 +168,7 @@ final class RoutDialog extends Dialog {
 
     @Override protected void onStart() {
         super.onStart();
+        if (owner != null) owner.dialogShowing(true);
         Context context = getContext();
         int width = context.getResources().getDisplayMetrics().widthPixels;
         getWindow().setLayout(fullScreen ? MATCH : Math.min(PanelStyle.dp(context, 560), width - PanelStyle.dp(context, 26)), fullScreen ? MATCH : WRAP);
@@ -173,6 +176,11 @@ final class RoutDialog extends Dialog {
             list.setItemChecked(selected, true);
             list.setSelection(selected);
         }
+    }
+
+    @Override protected void onStop() {
+        if (owner != null) owner.dialogShowing(false);
+        super.onStop();
     }
 
     Button getButton(int which) { return actions[-which - 1]; }

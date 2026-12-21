@@ -25,8 +25,14 @@ public final class RoutBankGroupsTest {
         check(mix.fade(false, 97).gain(4) == .45f && mix.fade(true,100).gain(0) == 0, "bypass and endpoints");
         GestureScenes.Scene saved = scene.withGroups(mix);
         check(!saved.sameEdit(scene) && mix.same(recall(saved).groups), "history and scene round trip");
+        RoutBankGroups muted = mix.mute(1, true);
+        check(muted.gain(0) == 0 && muted.gain(4) == mix.gain(4) && muted.gain(7) == 1f,
+                "group mute isolates its assigned banks and spares direct audio");
+        check(muted.level(1, 85).mute(1, false).same(mix.level(1, 85)), "unmute uses current fader position");
+        check(recall(scene.withGroups(muted.mute(2,true))).groups.same(muted.mute(2,true)),
+                "scene retains both group mutes");
         List<RoutModulation.Mapping> routes = new ArrayList<>();
-        for (int t = RoutModulation.MIX_BASE; t <= RoutModulation.CROSS_ENABLE; t++)
+        for (int t = RoutModulation.MIX_BASE; t <= RoutModulation.GROUP_MUTE_2; t++)
             routes.add(new RoutModulation.Mapping("Deck", 128 + t - RoutModulation.MIX_BASE, t, RoutModulation.Mode.RANGE, 100, 0, 50));
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
         RoutModulation.writeMappings(new DataOutputStream(bytes), routes, true);
@@ -66,6 +72,14 @@ public final class RoutBankGroupsTest {
             check(peaks[2*on] > .001f && peaks[2*off] == 0f, "held notes follow the crossfader");
             check(peaks[2*(GestureEngine.MIDI_BANKS + (endpoint == 0 ? 0 : 1))] == peaks[2*on], "group sum meter");
         }
+        audio.bankGroups = RoutBankGroups.DIRECT.split().mute(1, true);
+        for (int block = 0; block < 14; block++) {
+            meters.begin();
+            audio.render(sound, 0, frames);
+        }
+        meters.clear();
+        float[] peaks = meters.measure();
+        check(peaks[0] == 0 && peaks[2 * 4] > .001f, "Kill silences the selected group during held notes");
         RoutBankGroups.Ramp ramp = new RoutBankGroups.Ramp(rate);
         ramp.begin(RoutBankGroups.DIRECT.split().fade(true,100), 10);
         check(ramp.at(0,0) > .99f && ramp.at(0,9) < ramp.at(0,0) && ramp.at(-1,5) == 1f, "smooth fade, independent preview");

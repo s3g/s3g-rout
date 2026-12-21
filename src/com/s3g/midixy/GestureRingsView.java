@@ -139,11 +139,7 @@ final class GestureRingsView extends View {
                 paint.setColor(alpha(color, engine.bankLoop.active() ? 235 : 130));
                 paint.setStrokeWidth(dp(2));
                 drawLoopMark(canvas, radius, engine.bankLoop.marker(lane, false), true);
-                if (engine.bankLoop.complete()) drawLoopMark(canvas, radius, engine.bankLoop.marker(lane, true), false);
-            } else if (lane.pendingRegionIn >= 0) {
-                paint.setColor(alpha(color, 130));
-                paint.setStrokeWidth(dp(2));
-                drawLoopMark(canvas, radius, lane.pendingRegionIn / (float) lane.duration, true);
+                if (engine.bankLoop.length() > 0) drawLoopMark(canvas, radius, engine.bankLoop.marker(lane, true), false);
             } else if (lane.loopOut > 0) {
                 float r = radius - dp(3);
                 paint.setColor(alpha(color, lane.regionPlaying ? 235 : 95));

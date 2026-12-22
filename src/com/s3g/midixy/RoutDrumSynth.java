@@ -356,7 +356,7 @@ final class RoutDrumSynth {
             if (body.active()) wet |= body.prepare();
         }
         prepareResonGroups(end - start);
-        if (wet) effects.begin(end - start);
+        if (wet) effects.begin(end - start, groupRamp);
         else Arrays.fill(stereo, 2 * start, 2 * end, 0);
         for (Voice v : voices) {
             if (v.patch != null) {
@@ -447,13 +447,7 @@ final class RoutDrumSynth {
             }
             for (int frame = start; frame < end && v.tailFrames > 0; frame++) {
                 float fade = (float) v.tailFrames-- / fadeFrames;
-                fade *= groupRamp.at(v.tailBank, frame - start);
-                if (meters != null) meters.add(v.tailBank, frame, v.tailL * fade, v.tailR * fade);
-                if (wet) effects.add(frame - start, v.tailL * fade, v.tailR * fade, v.tailSends);
-                else {
-                    stereo[2 * frame] += v.tailL * fade;
-                    stereo[2 * frame + 1] += v.tailR * fade;
-                }
+                mixOutput(stereo, start, frame, v.tailL * fade, v.tailR * fade, v.tailSends, wet, v.tailBank);
                 if (v.tailFrames == 0) v.tailL = v.tailR = 0;
             }
         }
@@ -465,14 +459,8 @@ final class RoutDrumSynth {
                     addOutput(stereo, start, frame, voice.left, voice.right, voice.route, voice.sends, wet, voice.bank);
                 }
                 if (voice.tailLeft != 0 || voice.tailRight != 0) {
-                    float gain = groupRamp.at(voice.tailBank, frame - start);
-                    float left = voice.tailLeft * gain, right = voice.tailRight * gain;
-                    if (meters != null) meters.add(voice.tailBank, frame, left, right);
-                    if (wet) effects.add(frame - start, left, right, voice.tailSends);
-                    else {
-                        stereo[2 * frame] += left;
-                        stereo[2 * frame + 1] += right;
-                    }
+                    mixOutput(stereo, start, frame, voice.tailLeft, voice.tailRight,
+                            voice.tailSends, wet, voice.tailBank);
                 }
             }
         }
@@ -515,16 +503,18 @@ final class RoutDrumSynth {
 
     private void addOutput(float[] stereo, int start, int frame, float left, float right,
                            RoutPercussion.Route route, float[] sends, boolean wet, int bank) {
+        if (wet) route.smoothSends(sends, mixSlew);
+        mixOutput(stereo, start, frame, left, right, sends, wet, bank);
+    }
+
+    private void mixOutput(float[] stereo, int start, int frame, float left, float right,
+                           float[] sends, boolean wet, int bank) {
         float gain = groupRamp.at(bank, frame - start);
-        left *= gain;
-        right *= gain;
-        if (meters != null) meters.add(bank, frame, left, right);
-        if (wet) {
-            route.smoothSends(sends, mixSlew);
-            effects.add(frame - start, left, right, sends);
-        } else {
-            stereo[2 * frame] += left;
-            stereo[2 * frame + 1] += right;
+        if (meters != null) meters.add(bank, frame, left * gain, right * gain);
+        if (wet) effects.add(bank, frame - start, left, right, sends);
+        else {
+            stereo[2 * frame] += left * gain;
+            stereo[2 * frame + 1] += right * gain;
         }
     }
 

@@ -187,12 +187,8 @@ final class RoutSynthBankFx {
             ensemble[index] *= leftGain;
             ensemble[index + 1] *= rightGain;
             float group = groupRamp == null ? 1f : groupRamp.at(bank, frame - start);
-            left *= group;
-            right *= group;
-            leftGain *= group;
-            rightGain *= group;
-            if (meters != null) meters.add(bank, frame, left, right);
-            if (effects == null) add(stereo, 2 * frame, left, right);
+            if (meters != null) meters.add(bank, frame, left * group, right * group);
+            if (effects == null) add(stereo, 2 * frame, left * group, right * group);
             else {
                 int offset = frame - start;
                 float dl = delay[index] * leftGain, dr = delay[index + 1] * rightGain;
@@ -201,8 +197,8 @@ final class RoutSynthBankFx {
                     float pl = priorityDry[index] * leftGain, pr = priorityDry[index + 1] * rightGain;
                     float pdl = priorityDelay[index] * leftGain, pdr = priorityDelay[index + 1] * rightGain;
                     float prl = priorityReverb[index] * leftGain, prr = priorityReverb[index + 1] * rightGain;
-                    effects.addKey(offset, detector[index] * leftGain, detector[index + 1] * rightGain);
-                    effects.addSynthBank(true, offset, pl, pr, pdl, pdr, prl, prr);
+                    effects.addFeeds(bank, offset, true, pl, pr, detector[index] * leftGain,
+                            detector[index + 1] * rightGain, 0, 0, pdl, pdr, prl, prr);
                     left -= pl;
                     right -= pr;
                     dl -= pdl;
@@ -210,7 +206,7 @@ final class RoutSynthBankFx {
                     rl -= prl;
                     rr -= prr;
                 }
-                effects.addSynthBank(false, offset, left, right, dl, dr, rl, rr);
+                effects.addFeeds(bank, offset, false, left, right, 0, 0, 0, 0, dl, dr, rl, rr);
             }
         }
     }

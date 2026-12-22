@@ -87,7 +87,7 @@ final class GestureBankTest {
         check(GestureEngine.adjacentBank(banks, 4, 1, true) == 7, "a hold reaches a recorded CC bank");
         check(GestureEngine.adjacentBank(banks, 7, 1, true) == 1, "forward skipping wraps from H");
         check(GestureEngine.adjacentBank(banks, 1, -1, true) == 7, "reverse skipping wraps to H");
-        banks[7].clear(drawn);
+        banks[7].clear(drawn, 1000);
         banks[4].setPercussion(false, 0);
         check(GestureEngine.adjacentBank(banks, 1, -1, true) == 1, "a hold stays put when no other bank qualifies");
     }

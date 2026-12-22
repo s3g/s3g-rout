@@ -59,7 +59,7 @@
         </table></div>
         <p>If a control reads <strong>Pick up at 60%</strong>, move the DJ44 knob or fader through 60% of its physical travel. Its saved value holds until you reach it. The highlight fades and the page stays open. Path transport, clip automation and outgoing controller feedback do not trigger follow. While you touch either screen or have a dialog open, DJ44 controls still work and Thor keeps your view.</p>
         <h2 id="mix">Mix the banks</h2>
-        <p>In <strong>Bank → Mix All → Groups</strong>, assign each bank to <strong>1</strong>, <strong>2</strong> or <strong>Direct</strong>. <strong>Split 4+4</strong> is an optional starting layout. Changing deck focus leaves these assignments intact. The eight top knobs stay assigned to banks A–H even if you change which path you play. A bank assigned to <strong>Direct</strong> keeps its own level and mute and plays through either end of the crossfade.</p>
+        <p>In <strong>Bank → Mix All → Groups</strong>, assign each bank to <strong>1</strong>, <strong>2</strong> or <strong>Direct</strong>. <strong>Split 4+4</strong> is an optional starting layout. Changing deck focus leaves these assignments intact. The eight top knobs stay assigned to banks A–H even if you change which path you play. A bank assigned to <strong>Direct</strong> keeps its own level and mute and plays through either end of the crossfade. See the <a href="interface.html#mixer-and-crossfader">mixer and crossfader diagram</a>.</p>
         <div class="table-scroll"><table>
           <thead><tr><th scope="col">Map</th><th scope="col">DJ44 control</th><th scope="col">ROUT target</th></tr></thead>
           <tbody>
@@ -68,7 +68,7 @@
             <tr><th scope="row">3</th><td>Two vertical channel faders</td><td>Group 1 level on the left and Group 2 level on the right.</td></tr>
             <tr><th scope="row">4</th><td>Horizontal crossfader</td><td>Group 1 at the left end, Group 2 at the right end, equal-power blend in between.</td></tr>
             <tr><th scope="row">5</th><td>Left / right Kill</td><td>Mute or unmute Group 1 / Group 2. Each Kill LED shows its group mute. Direct banks keep playing. Set crossfader enable on Thor in Bank → Mix All → Groups.</td></tr>
-            <tr><th scope="row">14</th><td>Main</td><td>Overall stereo output. Move the knob through the current <strong>Setup → Output → Master</strong> level to pick it up. Mix and Monitor are unassigned.</td></tr>
+            <tr><th scope="row">14</th><td>Main</td><td>Overall stereo output. Move the knob through the current <strong>Setup → Output → Main</strong> level to pick it up. Mix and Monitor are unassigned.</td></tr>
           </tbody>
         </table></div>
         <h3 id="strips">2 · Sound strips</h3>
@@ -110,6 +110,7 @@
         </table></div>
         <p>Turn <strong>Size</strong> left to halve the loop or right to lengthen it up to the original capture. The temporary LCD number counts halvings. <strong>00</strong> is the full In–Out interval, <strong>01</strong> half, <strong>02</strong> a quarter and <strong>03</strong> an eighth. The shortest interval is 20 ms. Turn right to 00 to recover the exact original length.</p>
         <p>For example, assign a kick in bank A and a synth in bank C to Group 1. Press left In, then Out. Their playing paths repeat together from the positions you marked, even with different speeds, lengths or directions. Paused paths stay paused. Starting another path later lets it play alongside the loop. In Rings, each captured path has an inward tick at In and an outward tick at Out. The marks brighten and the deck’s loop light turns on when looping.</p>
+        <p>You can also operate both loops on Thor in <a href="interface.html#group-loops">Rings</a>. A loop started there can be closed, resized or restarted from the DJ44.</p>
         <p>Set group membership in <strong>BANK → MIX ALL → GROUPS</strong>. Choose <strong>SPLIT 4+4</strong> for A–D on the left and E–H on the right. Direct banks play through independently. You can change the bank or path you’re editing and still exit the loop with Out on the deck that started it. Moving a bank to another group releases its paths from the loop. Press In again to include newly assigned banks or newly playing paths. Recalling a scene or disconnecting the DJ44 clears both group loops.</p>
         <h2 id="feedback">Read the controller</h2>
         <p>To check the return connection, open <strong>SETUP → MIDI I/O → DJ44 → LCD scale → Test displays + bars</strong>. For ten seconds the left and right displays should read <strong>02 / 06</strong>. The left bar reads about one-quarter and the right about three-quarters. Hold Shift to see <strong>03 / 08</strong> and swap the two bar heights. After ten seconds the bars show the current group levels again. You can run the test during playback at the current mix level. If the MIDI I/O page reads <strong>DJ44 · Input only</strong>, Thor can receive keys while ROUT retries the feedback connection.</p>

@@ -48,6 +48,9 @@ final class RoutDj44 {
     private final GestureEngine[] banks;
     private final Host host;
     private final GestureEngine.GroupLoop[] loops;
+    private final boolean[] midiLoop = new boolean[2];
+    void touchMarked(int group) { midiLoop[group] = false; }
+
     private final int[] focus = {0, 4};
     private final int[][] paths = new int[2][BANKS];
     private final int[][] strips = new int[2][BANKS];
@@ -82,18 +85,25 @@ final class RoutDj44 {
     private final long[] scrubUntil = new long[2];
 
     RoutDj44(GestureEngine[] banks, Host host) {
+        this(banks, host, new GestureEngine.GroupLoop[] {
+                new GestureEngine.GroupLoop(banks, 1), new GestureEngine.GroupLoop(banks, 2)
+        });
+    }
+
+    RoutDj44(GestureEngine[] banks, Host host, GestureEngine.GroupLoop[] groupLoops) {
         this.banks = banks;
         this.host = host;
-        loops = new GestureEngine.GroupLoop[] {
-                new GestureEngine.GroupLoop(banks, 1), new GestureEngine.GroupLoop(banks, 2)
-        };
+        this.loops = groupLoops;
         invalidateFeedback();
         resetPickup();
     }
 
     void disconnect(long now) {
         endScrubs(now);
-        for (GestureEngine.GroupLoop loop : loops) loop.clear(now);
+        for (int d = 0; d < loops.length; d++) {
+            if (midiLoop[d]) loops[d].clear(now);
+            midiLoop[d] = false;
+        }
         Arrays.fill(sizeUntil, 0);
         Arrays.fill(stripUntil, 0);
         Arrays.fill(bankUntil, 0);
@@ -310,12 +320,8 @@ final class RoutDj44 {
         RoutBankGroups groups = host.groups();
         if (cc == 48) {
             if (!press(source, value, now)) return;
-            boolean rewound = false;
-            for (int i = 0; i < banks.length; i++) {
-                if (groups.group(i) == deck + 1) rewound |= banks[i].rewindPlayheads(now);
-            }
-            if (loops[deck].active()) loops[deck].restart(now);
-            if (rewound) host.pathsChanged();
+            loops[deck].rewindGroup(groups, now);
+            host.pathsChanged();
             return;
         }
         if (cc == 52) {
@@ -422,7 +428,10 @@ final class RoutDj44 {
                 bankUntil[deck] = 0;
                 stripUntil[deck] = 0;
                 GestureEngine.GroupLoop loop = loops[deck];
-                if (cc == 44) loop.markIn(groups, now);
+                if (cc == 44) {
+                    if (!loop.markIn(groups, now)) return;
+                    midiLoop[deck] = true;
+                }
                 else if (cc == 46) loop.markOut(now);
                 else if (cc == 84) loop.restart(now);
                 else if (relative(value) != 0) loop.resize(relative(value), now);

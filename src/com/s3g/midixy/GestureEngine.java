@@ -303,14 +303,37 @@ final class GestureEngine {
             this.number = number;
         }
 
-        boolean active() { return enabled; }
+        enum Availability { UNASSIGNED, IDLE, READY }
 
-        void markIn(RoutBankGroups groups, long now) {
+        Availability availability(RoutBankGroups groups) {
+            boolean assigned = false;
+            for (int b = 0; b < banks.length; b++) {
+                if (groups.group(b) != number) continue;
+                assigned = true;
+                for (Lane lane : banks[b].lanes) {
+                    if (lane.playing && lane.duration > 0) return Availability.READY;
+                }
+            }
+            return assigned ? Availability.IDLE : Availability.UNASSIGNED;
+        }
+
+        boolean active() { return enabled; }
+        boolean marked() { return members != 0; }
+        void rewindGroup(RoutBankGroups groups, long now) {
+            for (int i = 0; i < banks.length; i++) {
+                if (groups.group(i) == number) banks[i].rewindPlayheads(now);
+            }
+            if (active()) restart(now);
+        }
+
+        boolean markIn(RoutBankGroups groups, long now) {
+            if (availability(groups) != Availability.READY) return false;
             clear(now);
             markedAt = now;
             for (int b = 0; b < banks.length; b++) {
                 if (groups.group(b) == number && banks[b].bankLoop.capture(this, b, now)) members |= 1 << b;
             }
+            return marked();
         }
 
         void releaseUnassigned(RoutBankGroups groups, long now) {
@@ -443,13 +466,16 @@ final class GestureEngine {
             if (previous.active()) previous.pauseIfIdle(now);
         }
 
-        void forget(Lane lane) {
+        void forget(Lane lane, long now) {
+            if (!includes(lane)) return;
+            GroupLoop previous = group;
             members &= ~(1 << lane.index);
             lane.lastBankPass = -1;
-            if (!marked() && group != null) {
-                group.remove(bankIndex);
+            if (!marked()) {
+                previous.remove(bankIndex);
                 group = null;
             }
+            if (previous.active()) previous.pauseIfIdle(now);
         }
 
         void transportChanged(Lane lane, long now) {
@@ -561,7 +587,7 @@ final class GestureEngine {
     Lane putGeneratedPath(Lane lane, List<Sample> samples, int duration, long time, boolean replace) {
         if (!canGeneratePath(lane) || (!replace && lane.duration > 0) || samples.size() < 2
                 || duration < MIN_CAPTURE_MS || duration > MAX_CAPTURE_MS) return null;
-        if (lane.duration > 0) clear(lane);
+        if (lane.duration > 0) clear(lane, time);
         else lane.path.clear();
         lane.path.addAll(samples);
         lane.duration = duration;
@@ -803,14 +829,14 @@ final class GestureEngine {
         }
     }
 
-    void clear(Lane lane) {
+    void clear(Lane lane, long time) {
         if (lane.pointer >= 0 && !lane.overriding) return;
         boolean keepFinger = lane.overriding;
         lane.scrubPointer = -1;
         lane.transportHeld = false;
         lane.playing = false;
         lane.percussionContact.cancel();
-        bankLoop.forget(lane);
+        bankLoop.forget(lane, time);
         lane.regionPlaying = false;
         lane.loopIn = lane.loopOut = 0;
         lane.duration = 0;
@@ -836,9 +862,9 @@ final class GestureEngine {
         else release(lane);
     }
 
-    void clearRecordedLoops() {
+    void clearRecordedLoops(long time) {
         for (Lane lane : lanes) {
-            if (lane.duration > 0) clear(lane);
+            if (lane.duration > 0) clear(lane, time);
         }
         for (GestureGroupMotion motion : groupMotions) motion.load(null, 0);
     }
@@ -1792,7 +1818,7 @@ final class GestureEngine {
         GroupBlend blend = group == NO_GROUP ? null : groupBlends[group];
         boolean playing = lane.duration > 0 ? lane.playing : take.playing;
         boolean held = lane.duration > 0 && lane.transportHeld;
-        clear(lane);
+        clear(lane, time);
         restoreTake(lane, take, time, 0, playing, group);
         lane.transportHeld = held;
         if (group != NO_GROUP) setLoadedBlend(group, blend);
@@ -1818,7 +1844,7 @@ final class GestureEngine {
             if (lane.pointer >= 0) end(lane, time, false);
             endScrub(lane, time);
             if (saved == null) {
-                clear(lane);
+                clear(lane, time);
             } else if (saved.sameRecording(current)) {
                 boolean sameDirection = lane.direction == saved.direction;
                 int position = pathTime(lane, lane.phase);
@@ -1827,7 +1853,7 @@ final class GestureEngine {
                         : position - lane.travelStart();
                 restoreTake(lane, saved, time, phase, lane.playing, saved.group);
             } else {
-                clear(lane);
+                clear(lane, time);
                 restoreTake(lane, saved, time, 0, saved.playing, saved.group);
             }
         }
@@ -1856,7 +1882,7 @@ final class GestureEngine {
 
     void load(Take[] takes, GestureGroupMotion.State[] motions, GroupBlend[] blends, long time) {
         pause(time);
-        clearRecordedLoops();
+        clearRecordedLoops(time);
         if (motions != null) {
             for (int i = 0; i < groupMotions.length; i++) groupMotions[i].load(motions[i], time);
         }

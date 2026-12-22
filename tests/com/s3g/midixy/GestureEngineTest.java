@@ -42,7 +42,7 @@ final class GestureEngineTest {
         engine.tick(443);
         engine.toggle(first, 443);
         check(first.playing && first.phase == holdPhase, "pause preserves playhead");
-        engine.clear(first);
+        engine.clear(first, 443);
         check(engine.begin(31, false, 446, .2f, .3f, .4f) == first, "clear frees lane");
         engine.end(first, 450, true);
         check(first.duration == 0, "live-only gesture creates no loop");
@@ -259,7 +259,7 @@ final class GestureEngineTest {
         check(engine.activeGroupBlend().to == 2 && engine.activeGroupBlend().amount == 0,
                 "assigning a replacement offers a new pair at zero");
         engine.setGroupBlend(.6f, 1150);
-        engine.clear(engine.lanes[2]);
+        engine.clear(engine.lanes[2], 1150);
         check(engine.activeGroupBlend().to == GestureEngine.NO_LANE && engine.activeGroupBlend().amount == 0,
                 "deleting the target clears the pair immediately");
     }
@@ -415,7 +415,7 @@ final class GestureEngineTest {
         near(lane.current.y, .5f, "clear controls restores base placement");
         engine.load(saved, 1800);
         check(lane.controls.take != null && !lane.controls.playing, "scene restores paused controls");
-        engine.clearRecordedLoops();
+        engine.clearRecordedLoops(1800);
         check(lane.controls.take == null, "clear all removes lane control loops");
 
         GestureAutomation track = new GestureAutomation(true);
@@ -711,7 +711,7 @@ final class GestureEngineTest {
         engine.load(saved, 600);
         check(engine.groupSize() == 2 && a.translation.take != null, "scene retains group and local tracks");
         near(a.current.y, .25f, "scene restores the group pose");
-        engine.clear(b);
+        engine.clear(b, 1100);
         check(engine.groupSize() == 1 && a.playing, "clearing one path removes only that group member");
 
         engine.load(takes, 900);
@@ -779,7 +779,7 @@ final class GestureEngineTest {
         motion.finish(1300, true);
         near(motion.snapshot().translation.at(150, false).first,
                 savedMotions[0].translation.at(150, false).first, "still touch preserves previous group take");
-        engine.clearRecordedLoops();
+        engine.clearRecordedLoops(1800);
         check(!motion.hasTake(), "clear all removes group motion");
 
         motion.begin(.5f, .5f, 2000);
@@ -879,7 +879,7 @@ final class GestureEngineTest {
                 "reassignment replaces the previous group's transform");
         engine.pause(1200);
         check(!second.playing(), "pausing engine pauses every group");
-        engine.clearRecordedLoops();
+        engine.clearRecordedLoops(1200);
         check(!first.hasTake() && !second.hasTake() && b.group == GestureEngine.NO_GROUP,
                 "clearing all removes every group take and assignment");
     }
@@ -1002,7 +1002,7 @@ final class GestureEngineTest {
         check(value14(midi, length, 6) == GestureEngine.to14(.4f), "translated Y reaches paired MIDI");
         engine.load(engine.snapshot(), 800);
         check(first.translation.take != null, "translation survives scene recall");
-        engine.clear(first);
+        engine.clear(first, 800);
         check(first.duration == 0 && first.translation.take == null && !first.gate,
                 "clear path removes that lane and releases the gate");
         check(second.duration == 1000 && second.gate, "clear path leaves the other lane intact");
@@ -1034,7 +1034,7 @@ final class GestureEngineTest {
         check(hasCc(bytes, length, 80, 127) && hasCc(bytes, length, 82, 127),
                 "playing and recording lanes are sounding");
 
-        engine.clearRecordedLoops();
+        engine.clearRecordedLoops(205);
         length = engine.encodeMidi(bytes, 205);
         check(playing.duration == 0 && playing.path.isEmpty() && !playing.playing,
                 "clear all erases playing loop");
@@ -1114,7 +1114,7 @@ final class GestureEngineTest {
         check(!a.snapshot()[0].playing && !a.snapshot()[1].playing, "individually stopped scene stays silent");
         a.load(scene.bank(0).takes, 500);
         a.pause(510);
-        a.clear(a.lanes[0]);
+        a.clear(a.lanes[0], 510);
         check(a.snapshot()[0] == null && !a.lanes[0].transportHeld, "deleted path cannot be reactivated");
         System.out.println("PASS: scene transport, paused save/recall, chain gating, Auto phrase and silent paths");
     }

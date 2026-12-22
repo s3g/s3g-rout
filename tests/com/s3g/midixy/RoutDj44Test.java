@@ -15,6 +15,9 @@ public final class RoutDj44Test implements RoutDj44.Host {
     private String control;
 
     public static void main(String[] args) {
+        clearLastPlayingPath(false);
+        clearLastPlayingPath(true);
+        new RoutDj44Test().ringsAndMidi();
         new RoutDj44Test().groupRewind();
         new RoutDj44Test().groupLoopControls();
         new RoutDj44Test().shiftBankDisplay();
@@ -24,6 +27,69 @@ public final class RoutDj44Test implements RoutDj44.Host {
         new RoutDj44Test().followControls();
         new RoutDj44Test().exercise();
         System.out.println("DJ44 mapping, mixed banks, transport, pickup and feedback passed");
+    }
+
+    private static void clearLastPlayingPath(boolean separateBanks) {
+        GestureEngine first = new GestureEngine(0);
+        GestureEngine second = separateBanks ? new GestureEngine(1) : first;
+        GestureEngine[] banks = separateBanks ? new GestureEngine[]{first, second} : new GestureEngine[]{first};
+        GestureEngine.GroupLoop loop = new GestureEngine.GroupLoop(banks, 1);
+        RoutBankGroups groups = RoutBankGroups.DIRECT;
+        check(loop.availability(groups) == GestureEngine.GroupLoop.Availability.UNASSIGNED, "empty group");
+        groups = groups.assign(0, 1);
+        if (separateBanks) groups = groups.assign(1, 1);
+        check(loop.availability(groups) == GestureEngine.GroupLoop.Availability.IDLE, "assigned group is idle");
+        java.util.List<GestureEngine.Sample> path = java.util.Arrays.asList(
+                new GestureEngine.Sample(0, 0, .25f, .5f, 1, 0),
+                new GestureEngine.Sample(1000, 1, .75f, .5f, 1, 0));
+        GestureEngine.Lane playing = first.lanes[0], paused = second.lanes[1];
+        first.putGeneratedPath(playing, path, 1000, 0, true);
+        second.putGeneratedPath(paused, path, 1000, 0, true);
+        check(loop.availability(groups) == GestureEngine.GroupLoop.Availability.READY, "capture available");
+        loop.markIn(groups, 100);
+        loop.markOut(500);
+        second.toggle(paused, 550);
+        first.clear(playing, 600);
+        check(loop.active() && loop.availability(groups) == GestureEngine.GroupLoop.Availability.IDLE,
+                "clearing the last playing path retains paused members");
+        loop.markIn(groups, 800);
+        second.toggle(paused, 835);
+        second.tick(835);
+        check(loop.active() && Math.abs(second.playhead(paused) - .2f) < .001f, "idle time does not advance the loop");
+    }
+
+    private void ringsAndMidi() {
+        setup();
+        group = group.split();
+        GestureEngine.GroupLoop[] loops = {new GestureEngine.GroupLoop(banks,1), new GestureEngine.GroupLoop(banks,2)};
+        dj = new RoutDj44(banks,this,loops);
+        for (int b : new int[]{0,1,4}) {
+            GestureEngine bank = banks[b];
+            GestureEngine.Lane lane = bank.lanes[0];
+            if (!lane.playing) bank.toggle(lane,now);
+        }
+        loops[0].markIn(group,now);
+        now += 240;
+        press(0,46);
+        check(loops[0].active() && banks[1].bankLoop.active() && !banks[4].bankLoop.active(),"Rings In and DJ Out share G1");
+        loops[0].resize(-1,++now);
+        check(loops[0].size.divisions==1,"Rings resize");
+        dj.refresh();
+        check(leds[0][84]==127,"active loop LED");
+        press(0,46);
+        check(!loops[0].active(), "Out exits");
+        press(0,84);
+        check(loops[0].active(),"size press recalls touch loop");
+        for (int i = 0; i < banks.length; i++) {
+            if (group.group(i) != 1) continue;
+            for (GestureEngine.Lane lane : banks[i].lanes) if (lane.playing) banks[i].toggle(lane, ++now);
+        }
+        press(0, 44); // An idle MIDI In cannot take ownership of a touch loop.
+        dj.disconnect(++now);
+        check(loops[0].active(),"touch loop survives controller disconnect");
+        group = group.assign(1,0);
+        dj.groupAssignmentsChanged(group,++now);
+        check(!banks[1].bankLoop.marked() && banks[0].bankLoop.active(),"reassignment releases only the departing bank");
     }
 
     private void setup() {
@@ -393,7 +459,7 @@ public final class RoutDj44Test implements RoutDj44.Host {
         int[] hits = new int[6];
         for (long t = 1500; t <= 3560; t += 10) bank.playPercussion(t, hit -> hits[hit.pad]++);
         check(hits[0] == 4 && hits[2] == 4 && hits[1] == 0, "four passes reproduce captured strikes across wrap");
-        bank.clear(lane);
+        bank.clear(lane, 3560);
         check(!bank.bankLoop.marked(), "new material cannot inherit the last captured member");
     }
 

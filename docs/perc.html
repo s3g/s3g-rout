@@ -164,6 +164,7 @@
         <a href="projects.html#clips">Record automation clips</a></p>
 
         <h2 id="mix-and-fx">Mix and send effects</h2>
+        <p>See <a href="interface.html#mixer-and-crossfader">Mixer and crossfader</a> for levels and mutes, and <a href="interface.html#sends-and-returns">Sends and returns</a> to follow an effect through the mix.</p>
         <p><strong>PERC → MIX</strong> has level, pan, mute, and solo for each node. Use the bank
         fader to change the level of the kit. <strong>EQ</strong> shows HIGH, MID, MID FREQ and LOW from top to bottom for each node. <strong>SENDS</strong> controls how much each node feeds the
         effects. Use <a href="interface.html#bank-mix">BANK → MIX ALL</a> for bank levels and meters.</p>
@@ -199,8 +200,8 @@
         <div class="table-scroll"><table>
           <thead><tr><th scope="col">FX page</th><th scope="col">What it controls</th></tr></thead>
           <tbody>
-            <tr><td>DUCK</td><td>Use selected hits as the key signal. For example, send the kick to DUCK to make room for it. Set the depth, threshold, and recovery on the FX page.</td></tr>
-            <tr><td>DRUM BUS</td><td>Send nodes to a shared parallel drum return. Choose the drive circuit and adjust the return, glue, and tone.</td></tr>
+            <tr><td>DUCK</td><td>Raise DUCK KEY on a kick and set the depth, threshold and recovery here. SCOPE selects which strips it ducks. MIX reaches all banks. GROUP reaches the key’s own group. Direct banks key each other.</td></tr>
+            <tr><td>DRUM BUS</td><td>Send PERC and SAMPLE nodes to a parallel drum return. With SCOPE set to MIX, all banks drive one circuit. GROUP runs the same settings separately for Group 1, Group 2 and Direct. Each group’s return follows its fader and mute.</td></tr>
             <tr><td>DELAY / REVERB</td><td>Control the shared returns. Individual sends stay on each node and each SYNTH path.</td></tr>
             <tr><td><a href="#high-pass">HIGH PASS</a></td><td>Roll off bass in the final stereo mix, including the returns.</td></tr>
           </tbody>

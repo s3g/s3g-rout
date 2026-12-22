@@ -1,0 +1,109 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="644" viewBox="0 0 800 644" role="img" aria-labelledby="title desc">
+  <title id="title">Sends, returns and sidechains</title>
+  <desc id="desc">Delay and Reverb are parallel shared returns fed after group gain. Drum Bus and Duck can each use MIX scope or GROUP scope. MIX uses one processor for all banks. GROUP uses separate processors for Group 1, Group 2 and Direct, with the Drum Bus return following its group gain. Duck changes the gain of unkeyed strips. Each SYNTH bank has its own Drive and Ensemble.</desc>
+  <defs>
+    <style>
+      text { font-family: Helvetica, Arial, sans-serif; fill: #202020; }
+      .section { font-size: 18px; font-weight: 700; }
+      .port, .face { font-size: 15px; font-weight: 700; }
+      .note { font-size: 14px; fill: #484848; }
+      .face, .mid { text-anchor: middle; }
+      .end { text-anchor: end; }
+      .wire, .feed, .control, .symbol { fill: none; stroke: #282828; stroke-width: 1.5; stroke-linejoin: round; }
+      .feed, .control { marker-end: url(#arrow); }
+      .control { stroke-dasharray: 5 3; }
+      .rule { stroke: #b8b8b8; stroke-width: 1; }
+      .block, .sum, .contact { stroke: #282828; stroke-width: 1.5; fill: white; }
+      .process { fill: #dedede; stroke: #282828; stroke-width: 1.5; }
+      .dot { fill: #282828; }
+    </style>
+    <marker id="arrow" viewBox="0 0 8 8" refX="8" refY="4" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M0 0L8 4L0 8Z" fill="#282828"/>
+    </marker>
+  </defs>
+  <rect width="800" height="644" fill="#fff"/>
+  <path d="M20 44H780" class="rule"/>
+  <text x="20" y="33" class="section">Shared sends and returns</text>
+  <text x="780" y="33" class="note end">One set across banks A–H</text>
+  <text x="20" y="70" class="port">STRIP SEND</text>
+  <text x="236" y="70" class="port mid">GROUP GAIN</text>
+  <text x="399" y="70" class="port mid">PROCESSOR</text>
+  <text x="554" y="70" class="port mid">RETURN</text>
+  <text x="20" y="118" class="port">DELAY</text>
+  <path d="M146 113H222" class="feed"/>
+  <path d="M222 100l28 13l-28 13Z" class="block"/>
+  <path d="M250 113H326" class="feed"/>
+  <rect x="326" y="96" width="146" height="34" class="process"/>
+  <text x="399.0" y="118" class="face">DELAY</text>
+  <text x="20" y="174" class="port">REVERB</text>
+  <path d="M146 169H222" class="feed"/>
+  <path d="M222 156l28 13l-28 13Z" class="block"/>
+  <path d="M250 169H326" class="feed"/>
+  <rect x="326" y="152" width="146" height="34" class="process"/>
+  <text x="399.0" y="174" class="face">REVERB</text>
+  <text x="20" y="230" class="port">DRUM</text>
+  <text x="20" y="249" class="note">PERC / SAMPLE</text>
+  <path d="M146 225H222" class="feed"/>
+  <path d="M222 212l28 13l-28 13Z" class="block"/>
+  <path d="M250 225H326" class="feed"/>
+  <rect x="326" y="208" width="146" height="34" class="process"/>
+  <text x="399.0" y="230" class="face">DRUM BUS</text>
+  <text x="399" y="261" class="note mid">MIX scope</text>
+  <text x="20" y="294" class="port">DUCK KEY</text>
+  <path d="M146 289H222" class="feed"/>
+  <path d="M222 276l28 13l-28 13Z" class="block"/>
+  <path d="M250 289H326" class="feed"/>
+  <rect x="326" y="272" width="146" height="34" class="process"/>
+  <text x="399.0" y="294" class="face">DUCK DETECTOR</text>
+  <text x="399" y="325" class="note mid">MIX scope</text>
+  <path d="M472 113H605V159" class="feed"/>
+  <path d="M472 169H595" class="feed"/>
+  <path d="M472 225H605V179" class="feed"/>
+  <circle cx="605" cy="169" r="10" class="sum"/>
+  <path d="M601 169h8m-4 -4v8" class="symbol"/>
+  <path d="M615 169H648" class="feed"/>
+  <text x="659" y="174" class="port">STEREO MIX</text>
+  <path d="M472 289H597" class="control"/>
+  <text x="610" y="294" class="port">Other strips’ gain</text>
+  <path d="M20 377H780" class="rule"/>
+  <text x="20" y="366" class="section">GROUP scope</text>
+  <text x="780" y="366" class="note end">Repeated for Group 1, Group 2 and Direct</text>
+  <text x="20" y="410" class="port">DRUM SEND</text>
+  <text x="20" y="430" class="note">PERC / SAMPLE</text>
+  <path d="M146 405H188" class="feed"/>
+  <rect x="188" y="388" width="144" height="34" class="process"/>
+  <text x="260.0" y="410" class="face">DRUM BUS</text>
+  <text x="401" y="395" class="note mid">Return</text>
+  <path d="M332 405H455" class="feed"/>
+  <path d="M455 392l28 13l-28 13Z" class="block"/>
+  <text x="470" y="435" class="note mid">Group gain</text>
+  <path d="M483 405H597" class="feed"/>
+  <text x="610" y="410" class="port">STEREO MIX</text>
+  <text x="20" y="476" class="port">DUCK KEY</text>
+  <path d="M146 471H188" class="feed"/>
+  <rect x="188" y="454" width="144" height="34" class="process"/>
+  <text x="260.0" y="476" class="face">DUCK DETECTOR</text>
+  <path d="M332 471H455" class="control"/>
+  <text x="469" y="476" class="port">Other strips’ gain in this group</text>
+  <path d="M20 543H780" class="rule"/>
+  <text x="20" y="532" class="section">SYNTH bank</text>
+  <text x="780" y="532" class="note end">One Drive and one Ensemble per SYNTH bank</text>
+  <text x="20" y="578" class="port">SIX PATHS</text>
+  <path d="M122 573H158" class="feed"/>
+  <rect x="158" y="556" width="102" height="34" class="process"/>
+  <text x="209.0" y="578" class="face">DRIVE</text>
+  <path d="M260 573H290" class="wire"/>
+  <circle cx="290" cy="573" r="2.8" class="dot"/>
+  <path d="M290 573H365" class="feed"/>
+  <text x="377" y="578" class="port">To bank mix · Delay, Reverb and Duck Key sends</text>
+  <path d="M290 573V612H393" class="feed"/>
+  <text x="338" y="604" class="note mid">Send</text>
+  <rect x="393" y="595" width="111" height="34" class="process"/>
+  <text x="448.5" y="617" class="face">ENSEMBLE</text>
+  <path d="M504 612H576" class="feed"/>
+  <text x="540" y="602" class="note mid">Return</text>
+  <path d="M576 599l28 13l-28 13Z" class="block"/>
+  <text x="589" y="638" class="note mid">Group gain</text>
+  <path d="M604 612H651" class="feed"/>
+  <text x="662" y="617" class="port">STEREO MIX</text>
+</svg>

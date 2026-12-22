@@ -66,11 +66,11 @@ case "$VARIANT" in
                  "$APP_DIR/src/com/s3g/midixy/GestureActivity.java")
         APK_NAME=s3g-rout-thor.apk
         INCLUDE_ROUT_ICON=true
-        VERSION_CODE=49
+        VERSION_CODE=78
         VERSION_NAME=0.49
         if [[ "$VARIANT" == thor ]]; then
-            VERSION_CODE=72
-            VERSION_NAME=0.49-test.63
+            VERSION_CODE=77
+            VERSION_NAME=0.49-test.68
         fi
         ;;
     nout)
@@ -278,8 +278,9 @@ if [[ "$VARIANT" == thor-release ]]; then
     signing=(--ks "$KEYSTORE" --ks-key-alias "${ROUT_RELEASE_KEY_ALIAS:-rout-release}"
              --ks-pass env:ROUT_RELEASE_KEY_PASSWORD --key-pass env:ROUT_RELEASE_KEY_PASSWORD)
 else
-    KEYSTORE="$APP_DIR/.debug/debug.keystore"
+    KEYSTORE="${ROUT_DEBUG_KEYSTORE:-$APP_DIR/.debug/debug.keystore}"
     if [[ ! -f "$KEYSTORE" ]]; then
+        if [[ -n "${ROUT_DEBUG_KEYSTORE:-}" ]]; then print -u2 "Configured debug keystore not found"; exit 1; fi
         mkdir -p "$APP_DIR/.debug"
         keytool -genkeypair -v \
             -keystore "$KEYSTORE" \
@@ -298,5 +299,14 @@ fi
     --out "$STAGING/$APK_NAME" "$STAGING/aligned.apk"
 
 "$BUILD_TOOLS/apksigner" verify --verbose "$STAGING/$APK_NAME"
+if [[ "$VARIANT" == thor-release ]]; then
+    # Signing identity of the distributed ROUT 0.48 APK.
+    certificate=$("$BUILD_TOOLS/apksigner" verify --print-certs "$STAGING/$APK_NAME")
+    if ! grep -Fxq 'Signer #1 certificate SHA-256 digest: 999262dab9767394cbea5f489edbc711e1d4018ec7a45238732e95b099384adb' <<< "$certificate"; then
+        print -u2 "Signing certificate does not match the published ROUT Thor APK."
+        exit 1
+    fi
+fi
+"$BUILD_TOOLS/zipalign" -c -p 4 "$STAGING/$APK_NAME"
 mv "$STAGING/$APK_NAME" "$BUILD_DIR/$APK_NAME"
 print "Built $BUILD_DIR/$APK_NAME"

@@ -81,4 +81,4 @@ the app version. Include its SHA-256 checksum and the two USB helpers.
 
 Use the same signed APK for GitHub and itch.io. Android checks the signing
 certificate when updating an installed app. Save a `.routproject` backup
-before replacing a local debug build with the release APK.
+before replacing a local debug build with the release APK. Verify the backup before uninstalling a test build. Test-to-test updates use the same local signing key. Set `ROUT_DEBUG_KEYSTORE` to reuse that key from another checkout. Public-to-public updates use the release key. The build verifies its fingerprint against the published Thor 0.48 APK.

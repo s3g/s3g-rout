@@ -1,0 +1,101 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="454" viewBox="0 0 800 454" role="img" aria-labelledby="title desc">
+  <title id="title">Mixer, bank assignment and output</title>
+  <desc id="desc">Six node or path strips feed their bank mixer. Each bank selects Direct, Group 1 or Group 2. The two groups have separate levels and mutes and feed the optional crossfader. Direct bypasses both groups. The dry mix and effects returns sum before High Pass and Main. WAV recording takes the signal before Device Trim.</desc>
+  <defs>
+    <style>
+      text { font-family: Helvetica, Arial, sans-serif; fill: #202020; }
+      .section { font-size: 18px; font-weight: 700; }
+      .port, .face { font-size: 15px; font-weight: 700; }
+      .note { font-size: 14px; fill: #484848; }
+      .face, .mid { text-anchor: middle; }
+      .end { text-anchor: end; }
+      .wire, .feed, .control, .symbol { fill: none; stroke: #282828; stroke-width: 1.5; stroke-linejoin: round; }
+      .feed, .control { marker-end: url(#arrow); }
+      .control { stroke-dasharray: 5 3; }
+      .rule { stroke: #b8b8b8; stroke-width: 1; }
+      .block, .sum, .contact { stroke: #282828; stroke-width: 1.5; fill: white; }
+      .process { fill: #dedede; stroke: #282828; stroke-width: 1.5; }
+      .dot { fill: #282828; }
+    </style>
+    <marker id="arrow" viewBox="0 0 8 8" refX="8" refY="4" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M0 0L8 4L0 8Z" fill="#282828"/>
+    </marker>
+  </defs>
+  <rect width="800" height="454" fill="#fff"/>
+  <path d="M20 44H780" class="rule"/>
+  <text x="20" y="33" class="section">Bank mixer</text>
+  <text x="780" y="33" class="note end">One mixer per audio bank · A–H</text>
+  <text x="20" y="86" class="port">NODE / PATH</text>
+  <text x="20" y="106" class="note">Six strips</text>
+  <path d="M127 82H154" class="feed"/>
+  <rect x="154" y="65" width="130" height="34" class="block"/>
+  <text x="219.0" y="87" class="face">STRIP MIX</text>
+  <text x="219" y="119" class="note mid">EQ · pan · level</text>
+  <text x="219" y="137" class="note mid">Mute · solo</text>
+  <path d="M284 82H341" class="feed"/>
+  <path d="M351 54V72" class="feed"/>
+  <text x="339" y="60" class="note end">Other strips</text>
+  <circle cx="351" cy="82" r="10" class="sum"/>
+  <path d="M347 82h8m-4 -4v8" class="symbol"/>
+  <path d="M361 82H408" class="feed"/>
+  <rect x="408" y="65" width="128" height="34" class="block"/>
+  <text x="472.0" y="87" class="face">BANK MIX</text>
+  <text x="472" y="119" class="note mid">Level · mute</text>
+  <path d="M536 82H622" class="feed"/>
+  <text x="635" y="87" class="port">BANK OUT</text>
+  <path d="M20 187H780" class="rule"/>
+  <text x="20" y="176" class="section">Bank assignment</text>
+  <text x="780" y="176" class="note end">Choose one route for each bank</text>
+  <text x="20" y="284" class="port">BANK OUT</text>
+  <path d="M109 279H167" class="wire"/>
+  <circle cx="167" cy="279" r="2.8" class="dot"/>
+  <path d="M167 279L205 262" class="wire"/>
+  <circle cx="208" cy="215" r="3.6" class="contact"/>
+  <circle cx="208" cy="260" r="3.6" class="contact"/>
+  <circle cx="208" cy="305" r="3.6" class="contact"/>
+  <text x="178" y="331" class="note mid">Assign</text>
+  <path d="M212 215H660V252" class="feed"/>
+  <text x="329" y="207" class="port mid">DIRECT</text>
+  <rect x="263" y="243" width="149" height="34" class="block"/>
+  <text x="337.5" y="265" class="face">GROUP 1</text>
+  <rect x="263" y="288" width="149" height="34" class="block"/>
+  <text x="337.5" y="310" class="face">GROUP 2</text>
+  <path d="M212 260H263" class="feed"/>
+  <path d="M212 305H263" class="feed"/>
+  <text x="340" y="344" class="note mid">Each has level and mute</text>
+  <rect x="480" y="244" width="139" height="77" class="block"/>
+  <text x="549.5" y="270" class="face">CROSSFADER</text>
+  <path d="M503 292H596" class="symbol"/>
+  <rect x="547" y="285" width="5" height="14" fill="#282828"/>
+  <path d="M412 260H480" class="feed"/>
+  <path d="M412 305H480" class="feed"/>
+  <path d="M619 281H660V272" class="feed"/>
+  <circle cx="660" cy="262" r="10" class="sum"/>
+  <path d="M656 262h8m-4 -4v8" class="symbol"/>
+  <path d="M670 262H697" class="feed"/>
+  <text x="707" y="267" class="port">DRY MIX</text>
+  <path d="M20 380H780" class="rule"/>
+  <text x="20" y="369" class="section">Output</text>
+  <text x="780" y="369" class="note end">All audio banks</text>
+  <text x="20" y="405" class="port">DRY MIX</text>
+  <text x="20" y="438" class="port">FX RETURNS</text>
+  <path d="M130 400H165V406" class="feed"/>
+  <path d="M130 433H165V426" class="feed"/>
+  <circle cx="165" cy="416" r="10" class="sum"/>
+  <path d="M161 416h8m-4 -4v8" class="symbol"/>
+  <path d="M175 416H211" class="feed"/>
+  <rect x="211" y="399" width="112" height="34" class="process"/>
+  <text x="267.0" y="421" class="face">HIGH PASS</text>
+  <path d="M323 416H360" class="feed"/>
+  <rect x="360" y="399" width="97" height="34" class="block"/>
+  <text x="408.5" y="421" class="face">MAIN</text>
+  <path d="M457 416H486" class="wire"/>
+  <circle cx="486" cy="416" r="2.8" class="dot"/>
+  <path d="M486 416V394H658" class="feed"/>
+  <text x="668" y="399" class="port">WAV RECORD</text>
+  <path d="M486 416V431H518" class="feed"/>
+  <rect x="518" y="414" width="124" height="34" class="block"/>
+  <text x="580.0" y="436" class="face">DEVICE TRIM</text>
+  <path d="M642 431H658" class="feed"/>
+  <text x="668" y="436" class="port">PLAYBACK</text>
+</svg>

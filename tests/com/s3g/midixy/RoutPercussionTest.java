@@ -204,7 +204,7 @@ final class RoutPercussionTest {
         check(restored.takes[0].recordedBpm == 156, "capture tempo survives a tempo change and save");
         check(roundTrip(snapshot(perc)).bank(1) == null, "single-bank percussion scene loads");
 
-        perc.clearRecordedLoops();
+        perc.clearRecordedLoops(300);
         perc.setPercussion(false, 300);
         banks[5] = snapshot(perc);
         saved = roundTrip(GestureScenes.Scene.withBanks(banks, 0));
@@ -388,7 +388,7 @@ final class RoutPercussionTest {
                 && captured.path.get(0).x == first.x && captured.path.get(0).y == first.y
                 && captured.path.get(0).z == first.z, "a short key keeps its release time and onset contact");
 
-        engine.clear(captured);
+        engine.clear(captured, 500);
         for (int i = 0; i < keys.length; i++) {
             GestureEngine.Lane lane = engine.begin(engine.lanes[i], i, true, 500, lowX, lowY, .5f);
             engine.end(lane, 900, true);
@@ -615,7 +615,7 @@ final class RoutPercussionTest {
                 "timed keys require a SYNTH destination");
 
         RoutClipboard.Bank bank = new RoutClipboard.Bank("A", snapshot(from));
-        from.clear(drawn);
+        from.clear(drawn, 1000);
         from.synth.setBankLevel(27);
         check(bank.state.takes[0] != null && bank.state.takes[1].keys != null
                 && bank.state.synth.bankLevel == 100,
@@ -1214,6 +1214,16 @@ final class RoutPercussionTest {
             check(dry[0] > .001 && dry[1] > .001, "both synth paths sound before ducking");
             near(ducked[0] / dry[0], 1, .001, "keyed synth path stays at full level");
             check(ducked[1] < dry[1] * .4, "second path in the same synth bank is ducked, drive=" + drive);
+            for (int targetBank : new int[] {1, 4, 7}) {
+                boolean sameGroup = targetBank == 1;
+                double[] together = synthDuckEnergy(drive, 100, targetBank, false);
+                double[] grouped = synthDuckEnergy(drive, 100, targetBank, true);
+                double[] unkeyed = synthDuckEnergy(drive, 0, targetBank, true);
+                near(together[0] / unkeyed[0], 1, .001, "key stays audible across banks");
+                check(together[1] < unkeyed[1] * .4, "MIX keys all banks");
+                near(grouped[1] / (sameGroup ? together[1] : unkeyed[1]), 1, .001,
+                        "GROUP isolates synth path with drive=" + drive + " bank=" + targetBank);
+            }
         }
 
         java.util.concurrent.atomic.AtomicIntegerArray notes =
@@ -1236,6 +1246,10 @@ final class RoutPercussionTest {
     }
 
     private static double[] synthDuckEnergy(boolean drive, int key) {
+        return synthDuckEnergy(drive, key, 0, false);
+    }
+
+    private static double[] synthDuckEnergy(boolean drive, int key, int targetBank, boolean grouped) {
         int rate = 48_000, frames = RoutPercussionMix.BLOCK;
         RoutSynth synth = new RoutSynth();
         java.util.concurrent.atomic.AtomicIntegerArray notes =
@@ -1245,24 +1259,30 @@ final class RoutPercussionTest {
         java.util.concurrent.atomic.AtomicReferenceArray<RoutSynthBankFx.Settings> fx =
                 new java.util.concurrent.atomic.AtomicReferenceArray<>(GestureEngine.MIDI_BANKS);
         fx.set(0, RoutSynthBankFx.Settings.DEFAULT.edit(RoutSynthBankFx.Control.DRIVE_BLEND, drive ? 100 : 0));
-        // Separate stereo channels let us measure the key and target in the same bank after Drive.
+        fx.set(targetBank, fx.get(0));
+        // Hard pan the two paths to measure the protected key and duckable target independently.
         for (int path = 0; path < 2; path++) {
             synth.setMix(path, RoutSynth.Mix.PAN, path == 0 ? -100 : 100);
             synth.setDuckKey(path, path == 0 ? key : 0);
-            routes.set(path, synth.routes[path]);
-            notes.set(path, RoutSynthVoices.target(0, 64 + path, 110, .7f));
+            int slot = (path == 0 ? 0 : targetBank * GestureEngine.LANES) + path;
+            routes.set(slot, synth.routes[path]);
+            notes.set(slot, RoutSynthVoices.target(0, 64 + path, 110, .7f));
         }
         RoutSynthVoices voices = new RoutSynthVoices(rate, notes, routes, null, null, fx);
+        RoutBankGroups groups = RoutBankGroups.DIRECT.split().assign(7, 0);
+        voices.groupRamp = new RoutBankGroups.Ramp(rate);
         RoutPercussionMix mix = new RoutPercussionMix(rate);
         RoutPercussionMix.Bus duck = RoutPercussionMix.Bus.DUCK;
-        mix.configure(RoutPercussionMix.Settings.DEFAULT.edit(duck, 0, 100).edit(duck, 1, -60), 120);
+        mix.configure(RoutPercussionMix.Settings.DEFAULT.edit(duck, 0, 100).edit(duck, 1, -60)
+                .edit(duck, RoutPercussionMix.SCOPE, grouped ? 1 : 0), 120);
         double[] energy = new double[2];
         float[] audio = new float[frames * 2];
         for (int block = 0; block < 100; block++) {
             java.util.Arrays.fill(audio, 0f);
+            voices.groupRamp.begin(groups, frames);
             boolean wet = voices.prepare();
             if (key > 0) check(wet, "a synth key alone activates the shared effects mixer");
-            if (wet) mix.begin(frames);
+            if (wet) mix.begin(frames, voices.groupRamp);
             voices.mix(audio, 0, frames, wet ? mix : null);
             if (wet) mix.render(audio, 0, frames);
             if (block >= 70) for (int i = 0; i < audio.length; i++) energy[i % 2] += audio[i] * audio[i];

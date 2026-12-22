@@ -400,15 +400,13 @@ final class RoutSynthVoices {
             }
         }
         float gain = groupRamp == null ? 1f : groupRamp.at(voice.bank, frame - start);
-        left *= gain;
-        right *= gain;
-        if (meters != null) meters.add(voice.bank, frame, left, right);
+        if (meters != null) meters.add(voice.bank, frame, left * gain, right * gain);
         if (effects == null) {
-            stereo[2 * frame] += left;
-            stereo[2 * frame + 1] += right;
+            stereo[2 * frame] += left * gain;
+            stereo[2 * frame + 1] += right * gain;
         } else {
             voice.route.smoothSends(voice.sends, mixSlew);
-            effects.add(frame - start, left, right, voice.sends);
+            effects.add(voice.bank, frame - start, left, right, voice.sends);
         }
     }
 

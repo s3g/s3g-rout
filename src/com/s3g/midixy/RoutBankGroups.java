@@ -89,41 +89,74 @@ final class RoutBankGroups {
         return state;
     }
 
-    /** One shared gain per bank and sample, including when a render block splits on a strike. */
+    /** Five-ms ramps for bank meters/dry mix, group returns, and live changes of membership. */
     static final class Ramp {
+        static final int DOMAINS = 3; // Direct, Group 1, Group 2
+        private static final int MEMBERS = BANKS + 2;
+        private static final int CHANNELS = MEMBERS + BANKS * DOMAINS;
         private final int length;
-        private final float[] current = new float[BANKS], target = new float[BANKS], delta = new float[BANKS];
-        private final int[] remaining = new int[BANKS];
-        private final float[][] block = new float[BANKS][RoutPercussionMix.BLOCK];
-        private final boolean[] moving = new boolean[BANKS];
+        private final float[] current = new float[CHANNELS], target = new float[CHANNELS], delta = new float[CHANNELS];
+        private final int[] remaining = new int[CHANNELS];
+        private final float[][] block = new float[CHANNELS][RoutPercussionMix.BLOCK];
+        private final boolean[] moving = new boolean[CHANNELS];
+        private final boolean[] reassigning = new boolean[BANKS];
         private RoutBankGroups previous;
 
         Ramp(int rate) {
             length = Math.max(1, rate / 200);
-            Arrays.fill(current, 1f);
-            Arrays.fill(target, 1f);
+            Arrays.fill(current, 0, MEMBERS, 1f);
+            Arrays.fill(target, 0, MEMBERS, 1f);
+        }
+
+        private void aim(int channel, float gain) {
+            if (target[channel] == gain) return;
+            target[channel] = gain;
+            remaining[channel] = length;
+            delta[channel] = (gain - current[channel]) / length;
+        }
+
+        private void membership(RoutBankGroups scene, int bank) {
+            int assigned = scene.group(bank);
+            for (int group = 0; group < DOMAINS; group++) {
+                int ch = MEMBERS + DOMAINS * bank + group;
+                float weight = group == assigned ? 1f : 0f;
+                if (previous == null) current[ch] = target[ch] = weight;
+                else aim(ch, weight);
+            }
         }
 
         void begin(RoutBankGroups scene, int size) {
-            for (int bank = 0; bank < BANKS; bank++) {
-                if (scene != previous && scene.gain(bank) != target[bank]) {
-                    target[bank] = scene.gain(bank);
-                    remaining[bank] = length;
-                    delta[bank] = (target[bank] - current[bank]) / length;
+            if (scene != previous) {
+                for (int bank = 0; bank < BANKS; bank++) {
+                    aim(bank, scene.gain(bank));
+                    if (previous == null || previous.group(bank) != scene.group(bank)) membership(scene, bank);
                 }
-                moving[bank] = remaining[bank] > 0;
-                if (!moving[bank]) continue;
+                aim(BANKS, scene.leftGain);
+                aim(BANKS + 1, scene.rightGain);
+                previous = scene;
+            }
+            for (int ch = 0; ch < CHANNELS; ch++) {
+                moving[ch] = remaining[ch] > 0;
+                if (!moving[ch]) continue;
                 for (int i = 0; i < size; i++) {
-                    if (remaining[bank] > 0)
-                        current[bank] = --remaining[bank] == 0 ? target[bank] : current[bank] + delta[bank];
-                    block[bank][i] = current[bank];
+                    if (remaining[ch] > 0)
+                        current[ch] = --remaining[ch] == 0 ? target[ch] : current[ch] + delta[ch];
+                    block[ch][i] = current[ch];
                 }
             }
-            previous = scene;
+            for (int bank = 0; bank < BANKS; bank++) {
+                int ch = MEMBERS + bank * DOMAINS;
+                reassigning[bank] = moving[ch] || moving[ch + 1] || moving[ch + 2];
+            }
         }
 
-        float at(int bank, int offset) {
-            return bank < 0 ? 1f : moving[bank] ? block[bank][offset] : current[bank];
+        private float value(int ch, int offset) { return moving[ch] ? block[ch][offset] : current[ch]; }
+        float at(int bank, int offset) { return bank < 0 ? 1f : value(bank, offset); }
+        float groupGain(int group, int offset) { return group == 0 ? 1f : value(BANKS + group - 1, offset); }
+        int group(int bank) { return bank < 0 ? 0 : previous.group(bank); }
+        boolean reassigning(int bank) { return bank >= 0 && reassigning[bank]; }
+        float membershipGain(int bank, int group, int offset) {
+            return value(MEMBERS + DOMAINS * bank + group, offset);
         }
     }
 }

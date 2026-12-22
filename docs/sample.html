@@ -32,6 +32,21 @@
         <p class="lead">Choose <strong>BANK → SAMPLE</strong> to play WAVs through the six strike zones.
         SAMPLE uses lilac strike zones and ring marks. Draw paths through the zones to trigger samples.
         Each node has its own sample engine and settings.</p>
+        <div class="screen-pair">
+        <figure class="screen">
+          <a class="figure-link" href="images/sample-field.webp">
+            <img src="images/sample-field.webp" width="1920" height="1080" alt="Upper SAMPLE field with paths P1–P3 crossing six lilac strike zones labeled N1–N6." loading="lazy" decoding="async">
+          </a>
+          <figcaption>Each numbered zone plays its node’s sound when a path enters it.</figcaption>
+        </figure>
+        <figure class="screen">
+          <a class="figure-link" href="images/sample-sound.webp">
+            <img src="images/sample-sound.webp" width="1240" height="1080" alt="Lower SAMPLE panel with N1 selected in Bank A, three playing paths, and the Edit N1 and Browse Sounds buttons." loading="lazy" decoding="async">
+          </a>
+          <figcaption>Choose N1–N6 on the lower screen, then tap <strong>BROWSE SOUNDS</strong> to load a WAV or <strong>EDIT</strong> to shape it.</figcaption>
+        </figure>
+        </div>
+
         <h2 id="load">Load and play a WAV</h2>
         <ol>
           <li>Choose a node, open <strong>BROWSE SOUNDS</strong>, and select an engine.</li>
@@ -44,6 +59,13 @@
         </ol>
         <p>In the WAV chooser, use <strong>CHOOSE FOLDER</strong> to browse a folder on the Thor
         or <strong>SAMPLES</strong> to browse WAVs sent through <a href="projects.html#web-transfer">Web Transfer</a>.</p>
+
+        <figure class="screen">
+          <a class="figure-link" href="images/sample-browser.webp">
+            <img src="images/sample-browser.webp" width="1920" height="1080" alt="SAMPLE browser for A:N1 with Oneshot selected, Studio Break.wav loaded as the Bank WAV, and separate Load Node WAV and Load Bank WAV buttons." loading="lazy" decoding="async">
+          </a>
+          <figcaption><strong>LOAD BANK WAV</strong> shares a file across the bank. To give just the selected node a different sound, use <strong>LOAD NODE WAV</strong>.</figcaption>
+        </figure>
 
         <h2 id="engines">Engines</h2>
         <div class="table-scroll"><table>
@@ -64,6 +86,19 @@
         <p><strong>L1/R1</strong> changes tabs. Use the D-pad to select a field, then press
         <strong>SELECT</strong> to adjust it or open its choices. <strong>X</strong> auditions,
         <strong>Y</strong> resets the selected field, and <strong>B</strong> closes the editor.</p>
+
+        <figure class="screen">
+          <a class="figure-link" href="images/sample-engine.png">
+            <img src="images/sample-engine.png" width="1920" height="1080" alt="Oneshot waveform with a highlighted playback region and a loop handle inside it." loading="lazy" decoding="async">
+          </a>
+          <figcaption>In <strong>ONESHOT → ENGINE</strong>, drag START and END to trim the hit. In Loop mode, the lower handle sets where each repeat begins.</figcaption>
+        </figure>
+        <figure class="screen">
+          <a class="figure-link" href="images/sample-slice-edit.png">
+            <img src="images/sample-slice-edit.png" width="1920" height="1080" alt="Slicer waveform with slice 5 of 16 highlighted and the Audition, Assign and Apply buttons below." loading="lazy" decoding="async">
+          </a>
+          <figcaption>In <strong>SLICER → ENGINE → SLICE EDIT</strong>, select a marker and tap <strong>AUDITION</strong> to hear that chop. <strong>ASSIGN</strong> places chops on nodes. <strong>APPLY</strong> keeps edits to the map.</figcaption>
+        </figure>
 
         <h2 id="sample-playback">Playback controls</h2>
         <table>
@@ -108,11 +143,19 @@
         and BURST WEIGHT at 50%, the burst runs on 40% of crossings. Set a weight to 0% to bypass
         its effect or to 100% so it always passes the local check. The zone always sounds a first hit.</p>
 
+        <figure class="screen">
+          <a class="figure-link" href="images/sample-brush.webp">
+            <img src="images/sample-brush.webp" width="1920" height="1080" alt="Slicer Brush page with four hits, a 1/32 division, and both FX Chance and Burst Weight at 100 percent." loading="lazy" decoding="async">
+          </a>
+          <figcaption>With the settings shown, every crossing starts a four-hit burst at 1/32-note spacing. Change <strong>BURST WEIGHT</strong> to hear it on only some crossings.</figcaption>
+        </figure>
+
         <h2 id="mix-and-timing">Mix and time a sample bank</h2>
         <p>Open <strong>SOUND → MOVE CELLS</strong> to reposition the strike zones. Tap <strong>BPM</strong>
         to set the tempo, grid and playback rate. Use <strong>MIX</strong> for node levels and pans,
         <strong>EQ</strong> to shape each node, and <strong>SENDS</strong> to feed the effects.
         <a href="perc.html#cells-and-timing">Cells and timing</a> · <a href="perc.html#mix-and-fx">Mix and effects</a></p>
+        <p>Follow a node from its mixer strip through bank mute, group level and the crossfader in the <a href="interface.html#mixer-and-crossfader">mixer and crossfader diagram</a>.</p>
         <p>You can adjust BPM while samples play. Active voices continue, hits
         already queued keep their scheduled time, and new crossings use the updated tempo.</p>
         <p>Tap <strong>CONTROL CLIP</strong> beside <strong>BACK</strong> in the node editor or on

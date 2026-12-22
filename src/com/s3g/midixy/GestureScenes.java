@@ -21,6 +21,7 @@ final class GestureScenes {
     private static final int MAX_SAMPLES = GestureEngine.MAX_CAPTURE_MS / 8 + 2;
 
     private static final int BANK_GROUP_VERSION = 42, GROUP_MUTE_VERSION = 43, SYNTH_DUCK_VERSION = 44;
+    private static final int FX_SCOPE_VERSION = 45;
 
     static final class Scene {
         final RoutBankGroups groups;
@@ -269,7 +270,9 @@ final class GestureScenes {
         else if (percussion) version = FULL_DRUM_VERSION;
         else version = banks.length == 1 ? SINGLE_BANK_VERSION : MULTI_BANK_VERSION;
 
-        if (synthDuck) version = SYNTH_DUCK_VERSION;
+        if (scene.effects.grouped(RoutPercussionMix.Bus.DUCK) || scene.effects.grouped(RoutPercussionMix.Bus.DRUM))
+            version = FX_SCOPE_VERSION;
+        else if (synthDuck) version = SYNTH_DUCK_VERSION;
         else if (scene.groups.muteMask != 0) version = GROUP_MUTE_VERSION;
         else if (!scene.groups.same(RoutBankGroups.DIRECT)) version = BANK_GROUP_VERSION;
         out.writeInt(version);
@@ -278,7 +281,7 @@ final class GestureScenes {
             out.writeByte(scene.activeBank);
             out.writeShort(scene.bpm);
             out.writeByte(scene.master);
-            scene.effects.write(out);
+            scene.effects.write(out, version >= FX_SCOPE_VERSION);
         } else if (version == MULTI_BANK_VERSION) {
             out.writeByte(scene.activeBank);
         }
@@ -357,7 +360,7 @@ final class GestureScenes {
     static Scene read(DataInputStream in, RoutSliceSample.Store store) throws IOException {
         if (in.readInt() != MAGIC) throw new IOException("Unsupported scene format");
         int version = in.readInt();
-        if (version < 1 || version > SYNTH_DUCK_VERSION) {
+        if (version < 1 || version > FX_SCOPE_VERSION) {
             throw new IOException("Unsupported scene format");
         }
         Scene result;
@@ -368,7 +371,7 @@ final class GestureScenes {
             int bpm = version >= PERCUSSION_VERSION ? readBpm(in) : RoutPercussion.DEFAULT_BPM;
             int master = version >= PERCUSSION_VERSION ? bounded(in.readUnsignedByte(), 0, 100) : 100;
             RoutPercussionMix.Settings effects = version >= EFFECTS_VERSION
-                    ? RoutPercussionMix.Settings.read(in, version < MIXER_VERSION) : RoutPercussionMix.Settings.DEFAULT;
+                    ? RoutPercussionMix.Settings.read(in, version < MIXER_VERSION, version >= FX_SCOPE_VERSION) : RoutPercussionMix.Settings.DEFAULT;
             Scene[] banks = new Scene[count];
             int[] oldTempos = new int[count];
             int bankVersion = version >= LEGACY_PERCUSSION ? version : SINGLE_BANK_VERSION;

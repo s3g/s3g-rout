@@ -72,9 +72,9 @@
         Switch to <strong>PRESSURE</strong> to see contact size as height.</p>
         <figure class="screen">
           <a class="figure-link" href="images/rings.webp">
-            <img src="images/rings.webp" width="1920" height="1080" alt="Six concentric Rings playheads with colored markers labeled P1 through P6." loading="lazy" decoding="async">
+            <img src="images/rings.webp" width="1920" height="1080" alt="Six Rings playheads between the G1 and G2 loop controls. Both groups show NO PLAYING PATHS." loading="lazy" decoding="async">
           </a>
-          <figcaption>Rings shows all six playheads around their loops.</figcaption>
+          <figcaption>Both groups have banks assigned. Start a path in either group to enable its IN button.</figcaption>
         </figure>
         <figure class="screen">
           <a class="figure-link" href="images/space-six-lanes.webp">
@@ -155,13 +155,55 @@
         <p><strong>RANDOM</strong> randomizes the controls on the open sound-editor page. The other
         envelope and engine pages keep their settings. For engines with several pages, RANDOM applies
         to the visible page. One UNDO restores the previous settings.</p>
+        <h2 id="audio-signal-flow">Audio signal flow</h2>
+        <h3 id="mixer-and-crossfader">Mixer and crossfader</h3>
+        <p>Use <strong>MIX</strong> to balance the six nodes in a PERC or SAMPLE bank, or the six paths in a SYNTH bank.
+        Then open <strong>BANK → MIX ALL</strong> to set the level of the whole bank and choose its route.</p>
+        <figure class="diagram">
+          <a class="figure-link" href="assets/diagrams/audio-signal-flow.svg">
+            <img src="assets/diagrams/audio-signal-flow.svg" width="800" height="454" alt="Six strips feed each bank. Its output selects Direct, Group 1 or Group 2. Both groups feed the crossfader. The dry mix and FX returns join before High Pass and Main. WAV recording branches off before Device Trim." loading="lazy" decoding="async">
+          </a>
+          <figcaption>The selector shows one bank assigned to Group 1. Direct bypasses the crossfader. With XFADE off, the two group faders work independently. A circled plus marks where signals sum.</figcaption>
+        </figure>
+        <p><strong>Mute and solo.</strong> Mute silences one strip. Solo lets you hear the soloed strips in that bank while other banks play.
+        Bank mute silences the bank’s dry sound and effect feeds. Group mute silences its member banks together and preserves their individual levels and mute settings.</p>
+
+        <h3 id="sends-and-returns">Sends and returns</h3>
+        <p>A <strong>SENDS</strong> knob belongs to one node or path in the selected bank. On <strong>FX</strong>, the scope depends on the effect.
+        Delay and Reverb are shared across all banks. Duck and Drum Bus each have a <strong>SCOPE</strong> setting. Each SYNTH bank has its own Drive and Ensemble.</p>
+        <figure class="diagram">
+          <a class="figure-link" href="assets/diagrams/audio-sends-returns.svg">
+            <img src="assets/diagrams/audio-sends-returns.svg" width="800" height="644" alt="Delay and Reverb receive sends after group gain. With MIX scope, Duck and Drum Bus do the same. With GROUP scope, each group has its own duck detector and Drum Bus before its fader. Direct banks share their own processing. Each SYNTH bank has a separate Drive and Ensemble." loading="lazy" decoding="async">
+          </a>
+          <figcaption>Solid arrows carry audio. Dashed arrows show which strips the Duck detector turns down. A triangle marks group gain, including level, mute and crossfader. Direct banks pass through at unity.</figcaption>
+        </figure>
+        <p><strong>Try it with two groups.</strong> Put Bank A in Group 1 and Bank E in Group 2. Raise REVERB on one strip in each bank.
+        Turning up Bank A’s strip send adds more of that strip to the reverb. Changing <strong>FX → REVERB → RETURN</strong> changes the reverb level you hear from both banks.
+        Fade toward Group 2 and Bank A feeds less new sound into the reverb. Its existing tail can still ring out.</p>
+        <p><strong>Inside a SYNTH bank.</strong> All six paths feed that bank’s DRIVE. Each path has its own ENSEMBLE send, and the six paths share one Ensemble return.
+        Changing its RETURN affects only that bank. The return follows the bank’s group mute and crossfader.</p>
+        <p><strong>FX → DUCK → SCOPE.</strong> Choose <strong>MIX</strong> to let a kick in Group 1 duck a synth in Group 2.
+        Choose <strong>GROUP</strong> to let the kick duck only the other strips in Group 1. The key strip keeps its level.
+        With GROUP, each detector listens before the group fader, so the amount of ducking stays consistent as you crossfade.
+        Set <strong>ROUTE</strong> to <strong>DRY</strong> for dry sound or <strong>DRY + SENDS</strong> to include the strips’ Drum, Delay and Reverb feeds.</p>
+        <p><strong>FX → DRUM BUS → SCOPE.</strong> Choose <strong>MIX</strong> for one return fed by all PERC and SAMPLE banks.
+        Choose <strong>GROUP</strong> to drive and compress each group’s drum sends separately. The same circuit settings apply to all groups.
+        Each group’s level, mute and crossfader control its processed return along with its dry sound.</p>
+        <p>The two scopes are independent and saved with the scene. Both default to MIX. For an effect set to GROUP, all Direct banks share a third detector or drum return.</p>
+        <p><strong>Output.</strong> HIGH PASS filters the dry sound and returns together. MAIN sets playback and WAV recording level. DEVICE TRIM adjusts jack playback independently of the recording level.</p>
+
+        <h3 id="group-loops">Loop playing paths in Rings</h3>
+        <p><strong>UNASSIGNED</strong> means the group has no banks. Assign banks under <strong>BANK → MIX ALL → GROUPS</strong>, or choose <strong>SPLIT 4+4</strong>. Banks set to Direct keep playing independently. <strong>NO PLAYING PATHS</strong> means a bank is assigned but its paths are stopped. Start a path to enable <strong>IN</strong>. If you pause or clear the last playing path during a group loop, the remaining paused paths resume at the same loop position.</p>
+        <p>Assign banks in <strong>BANK → MIX ALL → GROUPS</strong>, start the paths you want to hear, then open <strong>RINGS</strong>. Use the left column for <strong>G1</strong> and the right column for <strong>G2</strong>. Each column controls all banks assigned to its group. Scrub the six rings in the center. Direct banks play freely.</p>
+        <p>Tap <strong>IN</strong> to mark the current position of each playing path. Tap <strong>OUT</strong> to mark the end and immediately loop that passage. The paths keep their relative timing, speeds and directions. Paused paths stay paused. Tap <strong>EXIT</strong> to continue from the current positions. <strong>RESTART</strong> plays the captured loop again from its In marks.</p>
+        <p><strong>½</strong> shortens the captured loop and <strong>×2</strong> lengthens it up to its original duration. The readout shows the fraction and duration in milliseconds. <strong>REWIND</strong> returns the group’s paths to their beginnings, or to their In marks during a loop. The DJ44 and Rings control the same loop. Loop marks are temporary performance controls.</p>
         <h2 id="bank-mix">Mix across banks</h2>
-        <p>In PERC and SYNTH, <strong>EQ</strong> shapes each strip before its effect sends. It
+        <p>In PERC, SAMPLE and SYNTH, <strong>EQ</strong> shapes each strip before its effect sends. It
         provides a 180 Hz low shelf, a sweepable mid bell, and a 4.5 kHz high shelf, each with up
         to 12 dB of boost or cut. <strong>MID FREQ</strong> ranges from 160 Hz to 8 kHz and defaults
         to 1 kHz. Scenes save each strip’s EQ settings.</p>
         <p>On the lower screen, open <strong>BANK → MIX ALL</strong>. The upper screen shows all eight
-        banks. PERC and SYNTH strips have a stereo peak meter, a bank fader, and a mute. The fader is
+        banks. PERC, SAMPLE and SYNTH strips have a stereo peak meter, a bank fader, and a mute. The fader is
         the same control as <strong>BANK</strong> in the instrument’s <strong>MIX</strong> and
         <strong>OUTPUT</strong> panels.</p>
         <p>The meters read each bank after its fader and any SYNTH bank effects, ahead of the shared
@@ -185,9 +227,9 @@
         <strong>DEVICE TRIM</strong>. <strong>HEADPHONES</strong> starts at 0 dB and
         <strong>LINE OUT</strong> starts at +12 dB. ROUT remembers each preset’s trim and returns
         to Headphones when a wired jack reconnects. Trim applies to jack playback before the output
-        limiter. MASTER controls the full mix and the WAV recording level.</p>
+        limiter. MAIN controls the full mix and the WAV recording level.</p>
 
-        <p><strong>SETUP → OUTPUT</strong> and <strong>FX → OUTPUT</strong> open the same panel. Audio contains Bank Level, Master, Jack Mode, Buffer, Restart Audio and Device Trim. For banks with an internal/MIDI destination, open Bank Routing to select it.</p>
+        <p><strong>SETUP → OUTPUT</strong> and <strong>FX → OUTPUT</strong> open the same panel. Audio contains Bank Level, Main, Jack Mode, Buffer, Restart Audio and Device Trim. For banks with an internal/MIDI destination, open Bank Routing to select it.</p>
         <p>The audio status shows whether the shared audio stream is live and its sample
         rate. If the stream stops, use <strong>RESTART AUDIO</strong> to reopen it. Paths keep their
         transport state. Restarting clears voice and effect tails and ends any active WAV capture.</p>
@@ -203,7 +245,7 @@
         setting. Tap <strong>RESTART AUDIO</strong> to apply it when you are ready.</p>
         <figure class="screen">
           <a class="figure-link" href="images/output-buffer.png">
-            <img src="images/output-buffer.png" width="1920" height="1080" alt="Upper Output panel with the Audio tab selected, bank and master level, Jack Mode, Buffer, Audio Stream and Device Trim." loading="lazy" decoding="async">
+            <img src="images/output-buffer.png" width="1840" height="202" alt="Detail of the Output page showing Buffer set to Standard, Restart Audio and Device Trim." loading="lazy" decoding="async">
           </a>
           <figcaption>BUFFER selects the stream size. AUDIO STREAM lets you restart audio after changing it.</figcaption>
         </figure>
@@ -227,6 +269,8 @@
           <li><a href="#synth">Draw a melody</a></li>
           <li><a href="#sound-browser">Percussion sound browser</a></li>
           <li><a href="#sound-edit">Percussion sound editing</a></li>
+          <li><a href="#mixer-and-crossfader">Mixer and crossfader</a></li>
+          <li><a href="#sends-and-returns">Sends and returns</a></li>
           <li><a href="#bank-mix">Mix across banks</a></li>
           <li><a href="#audio-buffer">Output buffer</a></li>
         </ul>

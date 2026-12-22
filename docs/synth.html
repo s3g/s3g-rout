@@ -157,9 +157,10 @@
         Continuous engine controls can shape held notes during playback. <a href="projects.html#clips">Record automation clips</a></p>
 
         <h2 id="mix-and-fx">Mix paths and effects</h2>
+        <p>See <a href="interface.html#mixer-and-crossfader">Mixer and crossfader</a> for levels and mutes, and <a href="interface.html#sends-and-returns">Sends and returns</a> to follow an effect through the mix.</p>
         <p><strong>SYNTH → MIX</strong> has a level fader, pan, mute, and solo for each path plus a
         bank fader. Use <strong>EQ</strong> on individual paths. In <strong>SENDS</strong>, set each
-        path’s Delay, Reverb, Ensemble and Duck Key. Raise <strong>DUCK KEY</strong> on a path to make it lower other sounds when it plays. At zero, the path can be ducked by another key. <strong>DELAY</strong> and <strong>REVERB</strong>
+        path’s Delay, Reverb, Ensemble and Duck Key. Raise <strong>DUCK KEY</strong> on a path to make it lower other sounds when it plays. At zero, the path can be ducked by another key. Under <strong>FX → DUCK → SCOPE</strong>, MIX lets a key reach other banks and groups. GROUP limits it to its own group. Direct banks key each other. <strong>DELAY</strong> and <strong>REVERB</strong>
         are shared across the PERC, SAMPLE and SYNTH banks. <strong>ENSEMBLE</strong> is a stereo return local to this SYNTH bank.</p>
         <figure class="screen">
           <a class="figure-link" href="images/synth-mix.png">
@@ -177,9 +178,9 @@
         </figure>
         <figure class="screen">
           <a class="figure-link" href="images/synth-sends.png">
-            <img src="images/synth-sends.png" width="1920" height="1080" alt="SYNTH sends for P1 through P6 with Delay, Reverb, and Ensemble knobs." loading="lazy" decoding="async">
+            <img src="images/synth-sends.png" width="1920" height="1080" alt="SYNTH Sends with Delay, Reverb, Ensemble and Duck Key on all six paths. P1’s Duck Key is at 65%." loading="lazy" decoding="async">
           </a>
-          <figcaption>Delay and reverb feed the shared returns. Ensemble feeds the return in this bank.</figcaption>
+          <figcaption>The bottom row sets Duck Key independently for each path. Here P1 sends 65% to the detector selected by DUCK’s SCOPE.</figcaption>
         </figure>
         <h3 id="effects">Effect controls</h3>
         <figure class="screen screen-native">

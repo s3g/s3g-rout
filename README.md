@@ -22,7 +22,7 @@ PERC and SYNTH can play ROUT’s internal engines, send MIDI notes, or do both.
 The dual-screen AYN Thor is the tested device. The current APK requires a second display for the control panel, so single-screen Android devices are unsupported.
 
 [Download the Thor APK](https://github.com/s3g/s3g-rout/releases/latest) ·
-[Read the manual](https://s3g.github.io/s3g-rout/)
+[Read the manual](https://s3g.github.io/s3g-rout/) · [Build from source](BUILDING.md)
 
 Download the APK and optionally donate to support the project on [itch.io](https://s3g-dsp.itch.io/s3g-rout).
 

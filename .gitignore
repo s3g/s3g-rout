@@ -31,10 +31,8 @@ __pycache__/
 *.routscene
 rout-scene-*.bin
 *.log
-/kernel/traces/
-/kernel/*.img
-/kernel/*.simg
-/kernel/*.zip
-/kernel/CANDIDATE.md
-/kernel/*_CANDIDATE.md
-/kernel/*_RESULT.md
+
+# Private design and development references
+/THOR_GUI_STYLE.md
+/.notes/
+/kernel/

@@ -20,14 +20,13 @@ The libraries use the [MIT License](assets/licenses/Shizuku-API-LICENSE.txt).
 ## Drum and sustained synthesis
 
 The PERC voices adapt FM LITE, RESON LITE, NOISE LITE, and WT LITE from
-[s3g TRKR](https://github.com/s3g/s3g-trkr). Copyright © 2026 Shawn Greenlee.
+[s3g TRKR revision 5a3e8d8](https://github.com/s3g/s3g-trkr/tree/5a3e8d8). Copyright © 2026 Shawn Greenlee.
 The FULL versions reuse TRKR’s native engine adapters and Thru’s FM, NOISE,
 RESON, and TABLE synthesis cores. The preset and parameter-page data also come
-from TRKR. The SYNTH voices also use TRKR’s LOWFORM adapter and Thru’s
-LOWFORM oscillator, filter, and parameter sources. SCANNED uses Thru’s
+from TRKR. Its Thru core revision is `f57f032`. The SYNTH voices also use TRKR’s LOWFORM adapter and Thru’s
+LOWFORM oscillator, filter, and parameter sources. SCANNED uses Thru revision `e3588fb` for its
 string model and waveform projection. These components are distributed under the
-[BSD 3-Clause License](LICENSE). [Thru notice](native/thru/LICENSE) ·
-[Source revisions](native/README.md)
+[BSD 3-Clause License](LICENSE). [Thru notice](native/thru/LICENSE)
 
 PERC's stereo Membrane Kick voice and recipes adapt the Ambi Encoder Membrane
 Kick from [s3g-dsp](https://github.com/s3g/s3g-dsp). Copyright © 2026 Shawn
@@ -59,10 +58,3 @@ The stylesheet, image viewer, and AYN Thor drawing adapt the
 [s3g TRKR manual](https://github.com/s3g/s3g-trkr/tree/main/docs).
 Copyright © 2026 Shawn Greenlee. These assets use the
 [BSD 3-Clause License](LICENSE).
-
-## Linux kernel patches
-
-The patch series under `kernel/` modifies the Linux 3.4 kernel used by the
-SM-T700 LineageOS build. The patches use the kernel's GPL-2.0-only terms.
-The pinned source and the upstream DWC3 commit are linked in the
-[kernel build notes](kernel/README.md). See the [kernel license](kernel/COPYING).

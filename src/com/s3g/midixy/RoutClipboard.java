@@ -28,7 +28,87 @@ abstract class RoutClipboard {
         }
     }
 
+    static final int SOUND = 1, MIX = 2, SENDS = 4;
+
+    /** Base settings of one channel, captured independently of its paths, clips and mute state. */
+    private static final class Strip {
+        final boolean synth;
+        final int level, pan, delay, reverb, duck, localBus;
+        final RoutMixerEq.Settings eq;
+
+        Strip(GestureEngine bank, int slot) {
+            synth = bank.synthMode();
+            if (synth) {
+                RoutSynth path = bank.synth;
+                int[] mix = path.mix[slot];
+                level = mix[RoutSynth.Mix.LEVEL.ordinal()];
+                pan = mix[RoutSynth.Mix.PAN.ordinal()];
+                delay = mix[RoutSynth.Mix.DELAY.ordinal()];
+                reverb = mix[RoutSynth.Mix.REVERB.ordinal()];
+                duck = path.duckKeys[slot];
+                localBus = path.ensembleSends[slot];
+                eq = path.equalizers[slot];
+            } else {
+                RoutPercussion node = bank.percussion;
+                int[] sends = node.sends[slot];
+                level = node.levels[slot];
+                pan = node.pans[slot];
+                delay = sends[RoutPercussionMix.Bus.DELAY.ordinal()];
+                reverb = sends[RoutPercussionMix.Bus.REVERB.ordinal()];
+                duck = sends[RoutPercussionMix.Bus.DUCK.ordinal()];
+                localBus = sends[RoutPercussionMix.Bus.DRUM.ordinal()];
+                eq = node.equalizers[slot];
+            }
+        }
+
+        boolean differs(Strip to, int parts) {
+            if ((parts & MIX) != 0) {
+                if (level != to.level || pan != to.pan || eq.midStep != to.eq.midStep) return true;
+                for (RoutMixerEq.Band band : RoutMixerEq.BANDS) {
+                    if (eq.gain(band) != to.eq.gain(band)) return true;
+                }
+            }
+            return (parts & SENDS) != 0 && (delay != to.delay || reverb != to.reverb
+                    || duck != to.duck || (synth == to.synth && localBus != to.localBus));
+        }
+
+        void paste(GestureEngine bank, int slot, int parts) {
+            if (bank.synthMode()) {
+                RoutSynth path = bank.synth;
+                int[] mix = path.mix[slot];
+                if ((parts & MIX) != 0) {
+                    mix[RoutSynth.Mix.LEVEL.ordinal()] = level;
+                    mix[RoutSynth.Mix.PAN.ordinal()] = pan;
+                    path.equalizers[slot] = eq;
+                }
+                if ((parts & SENDS) != 0) {
+                    mix[RoutSynth.Mix.DELAY.ordinal()] = delay;
+                    mix[RoutSynth.Mix.REVERB.ordinal()] = reverb;
+                    path.duckKeys[slot] = duck;
+                    if (synth) path.ensembleSends[slot] = localBus;
+                }
+                path.updateMix(slot);
+            } else {
+                RoutPercussion node = bank.percussion;
+                if ((parts & MIX) != 0) {
+                    node.levels[slot] = level;
+                    node.pans[slot] = pan;
+                    node.equalizers[slot] = eq;
+                }
+                if ((parts & SENDS) != 0) {
+                    int[] sends = node.sends[slot];
+                    sends[RoutPercussionMix.Bus.DELAY.ordinal()] = delay;
+                    sends[RoutPercussionMix.Bus.REVERB.ordinal()] = reverb;
+                    sends[RoutPercussionMix.Bus.DUCK.ordinal()] = duck;
+                    if (!synth) sends[RoutPercussionMix.Bus.DRUM.ordinal()] = localBus;
+                }
+                node.updateMix(slot);
+            }
+        }
+    }
+
     static final class Sound extends RoutClipboard {
+        private final Strip strip;
         final boolean melodic;
         final boolean followsBankWav;
         final int[] brush;
@@ -39,6 +119,7 @@ abstract class RoutClipboard {
 
         Sound(String source, GestureEngine bank, int slot) {
             super("SOUND " + source);
+            strip = new Strip(bank, slot);
             melodic = bank.synthMode();
             brush = bank.sampleMode() ? new int[RoutSampler.CONTROLS.length] : null;
             if (brush != null) {
@@ -55,6 +136,7 @@ abstract class RoutClipboard {
 
         Sound(String label, boolean melodic, RoutDrumPatch patch, String name) {
             super("SOUND " + label);
+            strip = null;
             this.melodic = melodic;
             this.patch = patch;
             this.name = melodic ? name : null;
@@ -66,6 +148,7 @@ abstract class RoutClipboard {
 
         private Sound(Sound original, RoutDrumPatch patch, int[] brush) {
             super(original.source);
+            strip = original.strip;
             this.brush = brush;
             melodic = original.melodic;
             this.patch = patch;
@@ -135,6 +218,32 @@ abstract class RoutClipboard {
                     || node != null && !node.same(target.source(slot))) return true;
             for (RoutSampler.Control c : RoutSampler.CONTROLS) if (brush[c.ordinal()] != target.get(slot,c)) return true;
             return false;
+        }
+
+        Sound varied(java.util.Random random, int percent) {
+            return variation(random, percent);
+        }
+
+        boolean hasStrip() { return strip != null; }
+
+        boolean hasVariation() { return patch != null || brush != null; }
+
+        boolean canPaste(GestureEngine bank, int parts) {
+            return parts != 0 && bank.noteMode()
+                    && ((parts & SOUND) == 0 || canPaste(bank))
+                    && ((parts & (MIX | SENDS)) == 0 || hasStrip());
+        }
+
+        boolean changes(GestureEngine bank, int slot, int parts) {
+            if (!canPaste(bank, parts)) return false;
+            return ((parts & SOUND) != 0 && changes(bank, slot))
+                    || ((parts & (MIX | SENDS)) != 0 && strip.differs(new Strip(bank, slot), parts));
+        }
+
+        void paste(GestureEngine bank, int slot, int parts) {
+            if (!canPaste(bank, parts)) return;
+            if ((parts & SOUND) != 0) paste(bank, slot);
+            if ((parts & (MIX | SENDS)) != 0) strip.paste(bank, slot, parts);
         }
 
         boolean canPaste(GestureEngine bank) {

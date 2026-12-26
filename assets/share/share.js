@@ -125,7 +125,7 @@ async function refresh() {
     const [id, bytes] = row.split("\t");
     return { id, bytes: Number(bytes), group: id[0], name: decodeURIComponent(id.slice(2)) };
   });
-  displayList(byId("projects"), files.filter(file => file.group === "P"), "No saved projects");
+  displayList(byId("projects"), files.filter(file => file.group === "P"), "No projects or scene packs");
   displayList(byId("takes"), files.filter(file => file.group === "R" || file.group === "T"), "No finished recordings");
   displayList(byId("samples"), files.filter(file => file.group === "S"), "No shared samples");
   updateSend();

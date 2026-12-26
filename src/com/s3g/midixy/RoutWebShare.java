@@ -302,10 +302,12 @@ final class RoutWebShare implements AutoCloseable {
         if (!(sample ? validSamplePath(name) : validName(name)) || !uploadId.matches("[0-9a-f]{32}")
                 || length <= 0 || headers.containsKey("transfer-encoding")) {
             respond(out, "400 Bad Request", sample ? "Choose a WAV with a valid folder path."
-                    : "Choose a .routproject, .wav or .mp4 file with a valid filename.");
+                    : "Choose a .routproject, .routpack, .wav or .mp4 file with a valid filename.");
             return;
         }
-        long limit = sample ? RoutSliceSample.MAX_FILE_BYTES : isProject(name) ? PROJECT_LIMIT : RECORDING_LIMIT;
+        long limit = sample ? RoutSliceSample.MAX_FILE_BYTES
+                : isPack(name) ? ScenePack.MAX_BYTES + (16L << 20)
+                : isProject(name) ? PROJECT_LIMIT : RECORDING_LIMIT;
         if (length > limit) {
             respond(out, "413 Content Too Large", "This file is too large to transfer.");
             return;
@@ -332,6 +334,8 @@ final class RoutWebShare implements AutoCloseable {
         } finally { upload.release(); }
     }
 
+    static boolean isPack(String name) { return name.toLowerCase(Locale.ROOT).endsWith(RoutSceneLibrary.PACK_EXTENSION); }
+
     static boolean isProject(String name) { return name.toLowerCase(Locale.ROOT).endsWith(RoutSceneLibrary.PROJECT_EXTENSION); }
 
     static boolean isRecording(String name) {
@@ -346,7 +350,7 @@ final class RoutWebShare implements AutoCloseable {
     }
 
     static boolean validName(String name) {
-        return validComponent(name) && (isProject(name) || isRecording(name));
+        return validComponent(name) && (isPack(name) || isProject(name) || isRecording(name));
     }
 
     static boolean isWav(String name) { return name.toLowerCase(Locale.ROOT).endsWith(".wav"); }

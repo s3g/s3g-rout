@@ -10,8 +10,8 @@ if (( $# > 1 )); then print -u2 "Usage: $0 [thor|thor-release]"; exit 2; fi
 case "$VARIANT" in
     thor)
         APK_NAME=s3g-rout-thor.apk
-        VERSION_CODE=77
-        VERSION_NAME=0.49-test.68
+        VERSION_CODE=82
+        VERSION_NAME=0.50-test.4
         ;;
     thor-release)
         VERSION_CODE=78

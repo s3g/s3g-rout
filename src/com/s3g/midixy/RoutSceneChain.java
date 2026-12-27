@@ -4,6 +4,7 @@ import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -13,31 +14,68 @@ import java.util.UUID;
 final class RoutSceneChain {
     static final int MAX_STEPS = 256, MAX_BEATS = 128, QUARTERS_PER_BEAT = 4, MAX_REPEATS = 64;
     static final int MAX_QUARTERS = MAX_BEATS * QUARTERS_PER_BEAT;
-    private static final int FORMAT = 1, REST_FORMAT = 2, QUARTER_FORMAT = 3, PHRASE_FORMAT = 4;
+    private static final int FORMAT = 1, REST_FORMAT = 2, QUARTER_FORMAT = 3, PHRASE_FORMAT = 4, CUE_FORMAT = 5;
+    static final int SCENE_FADE = -1, SCENE_CLIP = 0, CLIP_OFF = 5;
+    private static final byte[] SCENE_CLIPS = new byte[GestureEngine.MIDI_BANKS];
     final List<Step> steps;
     final boolean loop;
 
     static final class Step {
         final String scene, label;
-        final int quarters, repeats;
+        final int quarters, repeats, crossfade;
+        private final byte[] clips;
 
         Step(String scene, String label, double beats) {
-            this(scene, label, (int) Math.round(beats * QUARTERS_PER_BEAT), 0);
+            this(scene, label, (int) Math.round(beats * QUARTERS_PER_BEAT), 0, SCENE_FADE, SCENE_CLIPS);
         }
 
-        private Step(String scene, String label, int quarters, int repeats) {
+        private Step(String scene, String label, int quarters, int repeats, int crossfade, byte[] clips) {
             this.scene = scene;
             this.label = label;
             this.quarters = quarters;
             this.repeats = repeats;
+            this.crossfade = crossfade;
+            this.clips = clips;
         }
 
         static Step rest() { return new Step("", "Rest", 1); }
         boolean isRest() { return scene.isEmpty(); }
         boolean countsPhrases() { return repeats > 0; }
         double beats() { return quarters / (double) QUARTERS_PER_BEAT; }
-        Step withQuarters(int length) { return new Step(scene, label, length, repeats); }
-        Step withRepeats(int count) { return new Step(scene, label, quarters, count); }
+        Step withQuarters(int length) { return new Step(scene, label, length, repeats, crossfade, clips); }
+        Step withRepeats(int count) { return new Step(scene, label, quarters, count, crossfade, clips); }
+
+        Step withCrossfade(int value) {
+            if (isRest() || value < SCENE_FADE || value > 100) throw new IllegalArgumentException("Invalid step crossfader");
+            return value == crossfade ? this : new Step(scene, label, quarters, repeats, value, clips);
+        }
+
+        int clip(int bank) { return clips[bank]; }
+
+        Step withClip(int bank, int value) {
+            if (isRest() || value < SCENE_CLIP || value > CLIP_OFF) throw new IllegalArgumentException("Invalid step clip");
+            if (clip(bank) == value) return this;
+            byte[] next = clips.clone();
+            next[bank] = (byte) value;
+            return new Step(scene, label, quarters, repeats, crossfade, next);
+        }
+
+        boolean hasCue() { return crossfade != SCENE_FADE || !Arrays.equals(clips, SCENE_CLIPS); }
+        boolean sameCue(Step other) { return crossfade == other.crossfade && Arrays.equals(clips, other.clips); }
+
+        RoutBankGroups recallMix(RoutBankGroups saved) {
+            return crossfade == SCENE_FADE ? saved : saved.fade(true, crossfade);
+        }
+
+        void recallClip(int index, GestureEngine bank, long time) {
+            int choice = clip(index);
+            if (choice == SCENE_CLIP || !bank.noteMode()) return;
+            RoutParameterClips playback = bank.clips;
+            playback.stop();
+            if (choice == CLIP_OFF) return;
+            playback.select(choice - 1, time);
+            if (playback.points(playback.selected) > 0) playback.play(time);
+        }
     }
 
     static final class Phrase {
@@ -95,21 +133,26 @@ final class RoutSceneChain {
         if (steps.isEmpty() || steps.size() > MAX_STEPS) throw new IOException("Invalid chain size");
         boolean phrases = steps.stream().anyMatch(Step::countsPhrases);
         boolean fractional = steps.stream().anyMatch(step -> step.quarters % QUARTERS_PER_BEAT != 0);
-        out.writeInt(phrases ? PHRASE_FORMAT : fractional ? QUARTER_FORMAT
-                : steps.stream().anyMatch(Step::isRest) ? REST_FORMAT : FORMAT);
+        int format = steps.stream().anyMatch(Step::hasCue) ? CUE_FORMAT : phrases ? PHRASE_FORMAT
+                : fractional ? QUARTER_FORMAT : steps.stream().anyMatch(Step::isRest) ? REST_FORMAT : FORMAT;
+        out.writeInt(format);
         out.writeBoolean(loop);
         out.writeShort(steps.size());
         for (Step step : steps) {
             out.writeUTF(step.scene);
             out.writeUTF(step.label);
-            out.writeShort(phrases || fractional ? step.quarters : step.quarters / QUARTERS_PER_BEAT);
-            if (phrases) out.writeByte(step.repeats);
+            out.writeShort(format >= QUARTER_FORMAT ? step.quarters : step.quarters / QUARTERS_PER_BEAT);
+            if (format >= PHRASE_FORMAT) out.writeByte(step.repeats);
+            if (format >= CUE_FORMAT) {
+                out.writeByte(step.crossfade);
+                out.write(step.clips);
+            }
         }
     }
 
     static RoutSceneChain read(DataInputStream in) throws IOException {
         int format = in.readInt();
-        if (format < FORMAT || format > PHRASE_FORMAT) throw new IOException("Unsupported ROUT chain format");
+        if (format < FORMAT || format > CUE_FORMAT) throw new IOException("Unsupported ROUT chain format");
         boolean loop = in.readBoolean();
         int count = in.readUnsignedShort();
         if (count == 0 || count > MAX_STEPS) throw new IOException("Invalid chain size");
@@ -122,7 +165,20 @@ final class RoutSceneChain {
             if (scene.isEmpty() && (format == FORMAT || repeats != 0) || scene.length() > 120
                     || label.isEmpty() || label.length() > 120 || quarters < 1 || quarters > MAX_QUARTERS
                     || repeats > MAX_REPEATS) throw new IOException("Invalid scene step");
-            steps.add(new Step(scene, label, quarters, repeats));
+            int fade = SCENE_FADE;
+            byte[] clips = SCENE_CLIPS;
+            if (format >= CUE_FORMAT) {
+                fade = in.readByte();
+                if (fade < SCENE_FADE || fade > 100) throw new IOException("Invalid step crossfader");
+                clips = new byte[GestureEngine.MIDI_BANKS];
+                in.readFully(clips);
+                for (byte clip : clips) {
+                    if (clip < SCENE_CLIP || clip > CLIP_OFF) throw new IOException("Invalid step clip");
+                }
+            }
+            Step step = new Step(scene, label, quarters, repeats, fade, clips);
+            if (step.isRest() && step.hasCue()) throw new IOException("Rest cannot have a cue");
+            steps.add(step);
         }
         if (in.read() != -1) throw new IOException("Unexpected chain data");
         return new RoutSceneChain(steps, loop);
@@ -139,7 +195,8 @@ final class RoutSceneChain {
                 mapped.add(step);
             } else {
                 String id = scenes.get(step.scene);
-                mapped.add(new Step(id == null ? "missing-" + UUID.randomUUID() : id, labels.getOrDefault(step.scene, step.label), step.quarters, step.repeats));
+                mapped.add(new Step(id == null ? "missing-" + UUID.randomUUID() : id, labels.getOrDefault(step.scene, step.label),
+                        step.quarters, step.repeats, step.crossfade, step.clips));
             }
         }
         return new RoutSceneChain(mapped, loop);

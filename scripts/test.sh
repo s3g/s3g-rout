@@ -45,8 +45,10 @@ javac --release 8 -encoding UTF-8 -d "$BUILD_DIR" \
     "$APP_DIR/src/com/s3g/midixy/MediumMaterial.java" \
     "$APP_DIR/src/com/s3g/midixy/MediumPatch.java" \
     "$APP_DIR/src/com/s3g/midixy/RoutMedium.java" \
+    "$APP_DIR/src/com/s3g/midixy/ClubPatches.java" \
     "$APP_DIR/src/com/s3g/midixy/ScannedPatch.java" \
     "$APP_DIR/src/com/s3g/midixy/RoutSynthPresets.java" \
+    "$APP_DIR/src/com/s3g/midixy/RoutPercLink.java" \
     "$APP_DIR/src/com/s3g/midixy/RoutSynth.java" \
     "$APP_DIR/src/com/s3g/midixy/RoutSynthBankFx.java" \
     "$APP_DIR/src/com/s3g/midixy/RoutSynthVoices.java" \
@@ -59,12 +61,14 @@ javac --release 8 -encoding UTF-8 -d "$BUILD_DIR" \
     "$APP_DIR/src/com/s3g/midixy/GestureEngine.java" \
     "$APP_DIR/src/com/s3g/midixy/GestureScenes.java" \
     "$APP_DIR/src/com/s3g/midixy/RoutSceneChain.java" \
+    "$APP_DIR/tests/com/s3g/midixy/RoutPercLinkTest.java" \
     "$APP_DIR/tests/com/s3g/midixy/GestureEngineTest.java" \
     "$APP_DIR/tests/com/s3g/midixy/GestureBankTest.java" "$APP_DIR/tests/com/s3g/midixy/RoutBankGroupsTest.java" \
     "$APP_DIR/tests/com/s3g/midixy/RoutModulationTest.java" \
     "$APP_DIR/tests/com/s3g/midixy/RoutPercussionTest.java" \
     "$APP_DIR/tests/com/s3g/midixy/RoutSamplerTest.java"
 
+java -cp "$BUILD_DIR" com.s3g.midixy.RoutPercLinkTest
 java -cp "$BUILD_DIR" com.s3g.midixy.GestureEngineTest
 java -cp "$BUILD_DIR" com.s3g.midixy.RoutBankGroupsTest
 java -cp "$BUILD_DIR" com.s3g.midixy.RoutDj44Test

@@ -82,10 +82,10 @@ final class RoutBankGroups {
         int tags = in.readUnsignedShort(), one = in.readUnsignedByte(), two = in.readUnsignedByte();
         int on = in.readUnsignedByte(), cross = in.readUnsignedByte();
         int mutes = withMutes ? in.readUnsignedByte() : 0;
-        if (mutes > 3 || one > 100 || two > 100 || on > 1 || cross > 100) throw new IOException("Invalid bank group mix");
+        if (mutes > 3 || one > 100 || two > 100 || on > 1 || cross > 100) throw new IOException("Invalid bank submix");
         RoutBankGroups state = new RoutBankGroups(tags, one, two, on == 1, cross, mutes);
         for (int bank = 0; bank < BANKS; bank++)
-            if (state.group(bank) == 3) throw new IOException("Invalid bank group assignment");
+            if (state.group(bank) == 3) throw new IOException("Invalid bank submix assignment");
         return state;
     }
 

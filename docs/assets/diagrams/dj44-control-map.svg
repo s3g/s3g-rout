@@ -409,7 +409,7 @@ text{fill:#252525;font-family:Arial,Helvetica,sans-serif}.title{font-size:19px;f
   </g>
 </g>
 </g>
-<text x="55" y="825" class="section" text-anchor="start">MIX  /  BANKS AND GROUPS</text>
+<text x="55" y="825" class="section" text-anchor="start">MIX  /  BANKS AND SUBMIXES</text>
 <path d="M55 839h350" class="lead"/>
 <text x="425" y="825" class="section" text-anchor="start">PERFORMANCE</text>
 <path d="M425 839h350" class="lead"/>
@@ -428,17 +428,17 @@ text{fill:#252525;font-family:Arial,Helvetica,sans-serif}.title{font-size:19px;f
 <circle cx="66" cy="1001" r="11" class="disc"/>
 <text x="66" y="1005" class="whiteNum" text-anchor="middle">3</text>
 <text x="89" y="1006" class="keyhead" text-anchor="start">Channel faders</text>
-<text x="89" y="1026" class="detail" text-anchor="start">Left is Group 1. Right is Group 2.</text>
+<text x="89" y="1026" class="detail" text-anchor="start">Left is Mix 1. Right is Mix 2.</text>
 <text x="89" y="1043" class="detail" text-anchor="start">Pick up the saved level after recall.</text>
 <circle cx="66" cy="1069" r="11" class="disc"/>
 <text x="66" y="1073" class="whiteNum" text-anchor="middle">4</text>
 <text x="89" y="1074" class="keyhead" text-anchor="start">Crossfader</text>
-<text x="89" y="1094" class="detail" text-anchor="start">Blend Group 1 into Group 2.</text>
+<text x="89" y="1094" class="detail" text-anchor="start">Blend Mix 1 into Mix 2.</text>
 <text x="89" y="1111" class="detail" text-anchor="start">The center is an equal-power mix.</text>
 <circle cx="66" cy="1137" r="11" class="disc"/>
 <text x="66" y="1141" class="whiteNum" text-anchor="middle">5</text>
-<text x="89" y="1142" class="keyhead" text-anchor="start">Group mute keys</text>
-<text x="89" y="1162" class="detail" text-anchor="start">Left Kill mutes G1. Right mutes G2.</text>
+<text x="89" y="1142" class="keyhead" text-anchor="start">Submix mute keys</text>
+<text x="89" y="1162" class="detail" text-anchor="start">Left Kill mutes M1. Right mutes M2.</text>
 <text x="89" y="1179" class="detail" text-anchor="start">Direct banks stay audible throughout.</text>
 <circle cx="436" cy="865" r="11" class="ring"/>
 <text x="436" y="869" class="blackNum" text-anchor="middle">6</text>
@@ -449,7 +449,7 @@ text{fill:#252525;font-family:Arial,Helvetica,sans-serif}.title{font-size:19px;f
 <text x="436" y="937" class="blackNum" text-anchor="middle">7</text>
 <text x="459" y="938" class="keyhead" text-anchor="start">Pitch encoder + Sync</text>
 <text x="459" y="958" class="detail" text-anchor="start">Turn to change path speed.</text>
-<text x="459" y="975" class="detail" text-anchor="start">Sync rewinds G1 (left) or G2 (right).</text>
+<text x="459" y="975" class="detail" text-anchor="start">Sync rewinds M1 (left) or M2 (right).</text>
 <circle cx="436" cy="1001" r="11" class="ring"/>
 <text x="436" y="1005" class="blackNum" text-anchor="middle">8</text>
 <text x="459" y="1006" class="keyhead" text-anchor="start">Four hotcue keys per side</text>
@@ -473,11 +473,11 @@ text{fill:#252525;font-family:Arial,Helvetica,sans-serif}.title{font-size:19px;f
 <circle cx="806" cy="933" r="11" class="ring"/>
 <text x="806" y="937" class="blackNum" text-anchor="middle">12</text>
 <text x="829" y="938" class="keyhead" text-anchor="start">Eight-segment bars</text>
-<text x="829" y="958" class="detail" text-anchor="start">Show the two ROUT group fader levels</text>
+<text x="829" y="958" class="detail" text-anchor="start">Show the two ROUT submix fader levels</text>
 <text x="829" y="975" class="detail" text-anchor="start">and update when a scene is recalled.</text>
 <circle cx="806" cy="1001" r="11" class="ring"/>
 <text x="806" y="1005" class="blackNum" text-anchor="middle">13</text>
-<text x="829" y="1006" class="keyhead" text-anchor="start">Group loop · Size, In and Out</text>
+<text x="829" y="1006" class="keyhead" text-anchor="start">Submix loop · Size, In and Out</text>
 <text x="829" y="1026" class="detail" text-anchor="start">In marks. Out loops. Out again exits.</text>
 <text x="829" y="1043" class="detail" text-anchor="start">Size turns halve/double. Press restarts.</text>
 <circle cx="806" cy="1069" r="11" class="disc"/>
@@ -488,7 +488,7 @@ text{fill:#252525;font-family:Arial,Helvetica,sans-serif}.title{font-size:19px;f
 <circle cx="806" cy="1137" r="11" class="ring"/>
 <text x="806" y="1141" class="blackNum" text-anchor="middle">15</text>
 <text x="829" y="1142" class="keyhead" text-anchor="start">Shift</text>
-<text x="829" y="1162" class="detail" text-anchor="start">− / + browses G1 (left) or G2 (right).</text>
+<text x="829" y="1162" class="detail" text-anchor="start">− / + browses M1 (left) or M2 (right).</text>
 <text x="829" y="1179" class="detail" text-anchor="start">On release: bank briefly, then path.</text>
 <path d="M55 1206H1145" class="lead"/>
 <text x="55" y="1232" class="section" text-anchor="start">02   SELECTED SOUND STRIP</text>

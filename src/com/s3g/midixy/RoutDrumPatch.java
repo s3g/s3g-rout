@@ -100,7 +100,13 @@ final class RoutDrumPatch {
         LOWFORM("LOWFORM", LowformPatch.PAGES),
         MEMBRANE_KICK("MEMBRANE KICK", MembraneKickPatch.PAGES),
         SCANNED("SCANNED", ScannedPatch.PAGES),
-        MEDIUM("MEDIUM", MediumPatch.PAGES);
+        MEDIUM("MEDIUM", MediumPatch.PAGES),
+        LADDER_BASS("LADDER BASS", ClubPatches.LADDER),
+        CIRCUIT_BASS("CIRCUIT BASS", ClubPatches.CIRCUIT),
+        CLUB_STACK("CLUB STACK", ClubPatches.CLUB_STACK);
+
+        boolean clubVoice() { return this == LADDER_BASS || this == CIRCUIT_BASS || this == CLUB_STACK; }
+        boolean synthOnly() { return this == LOWFORM || this == SCANNED || clubVoice(); }
 
         final String label;
         final TonePages pages;
@@ -307,6 +313,7 @@ final class RoutDrumPatch {
 
     boolean canRetarget(RoutDrumPatch next) {
         if (next == null || engine != next.engine) return false;
+        if (engine.clubVoice()) return true;
         if (engine == Engine.SCANNED) return tone[ScannedPatch.MODEL] == next.tone[ScannedPatch.MODEL];
         if (!(automated || next.automated)) return false;
         switch (engine) {
@@ -383,6 +390,8 @@ final class RoutDrumPatch {
         return shape[AMP_ATTACK_CURVE] != 0 || shape[FILTER_ATTACK_CURVE] != 0;
     }
 
+    boolean needsLeadFormat() { return engine.clubVoice() || sound == RoutSynthPresets.LEAD; }
+
     boolean hasPhysicalSettings() { return physicalEngine(engine); }
 
     static boolean physicalEngine(Engine engine) { return engine == Engine.MEDIUM || engine == Engine.SCANNED; }
@@ -410,10 +419,10 @@ final class RoutDrumPatch {
     static RoutDrumPatch read(DataInputStream in, boolean adsr, boolean fullEngines, boolean melodic,
                               boolean attackCurves, boolean extended, boolean physical) throws IOException {
         int sound = check(in.readUnsignedByte(), 0, RoutPercussion.SOUNDS.length - 1);
-        int last = !fullEngines ? Engine.WT.ordinal() : Engine.MEDIUM.ordinal();
+        int last = fullEngines ? ALL_ENGINES.length - 1 : Engine.WT.ordinal();
         Engine engine = ALL_ENGINES[check(in.readUnsignedByte(), 0, last)];
         if (melodic && (engine == Engine.MEDIUM || engine == Engine.MEMBRANE_KICK)
-                || !melodic && (engine == Engine.LOWFORM || engine == Engine.SCANNED)
+                || !melodic && engine.synthOnly()
                 || engine == Engine.MEMBRANE_KICK && sound != RoutPercussion.Sound.KICK.ordinal()) {
             throw new IOException("Invalid drum patch engine or category");
         }

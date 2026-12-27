@@ -7,8 +7,9 @@ import java.util.List;
 import static com.s3g.midixy.RoutDrumPatch.Engine.*;
 
 final class RoutSynthPresets {
-    static final String[] CATEGORIES = {"Bass", "Pad"};
-    static final RoutDrumPatch.Engine[] ENGINES = {FM_FULL, LOWFORM, NOISE_FULL, RESON_FULL, WT_FULL, SCANNED};
+    static final int LEAD = 2;
+    static final String[] CATEGORIES = {"Bass", "Pad", "Lead"};
+    static final RoutDrumPatch.Engine[] ENGINES = {FM_FULL, LOWFORM, NOISE_FULL, RESON_FULL, WT_FULL, SCANNED, LADDER_BASS, CIRCUIT_BASS, CLUB_STACK};
     static final int AUDITION_MS = 1200;
 
     // Start from TRKR's FULL patches and supply ADSRs for finger- and path-held gates.
@@ -88,7 +89,46 @@ final class RoutSynthPresets {
                 ScannedPatch.DAMP, 10, ScannedPatch.DISPERSION, 62, ScannedPatch.DECAY, 3950),
         pad("Driven Strings", "Noise-excited string with contact-driven sustain", SCANNED,
                 ScannedPatch.MODEL, 1, ScannedPatch.EXCITE, 2, ScannedPatch.BRIGHT, 62,
-                ScannedPatch.DAMP, 36, ScannedPatch.DRIVE, 48, ScannedPatch.TOUCH, 68, ScannedPatch.DECAY, 6500)
+                ScannedPatch.DAMP, 36, ScannedPatch.DRIVE, 48, ScannedPatch.TOUCH, 68, ScannedPatch.DECAY, 6500),
+        lead("FM Snap", "A short burst of upper partials over a sustained pitch", FM_FULL,
+                FullFmPatch.INDEX1, 245, FullFmPatch.RATIO1, 20000, FullFmPatch.DECAY1, 160, FullFmPatch.END1, 16),
+        lead("Lowform Bark", "A resonant attack and a narrow vowel", LOWFORM,
+                LowformPatch.BODY, 4, LowformPatch.CUTOFF, 3100, LowformPatch.FILTER_ENV, 19),
+        lead("Reed Noise", "A pitched column of harmonic noise", NOISE_FULL,
+                FullNoisePatch.COUNT_BANDS, 55, FullNoisePatch.FIRST + 4, 1),
+        lead("Reson Chime", "A bright struck edge above a held resonator", RESON_FULL,
+                FullResonPatch.BRIGHTNESS, 75),
+        lead("Pulse Call", "A bright pulse with a stable center", WT_FULL,
+                FullTablePatch.SHAPE, 3, FullTablePatch.PULSE, 280),
+        lead("Wire Call", "Firm pluck with touch-driven sustain", SCANNED,
+                ScannedPatch.BRIGHT, 68, ScannedPatch.DRIVE, 38, ScannedPatch.TOUCH, 68),
+
+        bass("Cellar Weight", "Detuned saws with a clean sub beneath the ladder", LADDER_BASS),
+        bass("Round Knock", "Short filter punch with the second oscillator down an octave", LADDER_BASS,
+                2,-12, 3,0, 6,260, 7,44, 9,32, 10,95, 11,16),
+        lead("Bent Brass", "Fifth-tuned saws through a driven ladder", LADDER_BASS,
+                1,42, 2,7, 4,14, 5,55, 6,1300, 9,16, 11,4),
+        pad("Slow Copper", "Close detuning and a long downward sweep", LADDER_BASS,
+                0,46, 3,11, 4,18, 6,1150, 7,20, 9,12, 10,1450),
+
+        bass("Switch Bass", "Resonant twin pulses with a square sub", CIRCUIT_BASS),
+        bass("Needle Bass", "Fast overdriven sweep through the steep low-pass", CIRCUIT_BASS,
+                0,65, 1,62, 6,370, 7,74, 8,1, 9,70, 10,31, 11,110),
+        lead("Relay Whistle", "Narrow band-pass pulse with an octave above", CIRCUIT_BASS,
+                1,55, 2,12, 3,54, 6,1180, 7,74, 8,2, 10,10),
+        pad("Pulse Wash", "Wide, slow pulse movement", CIRCUIT_BASS,
+                0,90, 2,7, 3,78, 4,4, 5,8, 6,2100, 7,16, 10,6),
+
+        bass("Floor Drop", "Clean low fundamental with a short downward pitch drop", CLUB_STACK,
+                0,100, 1,14, 2,27, 4,2, 6,9, 7,68, 8,0, 11,90),
+        bass("Rubber Knock", "A low scoop into a short octave reed", CLUB_STACK,
+                0,90, 1,28, 2,68, 3,2, 6,-5, 7,42, 8,0, 11,82),
+        lead("Rowhouse Horn", "Detuned brass, a fifth reed and a quick scoop", CLUB_STACK,
+                0,24, 1,96, 2,73, 3,1, 4,14, 5,22, 6,-4, 7,65, 8,16, 11,170),
+        lead("Answer Stab", "A clipped octave attack that settles into one pitch", CLUB_STACK,
+                0,36, 1,45, 2,100, 3,2, 4,5, 6,2, 7,35, 8,3, 11,74),
+        pad("Horn Choir", "Held brass with slow vibrato", CLUB_STACK,
+                0,31, 1,78, 2,48, 3,1, 4,18, 6,0, 8,26, 9,35, 11,740)
     ));
 
     static final RoutDrumPatch DEFAULT = defaults(WT_FULL, 0);
@@ -103,6 +143,11 @@ final class RoutSynthPresets {
     private static RoutDrumPresets.Preset bass(String name, String detail, RoutDrumPatch.Engine engine,
                                              int... tone) {
         return preset(name, detail, engine, 0, 8, 245, 75, 126, 1350, 3200, tone);
+    }
+
+    private static RoutDrumPresets.Preset lead(String name, String detail, RoutDrumPatch.Engine engine,
+                                             int... tone) {
+        return preset(name, detail, engine, LEAD, 3, 170, 65, 108, 4200, 9200, tone);
     }
 
     private static RoutDrumPresets.Preset pad(String name, String detail, RoutDrumPatch.Engine engine,

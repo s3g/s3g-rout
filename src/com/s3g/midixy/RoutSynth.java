@@ -66,11 +66,13 @@ final class RoutSynth {
     boolean enabled, keyboard;
     int nextKeyPath = -1;
     final int[] grids = new int[GestureEngine.LANES];
+    final RoutPercLink[] links = new RoutPercLink[GestureEngine.LANES];
     int root, scale = 2, octave = 3, octaves = MAX_OCTAVES;
     float aspect = 16f / 9;
     RoutMidiNotes.Output output = RoutMidiNotes.Output.INTERNAL;
 
     RoutSynth() {
+        Arrays.fill(links, RoutPercLink.OFF);
         java.util.Arrays.fill(cellX, DEFAULT_SITE);
         java.util.Arrays.fill(cellY, DEFAULT_SITE);
         java.util.Arrays.fill(lastNote, REST);
@@ -85,7 +87,9 @@ final class RoutSynth {
     }
 
     boolean sameSettings(RoutSynth other) {
-        return other != null && enabled == other.enabled && keyboard == other.keyboard
+        if (other == null) return false;
+        for (int p = 0; p < links.length; p++) if (!links[p].same(other.links[p])) return false;
+        return enabled == other.enabled && keyboard == other.keyboard
                 && root == other.root && scale == other.scale && octave == other.octave && octaves == other.octaves
                 && output == other.output && bankLevel == other.bankLevel && muteMask == other.muteMask
                 && soloMask == other.soloMask && Arrays.equals(grids, other.grids)
@@ -105,6 +109,7 @@ final class RoutSynth {
         effects = source.effects;
         System.arraycopy(source.duckKeys, 0, duckKeys, 0, duckKeys.length);
         System.arraycopy(source.ensembleSends, 0, ensembleSends, 0, ensembleSends.length);
+        System.arraycopy(source.links, 0, links, 0, links.length);
         System.arraycopy(source.grids, 0, grids, 0, grids.length);
         root = source.root;
         scale = source.scale;

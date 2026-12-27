@@ -56,7 +56,8 @@
         recalls scenes in library order.</p>
         <p>A scene stores all eight banks and their paths, automation, group motion and blends, and the selected bank and contact-size calibration. PERC note assignments and SYNTH scales are saved per bank in each scene. MIDI CC assignments and output format apply across scenes. A project backup carries those settings too. Older six-lane scenes open in Bank A.</p>
 
-        <p>To recall a mix at the start of a performance, set the group assignments, levels and crossfader in <a href="interface.html#bank-mix">Bank Mix</a>, then choose <strong>Scenes → Update</strong> on the saved scene. Recall restores the mix, including whether Xfade is on. A learned hardware fader takes over its assigned value the next time it sends a CC.</p>
+        <p>Keep <strong>Bank Mix → Submixes</strong> open on the upper screen and tap <strong>Scenes</strong> below to switch scenes. The submix assignments, mutes, levels and crossfader update in place. Chain scene changes use the same behavior.</p>
+        <p>To recall a mix at the start of a performance, set the submix assignments, levels and crossfader in <a href="interface.html#bank-mix">Bank Mix</a>, then choose <strong>Scenes → Update</strong> on the saved scene. Recall restores the mix, including whether Xfade is on. A learned hardware fader takes over its assigned value the next time it sends a CC.</p>
         <p>For ways to use a recalled scene in a live set, see <a href="index.html#playing-suggestions">Playing suggestions</a>.</p>
 
         <h3 id="clips">Record automation clips</h3>
@@ -110,6 +111,13 @@
           the first step. <strong>LOOP ON</strong> repeats the chain. Turn it off during playback to
           finish the current pass.</li>
         </ol>
+        <h3 id="chain-cues">Cue the crossfader and Control Clips</h3>
+        <p>Tap <strong>Cue</strong> on a scene step. Each control starts on <strong>Scene</strong>, which recalls the setting saved in that scene. You can override the crossfader, an individual bank’s Control Clip, or both.</p>
+        <ul>
+          <li><strong>Crossfader.</strong> Choose <strong>M1</strong>, <strong>Center</strong> or <strong>M2</strong>, or drag to any position between them. The cue turns the crossfader on at that position. Submix assignments, levels and mutes come from the scene. Banks assigned to Direct play at every position.</li>
+          <li><strong>Control Clip.</strong> Choose <strong>Clip 1–4</strong> to start that slot from the beginning when the step starts. An empty slot plays no automation. Choose <strong>Off</strong> to stop automation for just that bank.</li>
+        </ul>
+        <p>For example, save a scene with <strong>Split 4+4</strong> and add it to the chain twice. Cue the first step to <strong>M1</strong> with Bank A on <strong>Clip 1</strong>, and the second to <strong>M2</strong> with Bank E on <strong>Clip 3</strong>. Choose <strong>Apply</strong> for each step and save the chain. You can ride the crossfader after the cue. Repeating the phrase within that step leaves the fader where you move it.</p>
         <h3 id="phrase-length">Set a scene’s phrase length</h3>
         <p>Hold a saved scene button and choose <strong>PHRASE LENGTH</strong>. <strong>AUTO</strong>
         uses the longest playing path, including its playback rate, direction and grid. Choose a
@@ -154,10 +162,23 @@
           <figcaption>The highlighted row is the current chain. Select another row to switch during playback, or choose EDIT to open its settings.</figcaption>
         </figure>
 
+        <h2 id="scene-packs">Share a scene pack</h2>
+        <p>Open <strong>SETUP → FILES → SCENE PACKS</strong>. Export Pack lets you select saved scenes and chains. Selecting a chain includes every scene it calls, along with the sounds those scenes use. Save or update a scene first to include your latest edits.</p>
+        <p>Name the pack, check the scene count and audio size, then choose <strong>App folder</strong> or <strong>Save as</strong>. To add a pack, choose <strong>Import pack</strong>, review the contents, and confirm. Open the new scenes under <strong>Scenes → Library</strong> or launch the imported chain from <strong>Chain List</strong>. A matching scene name gets a numbered copy, and the imported chain follows that copy.</p>
+        <p>For use during playback, link the app folder once and transfer the pack there with Wi-Fi Share or USB Finder. Choosing a pack from that folder keeps the instrument on screen. <strong>Browse Android Files</strong> opens the system picker, which can pause the instrument.</p>
+        <p>Each <code>.routpack</code> carries the scenes’ paths, sounds, clips and mix. A WAV used in several scenes travels once, with each scene retaining its own slice map and brushes.</p>
+        <h3>Try the high-energy club packs</h3>
+        <ul>
+          <li><a href="downloads/switchyard-rush.routpack" download>Switchyard Rush</a> · Four scenes, 200–212 BPM. In Bank A, the first path in Ignition sweeps through kick, hat and snare, returns to the kick, then crosses the wood block on its way back to the snare. Bank E draws the bass and upper lines through D minor pentatonic pitch cells and rests. Try rotating one percussion path while the others play.</li>
+          <li><a href="downloads/copper-spokes.routpack" download>Copper Spokes</a> · Four scenes, 208–220 BPM. Mix 1 carries the drums and drawn bass. In Mix 2, Bank E’s curved paths cross nodes assigned to different slices of the included reed-like WAV. Try Vacant Beat with the crossfader to the right to hear one path change pitches and direction as it crosses the sample field.</li>
+        </ul>
+        <p>Each pack includes a looping five-entry chain named Crossings Live after the pack title. Look for Crossings in the scene names if you also have the earlier examples.</p>
+
         <h2 id="backup">Back up a project</h2>
         <ol>
           <li>Choose <strong>SETUP → FILES → SAVE PROJECT</strong>.</li>
-          <li>On the first use, tap <strong>Choose folder</strong>, select <strong>Documents</strong> in Android Files, and grant access with <strong>Use this folder</strong>. ROUT creates <code>Documents/s3g ROUT</code> and returns to the Project menu. Tap <strong>Back up project</strong> again.</li>
+          <li>On the first use, tap <strong>Choose folder</strong>, select <strong>Documents</strong> in Android Files, and grant access with <strong>Use this folder</strong>. ROUT creates <code>Documents/s3g ROUT</code> and opens the name field.</li>
+          <li>Enter a name and tap <strong>Save / Update</strong>. The first save creates the project. Saving again with the same name updates that file. To keep a separate version, tap <strong>Save a copy</strong>. For example, with <code>Night Set.routproject</code> already saved, the copy is <code>Night Set (2).routproject</code>. Your next save still targets the original project.</li>
           <li>Keep the resulting <code>.routproject</code> file. It contains all working banks, named scenes, automation clips, sample WAVs, and MIDI settings.</li>
         </ol>
         <p>Use <strong>CHANGE BACKUP FOLDER</strong> in the Project menu to change where new backups go.</p>
@@ -200,7 +221,9 @@
           <li><a href="#scenes">Save and recall scenes</a></li>
           <li><a href="#clips">Record automation clips</a></li>
           <li><a href="#chains">Arrange scenes in a chain</a></li>
+          <li><a href="#chain-cues">Cue the crossfader and Control Clips</a></li>
           <li><a href="#phrase-length">Set a scene’s phrase length</a></li>
+          <li><a href="#scene-packs">Share a scene pack</a></li>
           <li><a href="#backup">Back up a project</a></li>
           <li><a href="#restore">Restore and move files</a></li>
           <li><a href="#video">Record a performance</a></li>

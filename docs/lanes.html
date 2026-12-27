@@ -51,6 +51,7 @@
           <thead><tr><th scope="col">Control</th><th scope="col">Behavior</th></tr></thead>
           <tbody>
             <tr><td>RATE</td><td>Change speed from 0.25× to 4×. Changes take effect from the current playhead.</td></tr>
+            <tr><td>PATH TIMING</td><td>In a SYNTH bank, tap the current timing on PATH to choose AS DRAWN, a grid subdivision, or <a href="synth.html#perc-link">PERC LINK</a>. An empty lane has a tappable timing label too. PERC LINK opens the same settings as SYNTH → BPM. Choose AS DRAWN or a grid to return to the path’s own rate.</td></tr>
             <tr><td>FORWARD / REVERSE / PING-PONG</td><td>Cycle the direction of the path.</td></tr>
             <tr><td>RETRIGGER / CONTINUOUS</td><td>Retrigger briefly releases the gate at the loop seam. Continuous keeps the gate up and interpolates across the seam.</td></tr>
             <tr><td>Z / NORM Z</td><td>Set contact-size gain, or map the take’s measured range to the full Z range. RESET restores the lane’s base placement and Z settings.</td></tr>
@@ -131,11 +132,8 @@
         <h3>Copy a sound to several destinations</h3>
         <p>In the PERC or SYNTH sound browser, highlight a preset and tap <strong>Copy to…</strong>. In a sound editor or the SAMPLE browser, <strong>Copy to…</strong> uses the currently assigned sound. You can also hold <strong>CLIPBOARD</strong> to copy the selected node or path.</p>
         <p>Tap a destination in the <strong>Paste</strong> row for an exact copy, or in <strong>Paste with variation</strong> for a fresh variation of the original. <strong>Variation range</strong> sets the maximum slider movement from the source, from 1% to 25%. Engine and menu choices stay fixed. Basic SYNTH sounds offer exact copies only.</p>
-        <p>The chooser stays open for more destinations. Tap <strong>Done</strong> when finished. To use the same sound in another bank, select a bank in the same mode and open <strong>CLIPBOARD → Paste sound to…</strong>. Each paste that changes a destination takes one <strong>UNDO</strong>.</p>
-        <figure class="screen-narrow">
-          <a class="figure-link" href="images/copy-sound.webp"><img src="images/copy-sound.webp" width="1292" height="882" alt="Copy to for Bank B node N1 with six destination buttons in each row and Variation range at 8%." loading="lazy" decoding="async"></a>
-          <figcaption>Tap a node in the upper row for an exact copy. The same node in the lower row receives a variation within the displayed range.</figcaption>
-        </figure>
+        <p>For example, hold <strong>Clipboard</strong> at A:N1, tap <strong>E</strong> in the destination bank row, then tap <strong>N1</strong> under Paste. Bank A stays on screen when you close the chooser. Enable <strong>Mix</strong> for level, pan and EQ, and <strong>Sends</strong> for the node or path’s send amounts. A highlighted browser preset has only Sound. An assigned node or path offers all three choices.</p>
+        <p>Turn <strong>Sound</strong> off to copy just Mix or Sends. Delay, Reverb and Duck Key amounts can cross between audio bank types. Drum Bus copies between node strips and Ensemble between synth path strips. Choose a compatible bank when Sound is on. Variation affects sound parameters only. Each changed destination takes one Undo.</p>
         <nav class="chapter-nav" aria-label="Adjacent chapters">
           <a href="interface.html" rel="prev">← Interface</a>
           <a href="groups.html" rel="next">Groups →</a>

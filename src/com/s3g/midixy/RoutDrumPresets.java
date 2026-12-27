@@ -13,7 +13,7 @@ import java.util.List;
 final class RoutDrumPresets {
     private static final int LEGACY_MAGIC = 0x52445031, ADSR_MAGIC = 0x52445032, FULL_MAGIC = 0x52445033;
     private static final int ATTACK_CURVE_MAGIC = 0x52445034, MEMBRANE_FILTER_MAGIC = 0x52445035;
-    private static final int PHYSICAL_MAGIC = 0x52445036;
+    private static final int PHYSICAL_MAGIC = 0x52445036, LEAD_MAGIC = 0x52445037;
     static final int MAX_NAME = 48;
     private static final int MAX_COUNT = 8192;
     static final class Preset {
@@ -91,11 +91,17 @@ final class RoutDrumPresets {
     }
 
     static void write(DataOutputStream out, List<Preset> items) throws IOException {
+        write(out, items, false);
+    }
+
+    static void write(DataOutputStream out, List<Preset> items, boolean melodic) throws IOException {
         if (items.size() > MAX_COUNT) throw new IOException("Too many drum presets");
-        boolean physical = items.stream().anyMatch(item -> item.patch.hasPhysicalSettings());
+        boolean lead = items.stream().anyMatch(item -> item.patch.engine.clubVoice()
+                || melodic && item.patch.sound == RoutSynthPresets.LEAD);
+        boolean physical = lead || items.stream().anyMatch(item -> item.patch.hasPhysicalSettings());
         boolean extended = physical || items.stream().anyMatch(item -> item.patch.hasMembraneHighPass());
         boolean attackCurves = extended || items.stream().anyMatch(item -> item.patch.hasAttackCurves());
-        out.writeInt(physical ? PHYSICAL_MAGIC : extended ? MEMBRANE_FILTER_MAGIC
+        out.writeInt(lead ? LEAD_MAGIC : physical ? PHYSICAL_MAGIC : extended ? MEMBRANE_FILTER_MAGIC
                 : attackCurves ? ATTACK_CURVE_MAGIC : FULL_MAGIC);
         out.writeInt(items.size());
         for (Preset item : items) {
@@ -108,7 +114,8 @@ final class RoutDrumPresets {
 
     static List<Preset> read(DataInputStream in, boolean melodic) throws IOException {
         int magic = in.readInt();
-        boolean physical = magic == PHYSICAL_MAGIC;
+        boolean lead = magic == LEAD_MAGIC;
+        boolean physical = lead || magic == PHYSICAL_MAGIC;
         boolean extended = physical || magic == MEMBRANE_FILTER_MAGIC;
         boolean attackCurves = extended || magic == ATTACK_CURVE_MAGIC;
         boolean full = attackCurves || magic == FULL_MAGIC;
@@ -120,7 +127,8 @@ final class RoutDrumPresets {
             String name = in.readUTF();
             if (name.trim().isEmpty() || name.length() > MAX_NAME) throw new IOException("Invalid drum preset name");
             RoutDrumPatch patch = RoutDrumPatch.read(in, magic != LEGACY_MAGIC, full, melodic, attackCurves, extended, physical);
-            if (melodic && (patch.engine.pages == null || patch.sound >= RoutSynthPresets.CATEGORIES.length)) {
+            if (melodic && (patch.engine.pages == null || patch.sound >= RoutSynthPresets.CATEGORIES.length
+                    || !lead && patch.needsLeadFormat())) {
                 throw new IOException("Invalid SYNTH preset");
             }
             presets.add(new Preset(name, patch));

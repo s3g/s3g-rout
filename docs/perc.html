@@ -89,6 +89,7 @@
         Strikes already queued play at their scheduled time, and new crossings follow the new tempo.</p>
         <p><strong>RINGS</strong> shows strike positions around each loop and lets you scrub a path.
         In <strong>SPACE</strong>, orbit around the strike zones to see where the paths cross them.
+        A recorded PERC path can also supply phrase timing and strikes for a <a href="synth.html#perc-link">SYNTH PERC LINK</a>.
         See the <a href="synth.html#timing">shared tempo panel</a> and the
         <a href="lanes.html#playback">path controls</a>.</p>
         <figure class="screen">
@@ -200,8 +201,8 @@
         <div class="table-scroll"><table>
           <thead><tr><th scope="col">FX page</th><th scope="col">What it controls</th></tr></thead>
           <tbody>
-            <tr><td>DUCK</td><td>Raise DUCK KEY on a kick and set the depth, threshold and recovery here. SCOPE selects which strips it ducks. MIX reaches all banks. GROUP reaches the key’s own group. Direct banks key each other.</td></tr>
-            <tr><td>DRUM BUS</td><td>Send PERC and SAMPLE nodes to a parallel drum return. With SCOPE set to MIX, all banks drive one circuit. GROUP runs the same settings separately for Group 1, Group 2 and Direct. Each group’s return follows its fader and mute.</td></tr>
+            <tr><td>DUCK</td><td>Raise DUCK KEY on a kick and set the depth, threshold and recovery here. SCOPE selects which strips it ducks. MIX reaches all banks. SUBMIX reaches the key’s own submix. Direct banks key each other.</td></tr>
+            <tr><td>DRUM BUS</td><td>Send PERC and SAMPLE nodes to a parallel drum return. With SCOPE set to MIX, all banks drive one circuit. SUBMIX runs the same settings separately for Mix 1, Mix 2 and Direct. Each submix’s return follows its fader and mute.</td></tr>
             <tr><td>DELAY / REVERB</td><td>Control the shared returns. Individual sends stay on each node and each SYNTH path.</td></tr>
             <tr><td><a href="#high-pass">HIGH PASS</a></td><td>Roll off bass in the final stereo mix, including the returns.</td></tr>
           </tbody>

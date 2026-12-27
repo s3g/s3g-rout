@@ -1,3 +1,4 @@
+#include "ClubVoices.h"
 #include "FullFm.h"
 #include "FullNoise.h"
 #include "FullReson.h"
@@ -17,7 +18,8 @@ namespace {
 constexpr int blockFrames = 192;
 using Model = std::variant<std::monostate, trkr::FullFmVoice, trkr::FullResonVoice,
                             trkr::FullTableVoice, trkr::FullNoiseVoice, trkr::LowformVoice,
-                            rout::MembraneKick, rout::ScannedVoice>;
+                            rout::MembraneKick, rout::ScannedVoice, rout::club::LadderBass,
+                            rout::club::CircuitBass, rout::club::ClubStack>;
 struct Voice {
     Model model;
     float frequency = 0;
@@ -79,6 +81,10 @@ Java_com_s3g_midixy_RoutNativeDrums_strike(JNIEnv* env, jclass, jlong handle, ji
                 voice.model.emplace<rout::ScannedVoice>().start(words.data(), seed, frequency, pool.rate);
             }
             break;
+        // Keep 7 reserved for MEDIUM, which uses the shared-body renderer.
+        case 8: voice.model.emplace<rout::club::LadderBass>().start(words.data(), seed, frequency, pool.rate); break;
+        case 9: voice.model.emplace<rout::club::CircuitBass>().start(words.data(), seed, frequency, pool.rate); break;
+        case 10: voice.model.emplace<rout::club::ClubStack>().start(words.data(), seed, frequency, pool.rate); break;
     }
 }
 

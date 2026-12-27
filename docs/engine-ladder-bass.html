@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Ladder Bass · s3g ROUT manual</title>
+    <meta name="description" content="Two oscillators and a sub through a driven four-pole low-pass filter.">
+    <link rel="stylesheet" href="assets/styles.css">
+    <script src="assets/lightbox.js" defer></script>
+  </head>
+  <body>
+    <a class="skip" href="#content">Skip to content</a>
+    <header class="site-header">
+      <a class="brand" href="index.html">s3g ROUT <span>MANUAL</span></a>
+      <nav class="top-nav" aria-label="Manual chapters">
+        <a href="index.html">Start</a>
+        <a href="interface.html">Interface</a>
+        <a href="lanes.html">Lanes</a>
+        <a href="groups.html">Groups</a>
+        <a href="perc.html">PERC</a>
+        <a href="sample.html">SAMPLE</a>
+        <a href="synth.html">SYNTH</a>
+        <a href="engines.html" aria-current="location">Engines</a>
+        <a href="midi.html">MIDI</a>
+        <a href="projects.html">Projects</a>
+        <a href="https://github.com/s3g/s3g-rout">GitHub</a>
+      </nav>
+    </header>
+
+    <div class="page-shell">
+      <main class="content" id="content">
+        <h1>Ladder Bass</h1>
+        <p class="lead">Two oscillators and a sub through a driven four-pole low-pass filter.</p>
+        <p class="reference-parent"><a href="engines.html#synth">All engines</a></p>
+
+        <h2 id="play">Play Ladder Bass</h2>
+        <p>Open <strong>SYNTH → SOUND → BROWSE SOUNDS</strong>, choose <strong>LADDER BASS</strong> and select a preset for the path. Load <strong>Cellar Weight</strong> in BASS and draw a low path across two or three notes. Raise LADDER RESONANCE, then bring in CLEAN SUB RETURN to keep the low octave audible beneath the sweep. For a pitched answer on a second path, load <strong>Bent Brass</strong> from LEAD.</p>
+
+        <h2 id="controls">Engine controls</h2>
+        <p>Open Edit Sound and use the page arrows to reach OSCILLATORS and LADDER. AMP and FILTER retain the shared path envelopes. A Control Clip can record changes to these engine controls.</p>
+        <div class="table-scroll"><table class="parameter-table">
+          <thead><tr><th scope="col">Page</th><th scope="col">Control</th><th scope="col">What it controls</th></tr></thead>
+          <tbody>
+            <tr><td>OSCILLATORS</td><td>SAW TO PULSE</td><td>Morph both pitched oscillators from a sawtooth toward a pulse wave.</td></tr>
+            <tr><td>OSCILLATORS</td><td>OSC 2 LEVEL / OSC 2 TUNE / OSC 2 FINE</td><td>Blend the second oscillator, tune it in semitones, and add beating in cents.</td></tr>
+            <tr><td>OSCILLATORS</td><td>SUB OCTAVE / INPUT DRIVE</td><td>Mix a sine one octave down before the filter and drive the oscillator mix into saturation.</td></tr>
+            <tr><td>LADDER</td><td>ENGINE CUTOFF / LADDER RESONANCE</td><td>Set the filter frequency and emphasize the frequencies around it.</td></tr>
+            <tr><td>LADDER</td><td>KEY FOLLOW</td><td>Raise the cutoff on higher notes. At 100% the cutoff tracks the keyboard octave for octave.</td></tr>
+            <tr><td>LADDER</td><td>FILTER SWEEP / SWEEP DECAY</td><td>Set the starting cutoff offset in semitones and the time it takes to settle toward ENGINE CUTOFF.</td></tr>
+            <tr><td>LADDER</td><td>CLEAN SUB RETURN</td><td>Blend the low sine back in after the ladder. It remains available even with SUB OCTAVE at zero.</td></tr>
+          </tbody>
+        </table></div>
+        <nav class="chapter-nav" aria-label="Adjacent engine pages">
+          <a href="engine-scanned.html" rel="prev">← Scanned</a>
+          <a href="engine-circuit-bass.html" rel="next">Circuit Bass →</a>
+        </nav>
+      </main>
+      <nav class="toc" aria-label="On this page">
+        <h2>On this page</h2>
+        <ul>
+          <li><a href="#play">Play Ladder Bass</a></li>
+          <li><a href="#controls">Engine controls</a></li>
+        </ul>
+      </nav>
+    </div>
+  </body>
+</html>

@@ -21,7 +21,8 @@ final class GestureScenes {
     private static final int MAX_SAMPLES = GestureEngine.MAX_CAPTURE_MS / 8 + 2;
 
     private static final int BANK_GROUP_VERSION = 42, GROUP_MUTE_VERSION = 43, SYNTH_DUCK_VERSION = 44;
-    private static final int FX_SCOPE_VERSION = 45;
+    private static final int FX_SCOPE_VERSION = 45, LEAD_VERSION = 46, PERC_LINK_VERSION = 47;
+    private static final int LONG_PERC_LINK_VERSION = 48;
 
     static final class Scene {
         final RoutBankGroups groups;
@@ -218,7 +219,9 @@ final class GestureScenes {
         boolean mixerEq = false, eqFrequency = false, modulation = false, synthEffects = false;
         boolean attackCurves = false, bankMute = false, slicerClip = false, extended = false, weightedBrush = false;
         boolean samplePlayback = false, physical = false, mediumLinked = false, synthDuck = false;
+        boolean leadVoices = false, percLinks = false, longPercLinks = false;
         for (Scene bank : banks) {
+            leadVoices |= bank.clips.hasClubSound();
             percussion |= bank.percussion != null;
             slicerClip |= bank.clips.hasState() || bank.percussion != null && bank.percussion.sampler.hasState();
             bankMute |= bank.muted;
@@ -242,14 +245,27 @@ final class GestureScenes {
                 eqFrequency |= hasEqFrequency(bank.percussion.equalizers);
             }
             if (bank.synth != null) {
+                for (RoutPercLink link : bank.synth.links) {
+                    if (link.source < 0) continue;
+                    percLinks = true;
+                    longPercLinks |= !RoutPercLink.legacyCycles(link.cycles);
+                }
                 attackCurves |= hasAttackCurves(bank.synth.patches);
-                for (RoutDrumPatch patch : bank.synth.patches) physical |= patch != null && patch.hasPhysicalSettings();
+                for (RoutDrumPatch patch : bank.synth.patches) {
+                    if (patch == null) continue;
+                    physical |= patch.hasPhysicalSettings();
+                    leadVoices |= patch.needsLeadFormat();
+                }
                 synthEffects |= bank.synth.hasBankEffects();
                 for (int key : bank.synth.duckKeys) synthDuck |= key != 0;
                 mixerEq |= hasEq(bank.synth.equalizers);
                 eqFrequency |= hasEqFrequency(bank.synth.equalizers);
             }
-            for (GestureEngine.Take take : bank.takes) timedKeys |= take != null && take.keys != null;
+            for (GestureEngine.Take take : bank.takes) {
+                timedKeys |= take != null && take.keys != null;
+                percLinks |= take != null && take.drawEnd > 0;
+                longPercLinks |= take != null && take.duration > GestureEngine.MAX_CAPTURE_MS;
+            }
         }
         int version;
         if (mediumLinked) version = MEDIUM_LINK_VERSION;
@@ -275,6 +291,9 @@ final class GestureScenes {
         else if (synthDuck) version = SYNTH_DUCK_VERSION;
         else if (scene.groups.muteMask != 0) version = GROUP_MUTE_VERSION;
         else if (!scene.groups.same(RoutBankGroups.DIRECT)) version = BANK_GROUP_VERSION;
+        if (leadVoices) version = LEAD_VERSION;
+        if (longPercLinks) version = LONG_PERC_LINK_VERSION;
+        else if (percLinks) version = PERC_LINK_VERSION;
         out.writeInt(version);
         if (version >= LEGACY_PERCUSSION) {
             out.writeByte(banks.length);
@@ -323,6 +342,10 @@ final class GestureScenes {
             if (take.groupPose != GestureEngine.Placement.IDENTITY) writePlacement(out, take.groupPose);
             if (version >= LEGACY_PERCUSSION) out.writeShort(take.recordedBpm);
             if (version >= TIMED_KEYS_VERSION) writeKeys(out, take);
+            if (version >= PERC_LINK_VERSION) {
+                writeTakeTime(out, take.drawStart, take.duration);
+                writeTakeTime(out, take.drawEnd, take.duration);
+            }
         }
         for (GestureGroupMotion.State motion : scene.groupMotions) writeGroupMotion(out, motion);
         for (GestureEngine.GroupBlend blend : scene.groupBlends) {
@@ -335,7 +358,7 @@ final class GestureScenes {
         boolean extended = version >= ENGINE_CLIP_VERSION;
         boolean physical = version >= PHYSICAL_VERSION;
         if (version >= LEGACY_PERCUSSION) writePercussion(out, scene.percussion, version);
-        if (noteBanks) writeSynth(out, scene.synth, attackCurves, extended, physical);
+        if (noteBanks) writeSynth(out, scene.synth, attackCurves, extended, physical, version);
         if (version >= MIXER_EQ_VERSION) {
             boolean eqFrequency = version >= EQ_FREQUENCY_VERSION;
             if (scene.percussion != null) writeEq(out, scene.percussion.equalizers, eqFrequency);
@@ -360,7 +383,7 @@ final class GestureScenes {
     static Scene read(DataInputStream in, RoutSliceSample.Store store) throws IOException {
         if (in.readInt() != MAGIC) throw new IOException("Unsupported scene format");
         int version = in.readInt();
-        if (version < 1 || version > FX_SCOPE_VERSION) {
+        if (version < 1 || version > LONG_PERC_LINK_VERSION) {
             throw new IOException("Unsupported scene format");
         }
         Scene result;
@@ -404,7 +427,8 @@ final class GestureScenes {
         GestureEngine.Take[] takes = new GestureEngine.Take[GestureEngine.LANES];
         for (int i = 0; i < takes.length; i++) {
             if (!in.readBoolean()) continue;
-            int duration = bounded(in.readInt(), 80, GestureEngine.MAX_CAPTURE_MS);
+            int duration = bounded(in.readInt(), 80, version >= LONG_PERC_LINK_VERSION
+                    ? RoutPercLink.MAX_CAPTURE_MS : GestureEngine.MAX_CAPTURE_MS);
             float speed = bounded(in.readFloat(), .25f, 4f);
             GestureEngine.Direction[] directions = GestureEngine.Direction.values();
             GestureEngine.Direction direction = directions[bounded(in.readUnsignedByte(),
@@ -412,7 +436,8 @@ final class GestureScenes {
             boolean retrigger = in.readBoolean();
             boolean playing = in.readBoolean();
             GestureEngine.Placement pose = readPlacement(in, version);
-            int count = bounded(in.readInt(), 1, MAX_SAMPLES);
+            int count = bounded(in.readInt(), 1, duration > GestureEngine.MAX_CAPTURE_MS
+                    ? RoutPercLink.DRAW_POINT_BUDGET + 3 : MAX_SAMPLES);
             ArrayList<GestureEngine.Sample> path = new ArrayList<>(count);
             int lastTime = -1;
             for (int point = 0; point < count; point++) {
@@ -451,8 +476,12 @@ final class GestureScenes {
             }
             int bpm = version >= LEGACY_PERCUSSION ? readBpm(in) : RoutPercussion.DEFAULT_BPM;
             ArrayList<RoutSynth.Key> keys = version >= TIMED_KEYS_VERSION ? readKeys(in, duration) : null;
+            int drawStart = version >= PERC_LINK_VERSION ? bounded(readTakeTime(in, duration), 0, duration - 1) : 0;
+            int drawEnd = version >= PERC_LINK_VERSION ? bounded(readTakeTime(in, duration), 0, duration) : 0;
+            if ((drawStart != 0 || drawEnd != 0) && (keys != null || drawEnd <= drawStart))
+                throw new IOException("Invalid drawn gate");
             takes[i] = new GestureEngine.Take(path, duration, speed, direction,
-                    retrigger, pose, playing, controls, translation, groupPose, group, bpm, keys);
+                    retrigger, pose, playing, controls, translation, groupPose, group, bpm, keys, drawStart, drawEnd);
         }
         GestureGroupMotion.State[] groupMotions = new GestureGroupMotion.State[GestureEngine.GROUPS];
         int groupCount = version >= 10 ? GestureEngine.GROUPS : version >= 6 ? 1 : 0;
@@ -608,12 +637,22 @@ final class GestureScenes {
         return kit;
     }
 
+    // Short takes retain the existing unsigned 16-bit time fields in every scene version.
+    private static void writeTakeTime(DataOutputStream out, int time, int duration) throws IOException {
+        if (duration <= 0xffff) out.writeShort(time);
+        else out.writeInt(time);
+    }
+
+    private static int readTakeTime(DataInputStream in, int duration) throws IOException {
+        return duration <= 0xffff ? in.readUnsignedShort() : in.readInt();
+    }
+
     private static void writeKeys(DataOutputStream out, GestureEngine.Take take) throws IOException {
         out.writeShort(take.keys == null ? 0 : take.keys.size());
         if (take.keys == null) return;
         for (RoutSynth.Key key : take.keys) {
-            out.writeShort(key.strike.time);
-            out.writeShort(key.end);
+            writeTakeTime(out, key.strike.time, take.duration);
+            writeTakeTime(out, key.end, take.duration);
             out.writeByte(key.note);
             out.writeByte(key.velocity);
             out.writeFloat(key.strike.x);
@@ -628,8 +667,8 @@ final class GestureScenes {
         ArrayList<RoutSynth.Key> keys = new ArrayList<>(count);
         int end = 0;
         for (int i = 0; i < count; i++) {
-            int start = bounded(in.readUnsignedShort(), end, duration - 1);
-            end = bounded(in.readUnsignedShort(), start + 1, duration);
+            int start = bounded(readTakeTime(in, duration), end, duration - 1);
+            end = bounded(readTakeTime(in, duration), start + 1, duration);
             int pitch = bounded(in.readUnsignedByte(), 0, 127);
             int velocity = bounded(in.readUnsignedByte(), 1, 127);
             GestureEngine.Sample strike = new GestureEngine.Sample(start, bounded(in.readFloat(), 0, 1),
@@ -640,7 +679,7 @@ final class GestureScenes {
     }
 
     private static void writeSynth(DataOutputStream out, RoutSynth synth, boolean attackCurves,
-                                   boolean extended, boolean physical) throws IOException {
+                                   boolean extended, boolean physical, int version) throws IOException {
         out.writeBoolean(synth != null);
         if (synth == null) return;
         out.writeBoolean(synth.enabled);
@@ -673,6 +712,16 @@ final class GestureScenes {
             out.writeFloat(synth.cellX[cell]);
             out.writeFloat(synth.cellY[cell]);
             out.writeByte(synth.cellSize[cell]);
+        }
+        if (version >= PERC_LINK_VERSION) {
+            for (RoutPercLink link : synth.links) {
+                out.writeByte(link.source);
+                if (link.source >= 0) {
+                    out.writeByte(link.cycles);
+                    out.writeByte(link.node);
+                    out.writeByte(link.pull);
+                }
+            }
         }
     }
 
@@ -714,7 +763,8 @@ final class GestureScenes {
                 RoutDrumPatch patch = RoutDrumPatch.read(in, true, true, true, version >= ATTACK_CURVE_VERSION,
                         version >= ENGINE_CLIP_VERSION, version >= PHYSICAL_VERSION);
                 if (name.trim().isEmpty() || name.length() > RoutDrumPresets.MAX_NAME
-                        || patch.engine.pages == null || patch.sound >= RoutSynthPresets.CATEGORIES.length) {
+                        || patch.engine.pages == null || patch.sound >= RoutSynthPresets.CATEGORIES.length
+                        || version < LEAD_VERSION && patch.needsLeadFormat()) {
                     throw new IOException("Invalid SYNTH patch");
                 }
                 synth.patches[path] = patch;
@@ -738,6 +788,17 @@ final class GestureScenes {
                 if (synth.cellX[cell] < 0 || synth.cellY[cell] < 0) continue;
                 synth.cellX[cell] = (cell / 12 < leftOctaves ? .08f : .55f) + .37f * synth.cellX[cell];
                 synth.cellY[cell] = .085f + .83f * synth.cellY[cell];
+            }
+        }
+        if (version >= PERC_LINK_VERSION) {
+            for (int p = 0; p < synth.links.length; p++) {
+                int source = bounded(in.readByte(), -1, GestureEngine.MIDI_BANKS * GestureEngine.LANES - 1);
+                if (source < 0) continue;
+                int cycles = bounded(in.readUnsignedByte(), 1, RoutPercLink.MAX_CYCLES);
+                if (version < LONG_PERC_LINK_VERSION && !RoutPercLink.legacyCycles(cycles))
+                    throw new IOException("Invalid PERC LINK cycles");
+                synth.links[p] = new RoutPercLink(source, cycles, bounded(in.readByte(), -1, GestureEngine.LANES - 1),
+                        bounded(in.readUnsignedByte(), 0, 100));
             }
         }
         synth.updateMix();

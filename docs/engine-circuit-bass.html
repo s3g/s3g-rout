@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Circuit Bass · s3g ROUT manual</title>
+    <meta name="description" content="Twin oscillators, moving pulse widths, and four filter responses for sharply articulated bass.">
+    <link rel="stylesheet" href="assets/styles.css">
+    <script src="assets/lightbox.js" defer></script>
+  </head>
+  <body>
+    <a class="skip" href="#content">Skip to content</a>
+    <header class="site-header">
+      <a class="brand" href="index.html">s3g ROUT <span>MANUAL</span></a>
+      <nav class="top-nav" aria-label="Manual chapters">
+        <a href="index.html">Start</a>
+        <a href="interface.html">Interface</a>
+        <a href="lanes.html">Lanes</a>
+        <a href="groups.html">Groups</a>
+        <a href="perc.html">PERC</a>
+        <a href="sample.html">SAMPLE</a>
+        <a href="synth.html">SYNTH</a>
+        <a href="engines.html" aria-current="location">Engines</a>
+        <a href="midi.html">MIDI</a>
+        <a href="projects.html">Projects</a>
+        <a href="https://github.com/s3g/s3g-rout">GitHub</a>
+      </nav>
+    </header>
+
+    <div class="page-shell">
+      <main class="content" id="content">
+        <h1>Circuit Bass</h1>
+        <p class="lead">Twin oscillators, moving pulse widths, and four filter responses for sharply articulated bass.</p>
+        <p class="reference-parent"><a href="engines.html#synth">All engines</a></p>
+
+        <h2 id="play">Play Circuit Bass</h2>
+        <p>Open <strong>SYNTH → SOUND → BROWSE SOUNDS</strong>, choose <strong>CIRCUIT BASS</strong> and select a preset for the path. Start with <strong>Switch Bass</strong> in BASS. Hold a low note to hear PULSE MOD DEPTH and RATE, then play it as short repeats to hear the filter attack. Try <strong>Needle Bass</strong> for a steeper low-pass or <strong>Relay Whistle</strong> in LEAD for a narrow band-pass sound.</p>
+
+        <h2 id="controls">Engine controls</h2>
+        <p>Open Edit Sound and use the page arrows to reach OSCILLATORS and FILTER. AMP and FILTER retain the shared path envelopes. A Control Clip can record changes to these engine controls.</p>
+        <div class="table-scroll"><table class="parameter-table">
+          <thead><tr><th scope="col">Page</th><th scope="col">Control</th><th scope="col">What it controls</th></tr></thead>
+          <tbody>
+            <tr><td>OSCILLATORS</td><td>OSC 1 SAW TO PULSE / OSC 1 TO OSC 2</td><td>Set oscillator one’s shape and crossfade between the two oscillators.</td></tr>
+            <tr><td>OSCILLATORS</td><td>OSC 2 TUNE</td><td>Offset the second oscillator by up to one octave in either direction.</td></tr>
+            <tr><td>OSCILLATORS</td><td>PULSE MOD DEPTH / PULSE MOD RATE</td><td>A free-running modulation during the note moves the two pulse widths in opposite directions. Increase the pulse content to hear it clearly.</td></tr>
+            <tr><td>OSCILLATORS</td><td>SQUARE SUB</td><td>Add a square wave one octave below the played note, before the filter.</td></tr>
+            <tr><td>FILTER</td><td>ENGINE CUTOFF / FILTER RESONANCE</td><td>Set the filter frequency and the emphasis around that frequency.</td></tr>
+            <tr><td>FILTER</td><td>FILTER RESPONSE</td><td>LP 12 is a two-pole low-pass. LP 24 adds a second stage. BAND passes a narrow band and HIGH removes lows.</td></tr>
+            <tr><td>FILTER</td><td>FILTER OVERDRIVE</td><td>Drive the oscillator mix before filtering.</td></tr>
+            <tr><td>FILTER</td><td>FILTER SWEEP / SWEEP DECAY</td><td>Move the starting cutoff above or below its resting value and set the decay time.</td></tr>
+          </tbody>
+        </table></div>
+        <nav class="chapter-nav" aria-label="Adjacent engine pages">
+          <a href="engine-ladder-bass.html" rel="prev">← Ladder Bass</a>
+          <a href="engine-club-stack.html" rel="next">Club Stack →</a>
+        </nav>
+      </main>
+      <nav class="toc" aria-label="On this page">
+        <h2>On this page</h2>
+        <ul>
+          <li><a href="#play">Play Circuit Bass</a></li>
+          <li><a href="#controls">Engine controls</a></li>
+        </ul>
+      </nav>
+    </div>
+  </body>
+</html>

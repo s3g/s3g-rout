@@ -83,10 +83,10 @@ final class RoutModulation {
     static String targetLabel(int target) {
         if (mixTarget(target)) {
             if (target < GROUP_1) return "BANK " + RoutPercussion.bankName(target - MIX_BASE) + " LEVEL";
-            if (target == GROUP_1) return "GROUP 1 LEVEL";
-            if (target == GROUP_2) return "GROUP 2 LEVEL";
+            if (target == GROUP_1) return "MIX 1 LEVEL";
+            if (target == GROUP_2) return "MIX 2 LEVEL";
             if (target == CROSSFADE) return "CROSSFADE";
-            if (target >= GROUP_MUTE_1) return "GROUP " + (target - GROUP_MUTE_1 + 1) + " MUTE";
+            if (target >= GROUP_MUTE_1) return "MIX " + (target - GROUP_MUTE_1 + 1) + " MUTE";
             if (target == CROSS_ENABLE) return "CROSSFADE ON";
             return "BANK " + RoutPercussion.bankName(target - BANK_MUTE) + " MUTE";
         }

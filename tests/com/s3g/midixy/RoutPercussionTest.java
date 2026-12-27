@@ -30,6 +30,7 @@ final class RoutPercussionTest {
         synthTiming();
         sustainedAudio();
         synthFactory();
+        clubSynthVoices();
         physicalSynthesis();
         liveCutoff();
         liveEnvelopeEdits();
@@ -918,7 +919,7 @@ final class RoutPercussionTest {
         for (RoutDrumPatch.Engine engine : RoutSynthPresets.ENGINES) {
             for (int category = 0; category < RoutSynthPresets.CATEGORIES.length; category++) {
                 RoutDrumPatch defaults = RoutSynthPresets.defaults(engine, category);
-                check(defaults.engine == engine && defaults.sound == category, "each synth engine has both categories");
+                check(defaults.engine == engine && defaults.sound == category, "each synth engine has a patch in every category");
             }
         }
         java.util.concurrent.atomic.AtomicIntegerArray targets =
@@ -967,6 +968,73 @@ final class RoutPercussionTest {
                 && restored.muteMask == 1 && restored.soloMask == 4 && !restored.audible(0)
                 && restored.routes[0].left == 0 && restored.routes[2].left > 0,
                 "path patches and independent mixer switches survive scene recall");
+    }
+
+    private static void clubSynthVoices() throws Exception {
+        RoutDrumPatch.Engine[] engines = {RoutDrumPatch.Engine.LADDER_BASS,
+                RoutDrumPatch.Engine.CIRCUIT_BASS, RoutDrumPatch.Engine.CLUB_STACK};
+        int[] fields = {6, 8, 3};  // Ladder cutoff, Circuit response, Club reed interval.
+        int[] values = {2600, 3, 2};
+        GestureEngine bank = new GestureEngine();
+        bank.setSynth(true, 0);
+        bank.clips.startRecording(1000);
+        for (int path = 0; path < engines.length; path++) {
+            RoutDrumPatch original = RoutSynthPresets.defaults(engines[path], RoutSynthPresets.LEAD);
+            RoutDrumPatch edited = original.editTone(fields[path], values[path]);
+            bank.synth.patches[path] = original;
+            original.recordChanges(bank.clips, true, path, edited, 1000, -1);
+            check(original.canRetarget(edited), "club controls can change during a held gate");
+            for (int rate : new int[]{44100, 48000, 96000}) {
+                try (RoutNativeDrums pool = new RoutNativeDrums(rate, 2)) {
+                    for (float hz : new float[]{55, 880}) {
+                        float[] baseline = new float[384], changed = new float[384];
+                        for (int slot = 0; slot < 2; slot++) pool.strike(slot, original, 42, hz);
+                        for (int block = 0; block < 8; block++) {
+                            pool.render(0, baseline, 192);
+                            pool.render(1, changed, 192);
+                        }
+                        check(java.util.Arrays.equals(baseline, changed), "matched voices before the edit");
+                        edited.retarget(pool, 1, hz);
+                        // Compare across several bass cycles. Two pulse trains at different
+                        // pitches can share the same level throughout a single audio block.
+                        double referenceEnergy = 0, differenceEnergy = 0;
+                        int blocks = rate / (8 * 192);
+                        for (int block = 0; block < blocks; block++) {
+                            pool.render(0, baseline, 192);
+                            pool.render(1, changed, 192);
+                            for (int frame = 0; frame < changed.length; frame += 2) {
+                                float output = changed[frame];
+                                check(Float.isFinite(output) && Math.abs(output) < 2, "bounded live synth output");
+                                double delta = baseline[frame] - output;
+                                referenceEnergy += baseline[frame] * baseline[frame];
+                                differenceEnergy += delta * delta;
+                            }
+                        }
+                        check(referenceEnergy > .001 && differenceEnergy > .001 * referenceEnergy,
+                                engines[path] + " tone edit is audible at " + hz + " Hz / " + rate);
+                    }
+                }
+            }
+        }
+        bank.clips.finishRecording(1300);
+        GestureScenes.Scene scene = new GestureScenes.Scene(bank.snapshot(), 40, bank.snapshotGroupMotions(),
+                bank.snapshotGroupBlends(), bank.percussion, bank.synth, bank.modulation, false, bank.clips);
+        GestureScenes.Scene restored = roundTrip(scene);
+        restored.clips.restart(0);
+        for (int path = 0; path < engines.length; path++) {
+            RoutDrumPatch stored = restored.synth.patches[path];
+            check(stored.sameVoiceSource(bank.synth.patches[path]) && stored.sound == RoutSynthPresets.LEAD,
+                    "scene keeps the engine, category and source controls");
+            check(restored.clips.soundPatch(true, path, stored, 0).tone(fields[path]) == values[path],
+                    "scene recalls Control Clip onto the same engine and path");
+        }
+        RoutDrumPresets.Preset fmLead = RoutSynthPresets.FACTORY.stream()
+                .filter(item -> item.patch.engine == RoutDrumPatch.Engine.FM_FULL
+                        && item.patch.sound == RoutSynthPresets.LEAD).findFirst().get();
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        RoutDrumPresets.write(new DataOutputStream(bytes), java.util.Collections.singletonList(fmLead), true);
+        check(RoutDrumPresets.read(new DataInputStream(new ByteArrayInputStream(bytes.toByteArray())), true)
+                .get(0).patch.sameVoiceSource(fmLead.patch), "Lead library with only a legacy engine imports");
     }
 
     private static void physicalSynthesis() throws Exception {

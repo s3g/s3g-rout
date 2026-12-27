@@ -86,7 +86,7 @@ final class GestureEngine {
 
     static final class Take {
         final ArrayList<Sample> path;
-        final int duration, recordedBpm;
+        final int duration, recordedBpm, drawStart, drawEnd;
         final List<RoutSynth.Key> keys;
         final float speed, pivotX, pivotY;
         final Direction direction;
@@ -126,6 +126,16 @@ final class GestureEngine {
              Placement placement, boolean playing, GestureAutomation.Take controls,
              GestureAutomation.Take translation, Placement groupPose, int group, int recordedBpm,
              List<RoutSynth.Key> keys) {
+            this(path, duration, speed, direction, retrigger, placement, playing, controls,
+                    translation, groupPose, group, recordedBpm, keys, 0, 0);
+        }
+
+        Take(ArrayList<Sample> path, int duration, float speed, Direction direction, boolean retrigger,
+             Placement placement, boolean playing, GestureAutomation.Take controls,
+             GestureAutomation.Take translation, Placement groupPose, int group, int recordedBpm,
+             List<RoutSynth.Key> keys, int drawStart, int drawEnd) {
+            this.drawStart = drawStart;
+            this.drawEnd = drawEnd;
             this.path = new ArrayList<>(path);
             this.keys = keys == null ? null : new ArrayList<>(keys);
             this.recordedBpm = recordedBpm;
@@ -143,7 +153,8 @@ final class GestureEngine {
             pivotY = pivot(path, false);
         }
         boolean sameRecording(Take other) {
-            return other != null && duration == other.duration && path.equals(other.path)
+            return other != null && duration == other.duration && drawStart == other.drawStart
+                    && drawEnd == other.drawEnd && path.equals(other.path)
                     && java.util.Objects.equals(keys, other.keys);
         }
 
@@ -206,7 +217,9 @@ final class GestureEngine {
         long touchStart;
         long playStart;
         long lastContact;
-        int duration;
+        int duration, drawStart, drawEnd;
+        RoutPercLink.Player pocket;
+        RoutPercussion.HitSink linkedHits, downstream;
         int recordedBpm = RoutPercussion.DEFAULT_BPM;
         long synthPulse = Long.MIN_VALUE;
         int gridNote = RoutSynth.REST, gridVelocity;
@@ -503,6 +516,111 @@ final class GestureEngine {
     RoutSynth synth;
     private long keyCaptureStart = -1;
     private int keyCaptureBpm;
+    GestureEngine[] timingBanks;
+    private RoutPercLink.History strikeHistory;
+    private RoutPercLink captureLink;
+    private long captureFrom, captureUntil;
+    private int capturedDraws;
+    private int capturePointInterval = SAMPLE_INTERVAL_MS;
+
+    double percLinkPeriodMs(int selected) {
+        if (!synthMode() || selected < 0 || selected >= LANES) return 0;
+        RoutPercLink link = synth.links[selected];
+        GestureEngine source = linkSource(link);
+        return source == null ? 0 : source.phrasePeriod(source.lanes[link.source % LANES], link.cycles);
+    }
+
+    boolean armPercCapture(int selected, long now) {
+        if (!synthMode() || selected < 0 || selected >= LANES || freeLane() == null) return false;
+        RoutPercLink link = synth.links[selected];
+        GestureEngine source = linkSource(link);
+        if (source == null) return false;
+        Lane ref = source.lanes[link.source % LANES];
+        double period = source.phrasePeriod(ref, link.cycles);
+        if (period > RoutPercLink.MAX_CAPTURE_MS || period < MIN_CAPTURE_MS) return false;
+        // Keep long strokes bounded while preserving the normal 8 ms resolution for short ones.
+        capturePointInterval = Math.max(SAMPLE_INTERVAL_MS, (int) Math.ceil(period / RoutPercLink.DRAW_POINT_BUDGET));
+        double origin = source.phraseOrigin(ref);
+        // All linked paths start together on the next full phrase boundary.
+        captureFrom = Math.round(origin + (Math.floor((now - origin) / period) + 1) * period);
+        captureUntil = captureFrom + Math.round(period);
+        if (source.strikeHistory == null) source.strikeHistory = new RoutPercLink.History(now);
+        captureLink = link;
+        capturedDraws = 0;
+        if (synth.keyboard) {
+            keyCaptureStart = captureFrom;
+            keyCaptureBpm = percussionClock.bpm;
+        }
+        return true;
+    }
+
+    boolean linkedCapture() { return captureLink != null; }
+    boolean waitingForPhrase(long now) { return linkedCapture() && now < captureFrom; }
+    boolean linkedCaptureDone(long now) { return linkedCapture() && now >= captureUntil; }
+
+    int finishPercCapture(long now, boolean play) {
+        long end = Math.min(now, captureUntil);
+        // Closing the recording window must not lift a finger that is still playing live.
+        if (now >= captureUntil && play) {
+            for (Lane lane : lanes) if (lane.capturing && lane.pointer >= 0) {
+                int finger = lane.pointer, note = lane.keyNote, velocity = lane.keyVelocity;
+                Sample contact = lane.current, strike = lane.keyStrike;
+                end(lane, end, true);
+                lane.pointer = finger;
+                lane.keyNote = note;
+                lane.keyVelocity = velocity;
+                lane.keyStrike = strike;
+                lane.current = contact;
+                lane.overriding = true;
+                lane.gate = true;
+            }
+        }
+        int paths = capturingSynthKeys() ? finishSynthKeys(end, play) : 0;
+        for (Lane lane : lanes) {
+            if (lane.capturing && lane.pointer >= 0) end(lane, end, true);
+            if ((capturedDraws & (1 << lane.index)) != 0) {
+                lane.playing = play;
+                anchor(lane, now, 0);
+                if (play) updatePlayback(lane, now);
+            }
+        }
+        paths |= capturedDraws;
+        captureLink = null;
+        capturedDraws = 0;
+        return paths;
+    }
+
+    private boolean storePhraseStroke(Lane lane, long time) {
+        long start = Math.max(lane.touchStart, captureFrom), end = Math.min(time, captureUntil);
+        if (end <= start || lane.path.isEmpty()) return false;
+        int from = (int) (start - captureFrom), to = (int) (end - captureFrom);
+        ArrayList<Sample> points = new ArrayList<>();
+        Sample first = interpolate(lane.path, start - lane.touchStart);
+        points.add(atTime(first, 0));
+        if (from > 0) points.add(atTime(first, from));
+        for (Sample point : lane.path) {
+            long absolute = lane.touchStart + point.time;
+            if (absolute > start && absolute < end) points.add(atTime(point, (int) (absolute - captureFrom)));
+        }
+        points.add(atTime(interpolate(lane.path, end - lane.touchStart), to));
+        lane.path.clear();
+        lane.path.addAll(points);
+        lane.duration = (int) (captureUntil - captureFrom);
+        lane.drawStart = from;
+        lane.drawEnd = to;
+        lane.pivotX = pivot(points, true);
+        lane.pivotY = pivot(points, false);
+        lane.playing = false;
+        capturedDraws |= 1 << lane.index;
+        synth.links[lane.index] = captureLink;
+        return true;
+    }
+
+    private static Sample atTime(Sample point, int time) {
+        return new Sample(time, point.x, point.y, point.z, point.vx, point.vy);
+    }
+
+
     final RoutPercussion.Clock percussionClock;
     private final int laneStatus, spatialStatus;
     private boolean analysisEnabled;
@@ -658,14 +776,18 @@ final class GestureEngine {
     boolean capturingSynthKeys() { return keyCaptureStart >= 0; }
 
     boolean keyCaptureLimitReached(long time) {
-        return capturingSynthKeys() && time - keyCaptureStart >= MAX_CAPTURE_MS;
+        return capturingSynthKeys() && time >= keyCaptureDeadline();
+    }
+
+    private long keyCaptureDeadline() {
+        return linkedCapture() ? captureUntil : keyCaptureStart + MAX_CAPTURE_MS;
     }
 
     /** Commit each used path on the same clock, including any silence after the final release. */
     int finishSynthKeys(long time, boolean play) {
         if (!capturingSynthKeys()) return 0;
-        long end = Math.min(time, keyCaptureStart + MAX_CAPTURE_MS);
-        int duration = (int) Math.max(MIN_CAPTURE_MS, end - keyCaptureStart);
+        long end = Math.min(time, keyCaptureDeadline());
+        int duration = (int) Math.max(MIN_CAPTURE_MS, (linkedCapture() ? captureUntil : end) - keyCaptureStart);
         int committed = 0;
         for (Lane lane : lanes) {
             if (lane.capturing && lane.keyNote != RoutSynth.REST) end(lane, end, true);
@@ -677,6 +799,7 @@ final class GestureEngine {
             lane.recordedKeys = null;
             if (keys == null || keys.isEmpty()) continue;
             lane.keys = keys;
+            if (linkedCapture()) synth.links[lane.index] = captureLink;
             lane.path.clear();
             Sample first = keys.get(0).strike;
             if (first.time > 0) lane.path.add(new Sample(0, first.x, first.y, first.z, 0, 0));
@@ -697,8 +820,9 @@ final class GestureEngine {
 
     private void endSynthKey(Lane lane, long time, boolean keepCapture) {
         if (lane.capturing && keepCapture) {
-            int start = (int) Math.min(MAX_CAPTURE_MS, lane.touchStart - keyCaptureStart);
-            int end = (int) Math.min(MAX_CAPTURE_MS, Math.max(start + 1L, time - keyCaptureStart));
+            int start = (int) Math.max(0, Math.min(keyCaptureDeadline(), lane.touchStart) - keyCaptureStart);
+            int end = linkedCapture() ? (int) (Math.min(time, captureUntil) - keyCaptureStart)
+                    : (int) Math.min(MAX_CAPTURE_MS, Math.max(start + 1L, time - keyCaptureStart));
             if (lane.recordedKeys == null) lane.recordedKeys = new ArrayList<>();
             List<RoutSynth.Key> keys = lane.recordedKeys;
             if (!keys.isEmpty()) start = Math.max(start, keys.get(keys.size() - 1).end);
@@ -753,12 +877,13 @@ final class GestureEngine {
         lane.current = new Sample(elapsed, x, y, z, vx, vy);
         lane.lastContact = time;
         if (lane.overriding) return;
-        if (lane.capturing && elapsed > MAX_CAPTURE_MS) return;
+        if (lane.capturing && (linkedCapture() ? time > captureUntil : elapsed > MAX_CAPTURE_MS)) return;
         Sample last = lane.path.get(lane.path.size() - 1);
-        if (elapsed - last.time >= SAMPLE_INTERVAL_MS) {
+        int interval = lane.capturing && linkedCapture() ? capturePointInterval : SAMPLE_INTERVAL_MS;
+        if (elapsed - last.time >= interval) {
             // A stationary finger emits few motion events. Keep a hold before its next move.
             int moveStart = elapsed - 24;
-            if (synthMode() && lane.capturing && moveStart - last.time >= SAMPLE_INTERVAL_MS
+            if (synthMode() && lane.capturing && moveStart - last.time >= interval
                     && (x != last.x || y != last.y)) {
                 lane.path.add(new Sample(moveStart, last.x, last.y, last.z, 0, 0));
             }
@@ -787,7 +912,9 @@ final class GestureEngine {
             return;
         }
         int duration = (int) Math.min(MAX_CAPTURE_MS, time - lane.touchStart);
-        if (lane.capturing && keepCapture && duration >= MIN_CAPTURE_MS) {
+        if (lane.capturing && keepCapture && linkedCapture()) {
+            if (!storePhraseStroke(lane, time)) lane.path.clear();
+        } else if (lane.capturing && keepCapture && duration >= MIN_CAPTURE_MS) {
             Sample last = lane.path.get(lane.path.size() - 1);
             if (lane.current.time > last.time && lane.current.time <= duration) {
                 lane.path.add(lane.current);
@@ -841,6 +968,8 @@ final class GestureEngine {
         lane.loopIn = lane.loopOut = 0;
         lane.duration = 0;
         lane.phase = 0;
+        lane.drawStart = lane.drawEnd = 0;
+        lane.pocket = null;
         lane.keys = null;
         lane.playingKey = null;
         lane.path.clear();
@@ -952,6 +1081,8 @@ final class GestureEngine {
     }
 
     void pause(long time) {
+        captureLink = null;
+        strikeHistory = null;
         keyCaptureStart = -1;
         for (Lane lane : lanes) lane.recordedKeys = null;
         if (percussionMode()) percussion.kitGeneration.cancel();
@@ -1235,6 +1366,8 @@ final class GestureEngine {
         }
         if (synth.enabled == enabled) return;
         capturePlaybackPhases(now);
+        captureLink = null;
+        strikeHistory = null;
         synth.enabled = enabled;
         for (Lane lane : lanes) {
             resetSynthGrid(lane);
@@ -1256,7 +1389,7 @@ final class GestureEngine {
     }
 
     private boolean gridPlaysSynth(Lane lane) {
-        return synthMode() && lane.keys == null && synth.grids[lane.index] != 0 && lane.playing
+        return synthMode() && lane.pocket == null && lane.keys == null && synth.grids[lane.index] != 0 && lane.playing
                 && lane.pointer < 0 && lane.scrubPointer < 0;
     }
 
@@ -1316,7 +1449,7 @@ final class GestureEngine {
             this.lane = lane;
             length = motionLength(lane);
             rate = playbackSpeed(lane);
-            divisions = RoutPercussion.divisions(synth.grids[lane.index]);
+            divisions = lane.pocket == null ? RoutPercussion.divisions(synth.grids[lane.index]) : 0;
             long cycle = lane.playing ? elapsedPosition(lane, now) / length : 0;
             double start = lane.playStart + (cycle * length - lane.startPhase) / rate;
             if (bankLoop.active(lane) && lane.playing) {
@@ -1356,6 +1489,23 @@ final class GestureEngine {
         }
     }
 
+    boolean laneUsesPercLink(Lane lane) {
+        return synthMode() && synth.links[lane.index].source >= 0;
+    }
+
+    /** An explicit timing choice also takes an already-linked path back to its own clock. */
+    void selectLaneGrid(Lane lane, int grid, long now) {
+        if (laneUsesPercLink(lane)) {
+            synth.links[lane.index] = RoutPercLink.OFF;
+            lane.pocket = null;
+            if (grid == laneGrid(lane)) {
+                updatePlayback(lane, now);
+                return;
+            }
+        }
+        setLaneGrid(lane, grid, now);
+    }
+
     int laneGrid(Lane lane) {
         if (synthMode()) return synth.grids[lane.index];
         return percussionMode() ? percussion.grids[lane.index] : 0;
@@ -1373,6 +1523,7 @@ final class GestureEngine {
         }
         if (percussion.enabled == enabled) return;
         capturePlaybackPhases(now);
+        strikeHistory = null;
         percussion.enabled = enabled;
         rebaseNoteClock(now);
     }
@@ -1429,7 +1580,17 @@ final class GestureEngine {
         if (!percussionMode()) return;
         for (Lane lane : lanes) {
             if (lane.playing && !lane.overriding && lane.scrubPointer < 0) {
-                playPercussion(lane, now, output);
+                if (strikeHistory != null && !sampleMode()) {
+                    if (lane.linkedHits == null) lane.linkedHits = hit -> {
+                        strikeHistory.add(lane.index, hit);
+                        lane.downstream.accept(hit);
+                    };
+                    lane.downstream = output;
+                    playPercussion(lane, now, lane.linkedHits);
+                    lane.downstream = null;
+                } else {
+                    playPercussion(lane, now, output);
+                }
             }
         }
     }
@@ -1677,6 +1838,11 @@ final class GestureEngine {
                 lane.lastBankPass = pass;
             }
         }
+        RoutPercLink.Player linked = linkedPlayer(lane, time);
+        if (linked != null && lane.keys != null) {
+            renderLinkedKeys(lane, linked);
+            return;
+        }
         if (synthMode() && lane.keys != null) {
             int length = motionLength(lane);
             long elapsed = elapsedPosition(lane, time);
@@ -1687,7 +1853,9 @@ final class GestureEngine {
             return;
         }
         lane.playingKey = null;
-        updateCursor(lane, time);
+        double readPhase = linked == null ? 0 : linked.drawnPhase();
+        if (linked == null) updateCursor(lane, time);
+        else lane.phase = Math.min(motionLength(lane) - 1, (int) (readPhase * motionLength(lane)));
         boolean inSeam = lane.phase >= motionLength(lane);
         if (inSeam && lane.retrigger) {
             release(lane);
@@ -1703,11 +1871,18 @@ final class GestureEngine {
                     (to.x - from.x) / seconds, (to.y - from.y) / seconds);
             lane.gate = true;
         } else {
-            lane.current = loopSample(lane, pathTime(lane, lane.phase),
-                    playbackSpeed(lane) * (backward(lane, lane.phase) ? -1 : 1));
+            float rate = linked == null ? playbackSpeed(lane) : (float) (motionLength(lane) / linked.period);
+            lane.current = loopSample(lane, pathTime(lane, lane.phase), backward(lane, lane.phase) ? -rate : rate);
             lane.gate = true;
         }
         if (lane.gate) lane.current = withLiveOffset(lane, lane.current);
+        if (synthMode() && lane.drawEnd > 0) {
+            int position = pathTime(lane, lane.phase);
+            if (backward(lane, lane.phase)) position--;
+            if (position < lane.drawStart || position >= lane.drawEnd) release(lane);
+        }
+        if (linked != null) linked.observe(this, lane, readPhase,
+                lane.gate ? synth.noteAt(lane.current.x, lane.current.y) : RoutSynth.REST);
         GestureGroupMotion groupMotion = groupMotion(lane);
         if (lane.gate && (lane.controls.playing || lane.controls.recording()
                 || lane.translation.playing || lane.translation.recording()
@@ -1728,6 +1903,87 @@ final class GestureEngine {
         } else {
             lane.outputTime = -1;
         }
+    }
+
+    private GestureEngine linkSource(RoutPercLink link) {
+        if (link.source < 0 || timingBanks == null || link.source / LANES >= timingBanks.length) return null;
+        GestureEngine bank = timingBanks[link.source / LANES];
+        if (bank == this || !bank.percussionMode() || bank.sampleMode() || bank.synthMode()) return null;
+        Lane ref = bank.lanes[link.source % LANES];
+        return ref.playing && ref.duration > 0 && ref.scrubPointer < 0 ? bank : null;
+    }
+
+    private double phrasePeriod(Lane ref, int cycles) {
+        double one = bankLoop.active(ref) ? bankLoop.length() : motionLength(ref) / (double) playbackSpeed(ref);
+        return one * cycles;
+    }
+
+    private double phraseOrigin(Lane ref) {
+        return bankLoop.active(ref) ? bankLoop.group.origin : ref.playStart - ref.startPhase / playbackSpeed(ref);
+    }
+
+    private RoutPercLink.Player linkedPlayer(Lane lane, long now) {
+        RoutPercLink link = synthMode() ? synth.links[lane.index] : RoutPercLink.OFF;
+        GestureEngine source = linkSource(link);
+        if (source == null || bankLoop.active(lane)) {
+            lane.pocket = null;
+            return null;
+        }
+        if (source.strikeHistory == null) source.strikeHistory = new RoutPercLink.History(now);
+        if (lane.pocket == null) lane.pocket = new RoutPercLink.Player();
+        Lane ref = source.lanes[link.source % LANES];
+        lane.pocket.advance(link, source.strikeHistory, source.phraseOrigin(ref),
+                source.phrasePeriod(ref, link.cycles), now, percussionClock.bpm);
+        return lane.pocket;
+    }
+
+    int linkDrawPitch(Lane lane, double fraction) {
+        double phase = fraction * motionLength(lane);
+        double position = pathPosition(lane, phase);
+        if (lane.drawEnd > 0 && (position < lane.drawStart || position >= lane.drawEnd)) return RoutSynth.REST;
+        Sample point = synthPhaseSample(lane, phase, 1);
+        return synth.noteAt(point.x, point.y);
+    }
+
+    // Work in traversal order so reverse strikes enter at note-off and ping-pong has two distinct legs.
+    private double keyEntry(Lane lane, int i, boolean reverse, double leg) {
+        int count = lane.keys.size();
+        RoutSynth.Key key = lane.keys.get(reverse ? count - i - 1 : i);
+        int position = reverse ? lane.regionEnd() - key.end : key.strike.time - lane.travelStart();
+        return leg + position / (double) motionLength(lane);
+    }
+
+    private double linkedAttack(Lane lane, RoutPercLink.Player clock, int i, boolean reverse, double leg) {
+        double at = keyEntry(lane, i, reverse, leg);
+        double legEnd = leg + lane.travelSpan() / (double) motionLength(lane);
+        if (at < leg || at >= legEnd) return at;
+        double prev = i == 0 ? leg : Math.max(leg, keyEntry(lane, i - 1, reverse, leg));
+        double next = i + 1 == lane.keys.size() ? legEnd : Math.min(legEnd, keyEntry(lane, i + 1, reverse, leg));
+        return clock.attack(at, (at + prev) / 2, (at + next) / 2);
+    }
+
+    private void renderLinkedKeys(Lane lane, RoutPercLink.Player clock) {
+        int length = motionLength(lane);
+        lane.phase = Math.min(length - 1, (int) (clock.phase * length));
+        boolean reverse = backward(lane, lane.phase);
+        double leg = reverse && lane.direction == Direction.PING_PONG ? .5 : 0;
+        int low = 0, high = lane.keys.size();
+        while (low < high) {
+            int mid = (low + high) >>> 1;
+            if (linkedAttack(lane, clock, mid, reverse, leg) <= clock.phase) low = mid + 1;
+            else high = mid;
+        }
+        if (low == 0) { release(lane); return; }
+        int index = low - 1;
+        RoutSynth.Key key = lane.keys.get(reverse ? lane.keys.size() - low : index);
+        double gateEnd = linkedAttack(lane, clock, index, reverse, leg)
+                + (key.end - key.strike.time) / (double) length;
+        if (clock.phase >= gateEnd) { release(lane); return; }
+        if (lane.playingKey != key || clock.cycle != lane.keyCycle) lane.articulateKey();
+        lane.playingKey = key;
+        lane.keyCycle = clock.cycle;
+        lane.current = key.strike;
+        lane.gate = true;
     }
 
     private void renderKeyLoop(Lane lane, int position, long cycle) {
@@ -1756,6 +2012,7 @@ final class GestureEngine {
     }
 
     double synthKeyStep(Lane lane) {
+        if (lane.pocket != null) return 0;
         int divisions = RoutPercussion.divisions(synth.grids[lane.index]);
         return divisions == 0 ? 0 : 60000d / lane.recordedBpm / divisions;
     }
@@ -1810,7 +2067,7 @@ final class GestureEngine {
         if (lane.duration == 0) return null;
         return new Take(lane.path, lane.duration, lane.speed, lane.direction, lane.retrigger,
                 lane.placement, lane.playing || lane.transportHeld, lane.controls.snapshot(), lane.translation.snapshot(),
-                lane.groupPose, lane.group, lane.recordedBpm, lane.keys);
+                lane.groupPose, lane.group, lane.recordedBpm, lane.keys, lane.drawStart, lane.drawEnd);
     }
 
     void pastePath(Lane lane, Take take, long time) {
@@ -1901,6 +2158,9 @@ final class GestureEngine {
             lane.path.clear();
             lane.path.addAll(take.path);
         }
+        lane.drawStart = take.drawStart;
+        lane.drawEnd = take.drawEnd;
+        lane.pocket = null;
         lane.duration = take.duration;
         lane.keys = take.keys;
         lane.speed = take.speed;

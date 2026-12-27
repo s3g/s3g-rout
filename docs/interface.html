@@ -72,9 +72,9 @@
         Switch to <strong>PRESSURE</strong> to see contact size as height.</p>
         <figure class="screen">
           <a class="figure-link" href="images/rings.webp">
-            <img src="images/rings.webp" width="1920" height="1080" alt="Six Rings playheads between the G1 and G2 loop controls. Both groups show NO PLAYING PATHS." loading="lazy" decoding="async">
+            <img src="images/rings.webp" width="1920" height="1080" alt="Six Rings playheads between the M1 and M2 loop controls. Both submixes show NO PLAYING PATHS." loading="lazy" decoding="async">
           </a>
-          <figcaption>Both groups have banks assigned. Start a path in either group to enable its IN button.</figcaption>
+          <figcaption>The G1 and G2 labels in this screenshot now read M1 and M2. Both submixes have banks assigned. Start a path in either submix to enable its IN button.</figcaption>
         </figure>
         <figure class="screen">
           <a class="figure-link" href="images/space-six-lanes.webp">
@@ -161,42 +161,42 @@
         Then open <strong>BANK → MIX ALL</strong> to set the level of the whole bank and choose its route.</p>
         <figure class="diagram">
           <a class="figure-link" href="assets/diagrams/audio-signal-flow.svg">
-            <img src="assets/diagrams/audio-signal-flow.svg" width="800" height="454" alt="Six strips feed each bank. Its output selects Direct, Group 1 or Group 2. Both groups feed the crossfader. The dry mix and FX returns join before High Pass and Main. WAV recording branches off before Device Trim." loading="lazy" decoding="async">
+            <img src="assets/diagrams/audio-signal-flow.svg" width="800" height="454" alt="Six strips feed each bank. Its output selects Direct, Mix 1 or Mix 2. Both submixes feed the crossfader. The dry mix and FX returns join before High Pass and Main. WAV recording branches off before Device Trim." loading="lazy" decoding="async">
           </a>
-          <figcaption>The selector shows one bank assigned to Group 1. Direct bypasses the crossfader. With XFADE off, the two group faders work independently. A circled plus marks where signals sum.</figcaption>
+          <figcaption>The selector shows one bank assigned to Mix 1. Direct bypasses the crossfader. With XFADE off, the two submix faders work independently. A circled plus marks where signals sum.</figcaption>
         </figure>
         <p><strong>Mute and solo.</strong> Mute silences one strip. Solo lets you hear the soloed strips in that bank while other banks play.
-        Bank mute silences the bank’s dry sound and effect feeds. Group mute silences its member banks together and preserves their individual levels and mute settings.</p>
+        Bank mute silences the bank’s dry sound and effect feeds. Submix mute silences its member banks together and preserves their individual levels and mute settings.</p>
 
         <h3 id="sends-and-returns">Sends and returns</h3>
         <p>A <strong>SENDS</strong> knob belongs to one node or path in the selected bank. On <strong>FX</strong>, the scope depends on the effect.
         Delay and Reverb are shared across all banks. Duck and Drum Bus each have a <strong>SCOPE</strong> setting. Each SYNTH bank has its own Drive and Ensemble.</p>
         <figure class="diagram">
           <a class="figure-link" href="assets/diagrams/audio-sends-returns.svg">
-            <img src="assets/diagrams/audio-sends-returns.svg" width="800" height="644" alt="Delay and Reverb receive sends after group gain. With MIX scope, Duck and Drum Bus do the same. With GROUP scope, each group has its own duck detector and Drum Bus before its fader. Direct banks share their own processing. Each SYNTH bank has a separate Drive and Ensemble." loading="lazy" decoding="async">
+            <img src="assets/diagrams/audio-sends-returns.svg" width="800" height="644" alt="Delay and Reverb receive sends after submix gain. With MIX scope, Duck and Drum Bus do the same. With SUBMIX scope, each submix has its own duck detector and Drum Bus before its fader. Direct banks share their own processing. Each SYNTH bank has a separate Drive and Ensemble." loading="lazy" decoding="async">
           </a>
-          <figcaption>Solid arrows carry audio. Dashed arrows show which strips the Duck detector turns down. A triangle marks group gain, including level, mute and crossfader. Direct banks pass through at unity.</figcaption>
+          <figcaption>Solid arrows carry audio. Dashed arrows show which strips the Duck detector turns down. A triangle marks submix gain, including level, mute and crossfader. Direct banks pass through at unity.</figcaption>
         </figure>
-        <p><strong>Try it with two groups.</strong> Put Bank A in Group 1 and Bank E in Group 2. Raise REVERB on one strip in each bank.
+        <p><strong>Try it with two submixes.</strong> Put Bank A in Mix 1 and Bank E in Mix 2. Raise REVERB on one strip in each bank.
         Turning up Bank A’s strip send adds more of that strip to the reverb. Changing <strong>FX → REVERB → RETURN</strong> changes the reverb level you hear from both banks.
-        Fade toward Group 2 and Bank A feeds less new sound into the reverb. Its existing tail can still ring out.</p>
+        Fade toward Mix 2 and Bank A feeds less new sound into the reverb. Its existing tail can still ring out.</p>
         <p><strong>Inside a SYNTH bank.</strong> All six paths feed that bank’s DRIVE. Each path has its own ENSEMBLE send, and the six paths share one Ensemble return.
-        Changing its RETURN affects only that bank. The return follows the bank’s group mute and crossfader.</p>
-        <p><strong>FX → DUCK → SCOPE.</strong> Choose <strong>MIX</strong> to let a kick in Group 1 duck a synth in Group 2.
-        Choose <strong>GROUP</strong> to let the kick duck only the other strips in Group 1. The key strip keeps its level.
-        With GROUP, each detector listens before the group fader, so the amount of ducking stays consistent as you crossfade.
+        Changing its RETURN affects only that bank. The return follows the bank’s submix mute and crossfader.</p>
+        <p><strong>FX → DUCK → SCOPE.</strong> Choose <strong>MIX</strong> to let a kick in Mix 1 duck a synth in Mix 2.
+        Choose <strong>SUBMIX</strong> to let the kick duck only the other strips in Mix 1. The key strip keeps its level.
+        With SUBMIX, each detector listens before the submix fader, so the amount of ducking stays consistent as you crossfade.
         Set <strong>ROUTE</strong> to <strong>DRY</strong> for dry sound or <strong>DRY + SENDS</strong> to include the strips’ Drum, Delay and Reverb feeds.</p>
         <p><strong>FX → DRUM BUS → SCOPE.</strong> Choose <strong>MIX</strong> for one return fed by all PERC and SAMPLE banks.
-        Choose <strong>GROUP</strong> to drive and compress each group’s drum sends separately. The same circuit settings apply to all groups.
-        Each group’s level, mute and crossfader control its processed return along with its dry sound.</p>
-        <p>The two scopes are independent and saved with the scene. Both default to MIX. For an effect set to GROUP, all Direct banks share a third detector or drum return.</p>
+        Choose <strong>SUBMIX</strong> to drive and compress each submix’s drum sends separately. The same circuit settings apply to all submixes.
+        Each submix’s level, mute and crossfader control its processed return along with its dry sound.</p>
+        <p>The two scopes are independent and saved with the scene. Both default to MIX. For an effect set to SUBMIX, all Direct banks share a third detector or drum return.</p>
         <p><strong>Output.</strong> HIGH PASS filters the dry sound and returns together. MAIN sets playback and WAV recording level. DEVICE TRIM adjusts jack playback independently of the recording level.</p>
 
         <h3 id="group-loops">Loop playing paths in Rings</h3>
-        <p><strong>UNASSIGNED</strong> means the group has no banks. Assign banks under <strong>BANK → MIX ALL → GROUPS</strong>, or choose <strong>SPLIT 4+4</strong>. Banks set to Direct keep playing independently. <strong>NO PLAYING PATHS</strong> means a bank is assigned but its paths are stopped. Start a path to enable <strong>IN</strong>. If you pause or clear the last playing path during a group loop, the remaining paused paths resume at the same loop position.</p>
-        <p>Assign banks in <strong>BANK → MIX ALL → GROUPS</strong>, start the paths you want to hear, then open <strong>RINGS</strong>. Use the left column for <strong>G1</strong> and the right column for <strong>G2</strong>. Each column controls all banks assigned to its group. Scrub the six rings in the center. Direct banks play freely.</p>
+        <p><strong>UNASSIGNED</strong> means the submix has no banks. Assign banks under <strong>BANK → MIX ALL → SUBMIXES</strong>, or choose <strong>SPLIT 4+4</strong>. Banks set to Direct keep playing independently. <strong>NO PLAYING PATHS</strong> means a bank is assigned but its paths are stopped. Start a path to enable <strong>IN</strong>. If you pause or clear the last playing path during a submix loop, the remaining paused paths resume at the same loop position.</p>
+        <p>Assign banks in <strong>BANK → MIX ALL → SUBMIXES</strong>, start the paths you want to hear, then open <strong>RINGS</strong>. Use the left column for <strong>M1</strong> and the right column for <strong>M2</strong>. Each column controls all banks assigned to its submix. Scrub the six rings in the center. Direct banks play freely.</p>
         <p>Tap <strong>IN</strong> to mark the current position of each playing path. Tap <strong>OUT</strong> to mark the end and immediately loop that passage. The paths keep their relative timing, speeds and directions. Paused paths stay paused. Tap <strong>EXIT</strong> to continue from the current positions. <strong>RESTART</strong> plays the captured loop again from its In marks.</p>
-        <p><strong>½</strong> shortens the captured loop and <strong>×2</strong> lengthens it up to its original duration. The readout shows the fraction and duration in milliseconds. <strong>REWIND</strong> returns the group’s paths to their beginnings, or to their In marks during a loop. The DJ44 and Rings control the same loop. Loop marks are temporary performance controls.</p>
+        <p><strong>½</strong> shortens the captured loop and <strong>×2</strong> lengthens it up to its original duration. The readout shows the fraction and duration in milliseconds. <strong>REWIND</strong> returns the submix’s paths to their beginnings, or to their In marks during a loop. The DJ44 and Rings control the same loop. Loop marks are temporary performance controls.</p>
         <h2 id="bank-mix">Mix across banks</h2>
         <p>In PERC, SAMPLE and SYNTH, <strong>EQ</strong> shapes each strip before its effect sends. It
         provides a 180 Hz low shelf, a sweepable mid bell, and a 4.5 kHz high shelf, each with up
@@ -211,13 +211,13 @@
         effects ring out. MIDI notes and CCs keep running. Scenes store bank mutes with the mixer
         settings.</p>
         <p>Mix All reopens the last tab you used, including after restarting ROUT. On first use it opens Banks.</p>
-        <p>In <strong>BANK → MIX ALL → GROUPS</strong>, tap <strong>SPLIT 4+4</strong> to put A–D in Group 1 and E–H in Group 2. Tap any bank letter to cycle through Direct, 1 and 2. The two group faders scale their member banks together. Their individual fader positions stay where you set them on the Banks tab.</p>
-        <p>Turn <strong>XFADE ON</strong> and drag the wide crossfader left for Group 1 or right for Group 2. The center blends both groups at equal power. With Xfade off, both group faders work independently. A Direct bank plays through either setting. Paths and outgoing MIDI keep running, and shared delay and reverb can ring out after a fade. Each group has its own Mute button below its fader. Muting a group preserves its fader and the mutes on individual banks. Saving the scene recalls the assignments, group levels and mutes, the crossfader position and its on/off setting.</p>
+        <p>A submix combines whole banks under one fader. Use the <strong>Groups</strong> tab on the lower screen to move paths together. In <strong>BANK → MIX ALL → SUBMIXES</strong>, tap <strong>SPLIT 4+4</strong> to put A–D in Mix 1 and E–H in Mix 2. Tap a bank letter to cycle through <strong>DIRECT</strong>, <strong>MIX 1</strong> and <strong>MIX 2</strong>. The two submix faders scale their member banks together. Their individual fader positions stay where you set them on the Banks tab.</p>
+        <p>Turn <strong>XFADE ON</strong> and drag the wide crossfader left for Mix 1 or right for Mix 2. The center blends both submixes at equal power. With Xfade off, both submix faders work independently. A Direct bank plays through either setting. Paths and outgoing MIDI keep running, and shared delay and reverb can ring out after a fade. Each submix has its own Mute button below its fader. Muting a submix preserves its fader and the mutes on individual banks. Saving the scene recalls the assignments, submix levels and mutes, the crossfader position and its on/off setting.</p>
         <figure class="screen">
-          <a class="figure-link" data-lightbox href="images/bank-groups.webp"><img src="images/bank-groups.webp" width="1920" height="1080" alt="Bank Mix with A through D in Group 1, E through G in Group 2 and H set to Direct. Both group faders are at 100%." loading="lazy" decoding="async"></a>
-          <figcaption>Bank H stays audible across the fade. The handle shows the position between Group 1 on the left and Group 2 on the right.</figcaption>
+          <a class="figure-link" data-lightbox href="images/bank-groups.webp"><img src="images/bank-groups.webp" width="1920" height="1080" alt="Bank Mix with A through D in Mix 1, E through G in Mix 2 and H set to Direct. Both submix faders are at 100%." loading="lazy" decoding="async"></a>
+          <figcaption>The screenshot shows the earlier Groups label for Submixes. Bank H stays audible across the fade. The handle shows the position between Mix 1 on the left and Mix 2 on the right.</figcaption>
         </figure>
-        <p><a href="midi.html#dj-controller">Set up two group faders and a crossfader on a DJ controller.</a></p>
+        <p><a href="midi.html#dj-controller">Set up two submix faders and a crossfader on a DJ controller.</a></p>
         <h2 id="output">Effects and audio output</h2>
         <p><strong>SYNTH → FX</strong> includes a stereo <strong>ENSEMBLE</strong> return with rate,
         depth, and width controls. Raise a path’s ENSEMBLE send to feed it. <strong>DRIVE</strong>

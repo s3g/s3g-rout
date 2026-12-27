@@ -59,6 +59,15 @@ final class RoutParameterClips {
         return false;
     }
 
+    boolean hasClubSound() {
+        for (Clip slot : slots) {
+            for (int id : slot.values.subMap(SOUND, true, WEIGHTED_BRUSH, false).keySet()) {
+                if (soundEngine(id).clubVoice()) return true;
+            }
+        }
+        return false;
+    }
+
     boolean hasPhysicalSound() {
         for (Clip slot : slots) {
             for (int id : slot.values.subMap(SOUND, true, WEIGHTED_BRUSH, false).keySet()) {
@@ -355,7 +364,7 @@ final class RoutParameterClips {
         boolean synth = strip >= GestureEngine.LANES;
         if (engine == null || synth && (engine.pages == null || engine == RoutDrumPatch.Engine.MEMBRANE_KICK
                 || engine == RoutDrumPatch.Engine.MEDIUM)
-                || !synth && (engine == RoutDrumPatch.Engine.LOWFORM || engine == RoutDrumPatch.Engine.SCANNED)) return null;
+                || !synth && engine.synthOnly()) return null;
         int field = (id - SOUND) % ENGINE_STRIDE;
         if (field < SOUND_TONE_OFFSET) {
             return engine != RoutDrumPatch.Engine.MEDIUM && field < RoutDrumPatch.SHAPE.length

@@ -208,7 +208,61 @@ public final class RoutBankGroupsTest {
         }
     }
 
+    private static void chainCues() throws IOException {
+        RoutSceneChain.Step scene = new RoutSceneChain.Step("one", "One", 2);
+        RoutSceneChain.Step cue = scene.withCrossfade(27).withClip(0, 2).withClip(7, RoutSceneChain.CLIP_OFF);
+        RoutBankGroups mix = RoutBankGroups.DIRECT.split().assign(6, 0).level(1, 70).mute(2, true).fade(false, 81);
+        check(scene.recallMix(mix) == mix && !scene.hasCue(), "ordinary scene step leaves saved mix intact");
+        check(cue.recallMix(mix).same(mix.fade(true, 27)), "cue sets only fader position and enable");
+        check(scene.withCrossfade(0).recallMix(RoutBankGroups.DIRECT.split()).gain(4) == 0
+                && scene.withCrossfade(100).recallMix(RoutBankGroups.DIRECT.split()).gain(0) == 0,
+                "G1 and G2 isolate their side of split 4+4");
+        RoutSceneChain chain = new RoutSceneChain(Arrays.asList(cue.withQuarters(3).withRepeats(2),
+                RoutSceneChain.Step.rest(), scene.withCrossfade(100), scene), true);
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        chain.write(new DataOutputStream(bytes));
+        RoutSceneChain loaded = RoutSceneChain.read(new DataInputStream(new ByteArrayInputStream(bytes.toByteArray())))
+                .remap(Collections.singletonMap("one", "imported"), Collections.singletonMap("one", "Imported"));
+        check(loaded.loop && loaded.steps.get(0).sameCue(cue) && loaded.steps.get(0).quarters == 3
+                && loaded.steps.get(0).repeats == 2 && loaded.steps.get(0).scene.equals("imported")
+                && loaded.steps.get(1).isRest() && loaded.steps.get(2).crossfade == 100
+                && !loaded.steps.get(3).hasCue(), "pack remap and duration edits preserve each occurrence's cue");
+        byte[] invalid = bytes.toByteArray();
+        invalid[invalid.length - 1] = 6;
+        try {
+            RoutSceneChain.read(new DataInputStream(new ByteArrayInputStream(invalid)));
+            throw new AssertionError("invalid clip cue accepted");
+        } catch (IOException expected) { }
+        bytes.reset();
+        new RoutSceneChain(Collections.singletonList(scene), false).write(new DataOutputStream(bytes));
+        check(new DataInputStream(new ByteArrayInputStream(bytes.toByteArray())).readInt() == 1
+                && !RoutSceneChain.read(new DataInputStream(new ByteArrayInputStream(bytes.toByteArray()))).steps.get(0).hasCue(),
+                "uncued chains retain their original file format");
+
+        GestureEngine bank = new GestureEngine();
+        bank.setPercussion(true, 0);
+        int control = RoutParameterClips.mix(false, 0, RoutParameterClips.LEVEL);
+        bank.clips.select(1, 0);
+        bank.clips.startRecording(0);
+        bank.clips.record(control, 0, 42, 65);
+        bank.clips.stop();
+        bank.clips.select(0, 10);
+        scene.recallClip(0, bank, 100);
+        check(bank.clips.selected == 0 && !bank.clips.playing, "Scene keeps saved clip transport");
+        cue.recallClip(0, bank, 1000);
+        check(bank.clips.selected == 1 && bank.clips.running() && bank.clips.phase(1000) == 0
+                && bank.clips.value(control, 1000, 0) == 65, "numbered cue starts bank automation at zero");
+        cue.recallClip(0, bank, 1100);
+        check(bank.clips.phase(1100) == 0, "reentering the same slot restarts its automation");
+        cue.recallClip(7, bank, 1200);
+        check(!bank.clips.playing && bank.clips.selected == 1, "Off stops only control clip playback");
+        scene.withClip(0, 4).recallClip(0, bank, 1400);
+        check(!bank.clips.playing && bank.clips.selected == 3, "empty slot doesn't leave previous automation running");
+        System.out.println("Chain step crossfader and bank clip recall passed.");
+    }
+
     public static void main(String[] args) throws Exception {
+        chainCues();
         sceneAndMidi();
         scopeRecall();
         drumScopes();

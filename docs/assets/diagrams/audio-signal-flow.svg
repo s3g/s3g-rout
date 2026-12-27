@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="800" height="454" viewBox="0 0 800 454" role="img" aria-labelledby="title desc">
   <title id="title">Mixer, bank assignment and output</title>
-  <desc id="desc">Six node or path strips feed their bank mixer. Each bank selects Direct, Group 1 or Group 2. The two groups have separate levels and mutes and feed the optional crossfader. Direct bypasses both groups. The dry mix and effects returns sum before High Pass and Main. WAV recording takes the signal before Device Trim.</desc>
+  <desc id="desc">Six node or path strips feed their bank mixer. Each bank selects Direct, Mix 1 or Mix 2. The two submixes have separate levels and mutes and feed the optional crossfader. Direct bypasses both submixes. The dry mix and effects returns sum before High Pass and Main. WAV recording takes the signal before Device Trim.</desc>
   <defs>
     <style>
       text { font-family: Helvetica, Arial, sans-serif; fill: #202020; }
@@ -57,9 +57,9 @@
   <path d="M212 215H660V252" class="feed"/>
   <text x="329" y="207" class="port mid">DIRECT</text>
   <rect x="263" y="243" width="149" height="34" class="block"/>
-  <text x="337.5" y="265" class="face">GROUP 1</text>
+  <text x="337.5" y="265" class="face">MIX 1</text>
   <rect x="263" y="288" width="149" height="34" class="block"/>
-  <text x="337.5" y="310" class="face">GROUP 2</text>
+  <text x="337.5" y="310" class="face">MIX 2</text>
   <path d="M212 260H263" class="feed"/>
   <path d="M212 305H263" class="feed"/>
   <text x="340" y="344" class="note mid">Each has level and mute</text>

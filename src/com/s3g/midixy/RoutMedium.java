@@ -22,6 +22,7 @@ final class RoutMedium {
     private final Point[] points = new Point[POINTS];
     private final Connection[] connections = new Connection[LINKS.length];
     private final Modes modes = new Modes();
+    final float[] rawL = new float[POINTS], rawR = new float[POINTS];
     final float[] left = new float[POINTS], right = new float[POINTS];
     private int write, remaining;
     private float tailGain, oldFade, waveEnergy;
@@ -67,6 +68,8 @@ final class RoutMedium {
         if (reset) {
             for (int i = 0; i < POINTS; i++) {
                 Point point = points[i];
+                point.oldRawL = active() ? rawL[i] : 0;
+                point.oldRawR = active() ? rawR[i] : 0;
                 point.oldLeft = active() ? left[i] : 0;
                 point.oldRight = active() ? right[i] : 0;
                 point.clear(hit == null ? patch : hit.mediumPatch(i, DEFAULT));
@@ -177,6 +180,8 @@ final class RoutMedium {
         modes.tick(points, slew);
         for (int i = 0; i < POINTS; i++) {
             Point point = points[i];
+            rawL[i] = oldFade * point.oldRawL;
+            rawR[i] = oldFade * point.oldRawR;
             left[i] = oldFade * point.oldLeft;
             right[i] = oldFade * point.oldRight;
             if (point.mix == null) continue;
@@ -203,6 +208,8 @@ final class RoutMedium {
                 sampleL = point.eq.left;
                 sampleR = point.eq.right;
             }
+            rawL[i] += sampleL * tailGain;
+            rawR[i] += sampleR * tailGain;
             left[i] += sampleL * point.left * tailGain;
             right[i] += sampleR * point.right * tailGain;
         }
@@ -424,7 +431,7 @@ final class RoutMedium {
         float coupling, modal, targetModal, radiation, targetRadiation;
         float incoming, pressure, outgoing, radiated, radiationLow;
         float impulsePhase = 1, impulseStep, grain, force, impact, previous;
-        float left, right, dcLeft, dcRight, oldLeft, oldRight;
+        float left, right, dcLeft, dcRight, oldLeft, oldRight, oldRawL, oldRawR;
         int noise;
 
         Point(RoutMixerEq.Table eq) { this.eq = new RoutMixerEq.Filter(eq); }

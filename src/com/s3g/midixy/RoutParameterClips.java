@@ -25,6 +25,11 @@ final class RoutParameterClips {
     private static final int WEIGHTED_BRUSH = 0x8000;
     private static final int WEIGHTED_BRUSH_END = WEIGHTED_BRUSH
             + GestureEngine.LANES * (RoutSampler.CONTROLS.length - RoutSampler.FIRST_WEIGHTED_BRUSH);
+    private static final int SYNTH_SAMPLE = 0x9000;
+    static int sampleVoice(int path, RoutSampler.Control control) {
+        return SYNTH_SAMPLE + control.ordinal() * GestureEngine.LANES + path;
+    }
+
     static final int SOUND_TONE_OFFSET = 32;
     private final Clip[] slots = new Clip[SLOTS];
     private final BitSet written = new BitSet();
@@ -77,14 +82,31 @@ final class RoutParameterClips {
         return false;
     }
 
+    boolean hasSynthSampleFrom(RoutSampler.Control control) {
+        int first = sampleVoice(0, control);
+        for (Clip slot : slots) if (!slot.values.subMap(first, true, INSERT, false).isEmpty()) return true;
+        return false;
+    }
+
+    boolean hasSynthSample() {
+        for (Clip slot : slots) if (!slot.values.subMap(SYNTH_SAMPLE, true, INSERT, false).isEmpty()) return true;
+        return false;
+    }
+
     boolean hasWeightedBrush() {
-        for (Clip slot : slots) if (slot.values.ceilingKey(WEIGHTED_BRUSH) != null) return true;
+        for (Clip slot : slots) if (!slot.values.subMap(WEIGHTED_BRUSH, true, INSERT, false).isEmpty()) return true;
+        return false;
+    }
+
+    boolean hasStrikeSamples() {
+        int first = brush(0, RoutSampler.Control.BODY_POS);
+        for (Clip slot : slots) if (!slot.values.subMap(first, true, INSERT, false).isEmpty()) return true;
         return false;
     }
 
     boolean hasSamplePlayback() {
         int first = brush(0, RoutSampler.Control.RETRIGGER);
-        for (Clip slot : slots) if (slot.values.ceilingKey(first) != null) return true;
+        for (Clip slot : slots) if (!slot.values.subMap(first, true, INSERT, false).isEmpty()) return true;
         return false;
     }
 
@@ -224,6 +246,24 @@ final class RoutParameterClips {
         }
     }
 
+    void migrateCellAutomation() {
+        for (Clip clip : slots) {
+            for (int path = 0; path < GestureEngine.LANES; path++) {
+                for (RoutSampler.Control control : RoutSampler.CONTROLS) {
+                    TreeMap<Integer, Integer> curve = clip.values.remove(brush(path, control));
+                    if (curve != null) clip.values.put(sampleVoice(path, control), curve);
+                }
+            }
+            for (int id = 0; id < GestureEngine.LANES * MIX_STRIDE; id++) {
+                TreeMap<Integer, Integer> curve = clip.values.remove(id);
+                if (curve != null) {
+                    TreeMap<Integer, Integer> replaced = clip.values.put(id + GestureEngine.LANES * MIX_STRIDE, curve);
+                    if (replaced != null) clip.points -= replaced.size();
+                }
+            }
+        }
+    }
+
     RoutParameterClips copy() {
         RoutParameterClips copy = new RoutParameterClips();
         copy.selected = selected;
@@ -288,7 +328,31 @@ final class RoutParameterClips {
         return clips;
     }
 
+    private static final int INSERT = 0xa000;
+    private static final int INSERT_END = INSERT + 20 * GestureEngine.LANES;
+
+    static int insert(boolean synth, int strip, RoutInsert.Type type, int field) {
+        return INSERT + ((synth ? type.pathClip : type.nodeClip) * 2 + field) * GestureEngine.LANES + strip;
+    }
+
+    boolean hasInsertsFrom(RoutInsert.Type first) {
+        int start = insert(false, 0, first, 0);
+        for (Clip slot : slots) if (slot.values.ceilingKey(start) != null) return true;
+        return false;
+    }
+
+    private static RoutInsert.Type insertType(int id) {
+        int block = (id - INSERT) / (2 * GestureEngine.LANES);
+        for (RoutInsert.Type type : RoutInsert.TYPES) {
+            if (block == type.nodeClip || block == type.pathClip) return type;
+        }
+        throw new IllegalArgumentException("Unknown insert address " + id);
+    }
+
+    private static int insertField(int id) { return (id - INSERT) / GestureEngine.LANES % 2; }
+
     static boolean discrete(int id) {
+        if (id >= INSERT) return false;
         if (id >= WEIGHTED_BRUSH) return brushControl(id).discrete;
         if (id < SOUND) return id >= BRUSH && brushControl(id).discrete;
         RoutDrumPatch.Parameter parameter = soundParameter(id);
@@ -296,6 +360,8 @@ final class RoutParameterClips {
     }
 
     static int targetChannel(int id) {
+        if (id >= INSERT) return (id - INSERT) % GestureEngine.LANES;
+        if (id >= SYNTH_SAMPLE) return (id - SYNTH_SAMPLE) % GestureEngine.LANES;
         if (id >= WEIGHTED_BRUSH) return (id - WEIGHTED_BRUSH) % GestureEngine.LANES;
         if (id >= SOUND) return (id - SOUND) / STRIP_STRIDE % GestureEngine.LANES;
         if (id < BRUSH) return id / MIX_STRIDE % GestureEngine.LANES;
@@ -304,6 +370,14 @@ final class RoutParameterClips {
     }
 
     static String targetLabel(int id) {
+        if (id >= INSERT) {
+            int strip = targetChannel(id);
+            RoutInsert.Type type = insertType(id);
+            int block = (id - INSERT) / (2 * GestureEngine.LANES);
+            String name = block == type.pathClip ? RoutPercussion.pathName(strip) : RoutPercussion.nodeName(strip);
+            return name + " " + type.label() + " " + type.fields[insertField(id)].label;
+        }
+        boolean sampleVoice = id >= SYNTH_SAMPLE;
         int channel = targetChannel(id);
         if (id < BRUSH) {
             boolean synth = id / MIX_STRIDE >= GestureEngine.LANES;
@@ -323,7 +397,11 @@ final class RoutParameterClips {
                 && ordinal <= RoutSampler.Control.AMP_CURVE.ordinal() ? "AMP "
                 : ordinal >= RoutSampler.Control.FILTER_ATTACK.ordinal()
                 && ordinal <= RoutSampler.Control.FILTER_CURVE.ordinal() ? "FILTER " : "";
-        return RoutPercussion.nodeName(channel) + " " + prefix + control.label;
+        if (control == RoutSampler.Control.GRAIN_PROCESS) prefix = "GRAIN ";
+        if (control == RoutSampler.Control.CYCLE_PROCESS) prefix = "WAVESET ";
+        String slot = sampleVoice ? RoutPercussion.pathName(channel) : RoutPercussion.nodeName(channel);
+        String label = sampleVoice && control == RoutSampler.Control.HIT_TAIL ? "BEND TIME" : control.label;
+        return slot + " " + prefix + label;
     }
 
     static String targetScope(int id) {
@@ -335,6 +413,7 @@ final class RoutParameterClips {
     }
 
     static String targetValue(int id, int value) {
+        if (id >= INSERT) return RoutInsert.format(insertType(id), insertField(id), value);
         if (id >= SOUND && id < WEIGHTED_BRUSH) return soundParameter(id).value(value);
         if (id >= BRUSH) return brushControl(id).format(value);
         if (id % MIX_STRIDE == PAN) return value == 0 ? "C" : (value < 0 ? "L " : "R ") + Math.abs(value);
@@ -342,8 +421,14 @@ final class RoutParameterClips {
     }
 
     private static boolean valid(int id, int value) {
+        if (id >= INSERT_END) return false;
+        if (id >= INSERT) {
+            RoutPercussionMix.Parameter p = insertType(id).fields[insertField(id)];
+            return value >= p.min && value <= p.max;
+        }
         if (id < BRUSH) return value >= (id % MIX_STRIDE == PAN ? -100 : 0) && value <= 100;
-        if (id < LEGACY_PARAMETERS || id >= WEIGHTED_BRUSH && id < WEIGHTED_BRUSH_END) {
+        if (id < LEGACY_PARAMETERS || id >= WEIGHTED_BRUSH && id < WEIGHTED_BRUSH_END
+                || id >= SYNTH_SAMPLE && id < SYNTH_SAMPLE + GestureEngine.LANES * RoutSampler.CONTROLS.length) {
             RoutSampler.Control control = brushControl(id);
             return value >= control.min && value <= control.max;
         }
@@ -375,6 +460,7 @@ final class RoutParameterClips {
     }
 
     private static RoutSampler.Control brushControl(int id) {
+        if (id >= SYNTH_SAMPLE) return RoutSampler.CONTROLS[(id - SYNTH_SAMPLE) / GestureEngine.LANES];
         if (id >= WEIGHTED_BRUSH) {
             return RoutSampler.CONTROLS[RoutSampler.FIRST_WEIGHTED_BRUSH + (id - WEIGHTED_BRUSH) / GestureEngine.LANES];
         }

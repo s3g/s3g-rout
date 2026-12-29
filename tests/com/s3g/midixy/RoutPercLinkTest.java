@@ -45,6 +45,33 @@ public final class RoutPercLinkTest {
         if (!passed) throw new AssertionError(description);
     }
 
+    static void sampleEngines(RoutSliceSample wav) {
+        for (RoutSampler.Engine family : new RoutSampler.Engine[]{RoutSampler.Engine.GRAINS, RoutSampler.Engine.WAVESETS, RoutSampler.Engine.FORMANT}) {
+            RoutPercLinkTest test = new RoutPercLinkTest();
+            GestureEngine bank = test.synth;
+            GestureEngine.Lane lane = bank.lanes[0];
+            RoutSynth instrument = bank.synth;
+            instrument.assignSample(0, family);
+            instrument.sampleKit.sampler.setSource(0, new RoutSampler.Source(wav, "Perc link"));
+            instrument.links[0] = new RoutPercLink(0, 1, -1, 100);
+            bank.putGeneratedPath(lane, Arrays.asList(point(0,.25f,.3f), point(500,.25f,.3f)), 500, 0, false);
+            lane.keys = Arrays.asList(new RoutSynth.Key(point(32,.2f,.2f), 112, 45, 95));
+            test.run(0, 623);
+            int attack = 625 + (int)Math.ceil(test.audible.get(0).at);
+            test.run(624, attack - 1);
+            List<RoutPercussion.Hit> hits = new ArrayList<>();
+            instrument.playSample(1, lane, bank.synthNote(lane), bank.synthVelocity(lane), instrument.routes[0], attack - 1, bank.clips, hits::add);
+            check(hits.isEmpty(), "sample waits for linked crossing");
+            test.run(attack, attack + 1);
+            instrument.playSample(1, lane, bank.synthNote(lane), bank.synthVelocity(lane), instrument.routes[0], attack + 1, bank.clips, hits::add);
+            check(hits.size() == 1 && hits.get(0).slice.gate.note == 45 && hits.get(0).mix.synthPath, family + " follows displaced attack");
+            test.run(attack + 2, attack + 110);
+            instrument.playSample(1, lane, bank.synthNote(lane), 0, instrument.routes[0], attack + 110, bank.clips, hits::add);
+            check(hits.get(0).slice.gate.released && hits.size() == 1, "sample follows displaced release");
+            check(!instrument.playSample(1, bank.lanes[1], 60, 100, instrument.routes[1], attack + 110, bank.clips, hits::add), "other synth path stays independent");
+        }
+    }
+
     private void notes() throws Exception {
         GestureEngine.Lane lane = synth.lanes[0];
         synth.synth.links[0] = new RoutPercLink(0, 1, -1, 100);

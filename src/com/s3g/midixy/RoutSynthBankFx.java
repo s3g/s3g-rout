@@ -141,7 +141,12 @@ final class RoutSynthBankFx {
     }
 
     void feedDrive(int index, float left, float right, float delaySend, float reverbSend, float key) {
-        if (left == 0f && right == 0f) return;
+        feedDrive(index, left, right, delaySend, reverbSend, key, left, right);
+    }
+
+    void feedDrive(int index, float left, float right, float delaySend, float reverbSend, float key,
+                   float keyLeft, float keyRight) {
+        if (left == 0f && right == 0f && (key == 0 || keyLeft == 0 && keyRight == 0)) return;
         hasDriveSignal = true;
         add(dry, index, left, right);
         add(delay, index, left * delaySend, right * delaySend);
@@ -157,7 +162,7 @@ final class RoutSynthBankFx {
             add(priorityDry, index, left, right);
             add(priorityDelay, index, left * delaySend, right * delaySend);
             add(priorityReverb, index, left * reverbSend, right * reverbSend);
-            add(detector, index, left * key, right * key);
+            add(detector, index, keyLeft * key, keyRight * key);
         }
     }
 

@@ -12,7 +12,9 @@ import java.util.concurrent.ThreadLocalRandom;
 /** A SAMPLE bank. Nodes have independent engines and can share the bank's WAV. */
 final class RoutSampler {
     enum Engine {
-        ONESHOT("Oneshot"), SLICER("Slicer");
+        ONESHOT("Oneshot"), SLICER("Slicer"), GRAINS("Grains"), WAVESETS("Wavesets"), FORMANT("Formant");
+
+        boolean strikeEngine() { return this == GRAINS || this == WAVESETS || this == FORMANT; }
         final String label;
         Engine(String label) { this.label = label; }
     }
@@ -70,11 +72,68 @@ final class RoutSampler {
         ADVANCE_SPAN("SPAN", 0, RoutSliceSample.MAX_SLICES, 0, true),
         TRIM_START("WAVE START", -1, RoutSliceSample.MAX_SECONDS * 96000, -1, true),
         TRIM_END("WAVE END", -1, RoutSliceSample.MAX_SECONDS * 96000, -1, true),
-        TRIM_LOOP("WAVE LOOP", -1, RoutSliceSample.MAX_SECONDS * 96000, -1, true);
+        TRIM_LOOP("WAVE LOOP", -1, RoutSliceSample.MAX_SECONDS * 96000, -1, true),
+        BODY_POS("POSITION", 0, 100, 20, false),
+        HIT_TAIL("TAIL", 12, 4000, 190, false),
+        PATH_DEPTH("PATH DEPTH", 0, 100, 40, false),
+        SEED("SEED", 1, 999, 1, true),
+        ATTACK_MIX("ATTACK MIX", 0, 100, 70, false),
+        GRAIN_SIZE("GRAIN SIZE", 3, 1000, 17, false),
+        DENSITY("DENSITY", 1, 150, 80, false),
+        SCATTER("SCATTER", 0, 100, 14, false),
+        PITCH_SPREAD("PITCH SPREAD", 0, 24, 2, false),
+        WINDOW("WINDOW", 0, 6, 0, true),
+        CYCLES("CYCLES", 1, 32, 4, true),
+        REPEATS("REPEATS", 1, 16, 4, true),
+        STRIDE("STRIDE", 1, 16, 1, true),
+        DIRECTION("DIRECTION", 0, 2, 0, true),
+        PITCH_DROP("PITCH DROP", 0, 24, 7, false),
+        CYCLE_JOIN("JOIN", 0, 100, 90, false),
+        WANDER("WANDER", 0, 100, 0, false),
+        ORIGIN("ORIGIN", 1, "Freeze", "Scan", "Cloud", "Slice"),
+        TRAVEL("TRAVEL", -400, 400, 100, false),
+        FIELD("FIELD", 1, 100, 100, false),
+        REGIONS("REGIONS", 1, 64, 8, true),
+        GRAIN_PROCESS("PROCESS", 0, "Ordinary", "Stutter", "Shrink", "Doublets", "Sorter"),
+        PROCESS_AMT("AMOUNT", 0, 100, 65, false),
+        STEP_ORIGIN("ADVANCE", 0, "Scan", "Per grain"),
+        QUALITY("VOICES", 1, "4", "8", "16"),
+        SPRAY_BIAS("SPRAY BIAS", 0, "Around", "Ahead", "Behind"),
+        REVERSE_CHANCE("REVERSE", 0, 100, 0, false),
+        SIZE_VAR("SIZE VAR", 0, 100, 0, false),
+        LEVEL_VAR("LEVEL VAR", 0, 100, 0, false),
+        STEREO("STEREO", 0, 100, 0, false),
+        TIME_SCATTER("TIME SCATTER", 0, 100, 0, false),
+        WINDOW_SKEW("WIN SKEW", -95, 95, 0, false),
+        CYCLE_PROCESS("PROCESS", 0, "Repeat", "Omit", "Replace", "Envelope", "Multiply", "Interpolate",
+                "Fractal", "Harmonic", "Group reverse", "Cycle reverse"),
+        CYCLE_DEPTH("DEPTH", 0, 100, 70, false),
+        CYCLE_ORDER("CYCLE ORDER", 0, "Forward", "Reverse", "Pendulum", "Shuffle"),
+        CYCLE_ADVANCE("ADVANCE", 1, "Cycle stride", "Stretch", "Preserve", "Hold"),
+        DETAIL("DETAIL", 0, "Raw", "8 kHz", "4 kHz", "1 kHz", "250 Hz"),
+        FORM_SHIFT("FORM SHIFT", -24, 24, 0, false),
+        FORM_TUNE("NOTE LOCK", 0, 100, 100, false),
+        FORM_OVERLAP("OVERLAP", 100, 400, 200, false),
+        FORM_SMOOTH("PERIOD SLEW", 0, 160, 20, false),
+        FORM_ROUGH("ROUGH", 0, 100, 0, false),
+        FORM_SUB("SUB", 0, 100, 0, false),
+        FORM_GLIDE("GLIDE", 0, 1200, 0, false),
+        FORM_TRACE("TRACE", 0, 100, 0, false);
 
         final String label;
         final int min, max, initial;
         final boolean discrete;
+
+        private final String[] choices;
+
+        Control(String label, int initial, String... choices) {
+            this.label = label;
+            this.min = 0;
+            this.max = choices.length - 1;
+            this.initial = initial;
+            this.discrete = true;
+            this.choices = choices;
+        }
 
         Control(String label, int min, int max, int initial, boolean discrete) {
             this.label = label;
@@ -82,19 +141,35 @@ final class RoutSampler {
             this.max = max;
             this.initial = initial;
             this.discrete = discrete;
+            this.choices = null;
         }
 
         boolean curvedSlider() {
             switch (this) {
                 case AMP_ATTACK: case AMP_DECAY: case AMP_RELEASE: case GATE:
-                case FILTER_ATTACK: case FILTER_DECAY: case FILTER_RELEASE: return true;
+                case FILTER_ATTACK: case FILTER_DECAY: case FILTER_RELEASE: case HIT_TAIL: case GRAIN_SIZE: case FORM_GLIDE: return true;
                 default: return false;
             }
         }
 
         String format(int value) {
+            if (choices != null) return choices[value];
             switch (this) {
+                case FORM_SHIFT: return (value > 0 ? "+" : "") + value + " st";
+                case FORM_TUNE: case FORM_ROUGH: case FORM_SUB: case FORM_TRACE: return value + "%";
+                case FORM_GLIDE: return value == 0 ? "OFF" : value + " ms";
+                case FORM_OVERLAP: return String.format(java.util.Locale.ROOT, "%.2f×", value * .01);
+                case FORM_SMOOTH: return value + " ms";
                 case MODE: return MODES[value].label;
+                case WINDOW: return WINDOWS[value];
+                case DIRECTION: return DIRECTIONS[value];
+                case GRAIN_SIZE: case HIT_TAIL: return value + " ms";
+                case DENSITY: return value + " Hz";
+                case PITCH_SPREAD: return "±" + value + " st";
+                case PITCH_DROP: return value + " st";
+                case ATTACK_MIX: case SCATTER: case BODY_POS: case PATH_DEPTH:
+                case TRAVEL: case FIELD: case PROCESS_AMT: case REVERSE_CHANCE: case SIZE_VAR: case LEVEL_VAR:
+                case STEREO: case TIME_SCATTER: case WINDOW_SKEW: case CYCLE_DEPTH: case CYCLE_JOIN: case WANDER: return value + "%";
                 case SPACING_DIVISION: return DIVISIONS[value];
                 case SLICE_WALK: return WALKS[value].name();
                 case FLIP: return FLIPS[value].name();
@@ -126,7 +201,7 @@ final class RoutSampler {
         }
 
         boolean hasChoices() {
-            return this == MODE || this == SPACING_DIVISION || this == SLICE_WALK || this == FLIP
+            return choices != null || this == MODE || this == WINDOW || this == DIRECTION || this == SPACING_DIVISION || this == SLICE_WALK || this == FLIP
                     || this == RETRIGGER || this == CHOKE || this == ADVANCE;
         }
     }
@@ -158,6 +233,12 @@ final class RoutSampler {
     private static final Mode[] MODES = Mode.values();
     private static final Walk[] WALKS = Walk.values();
     private static final Flip[] FLIPS = Flip.values();
+    private static final String[] WINDOWS = {"Hann", "Triangle", "Tukey", "Parzen", "Sine", "Gaussian", "Bell"};
+    private static final String[] DIRECTIONS = {"Forward", "Backward", "Pendulum"};
+    static final int FIRST_TRACE = Control.FORM_GLIDE.ordinal();
+    static final int FIRST_FORMANT = Control.FORM_SHIFT.ordinal();
+    static final int FIRST_PROCESS = Control.ORIGIN.ordinal();
+    static final int FIRST_STRIKE = Control.BODY_POS.ordinal();
     private static final String[] DIVISIONS = {"MS", "1/64", "1/32T", "1/32", "1/16T", "1/16", "1/8T", "1/8"};
     private static final double[] DIVISION_BEATS = {0, 1d / 16, 1d / 12, 1d / 8, 1d / 6, 1d / 4, 1d / 3, 1d / 2};
     static final int LEGACY_CONTROLS = 8;
@@ -167,6 +248,9 @@ final class RoutSampler {
     private static final int DEFAULT_GRID = 16, FILE_MARKERS = 0, TRANSIENTS = 129, EDITED = 130;
     static final int BANK_SOURCE = -1;
     private final int[][] brushes = new int[RoutPercussion.PADS][CONTROLS.length];
+    boolean cells;
+    private final Engine[] cellEngines = new Engine[RoutPercussion.PADS];
+    private final CellGate[] gates = new CellGate[RoutPercussion.PADS];
     private final Engine[] engines = new Engine[RoutPercussion.PADS];
     private final Source[] nodeSources = new Source[RoutPercussion.PADS];
     private final RoutPercussion.Generation[] generations = new RoutPercussion.Generation[RoutPercussion.PADS];
@@ -192,10 +276,42 @@ final class RoutSampler {
         }
         brushes[zone][control.ordinal()] = value;
     }
-    Engine engine(int zone) { return engines[zone]; }
+    Engine engine(int zone) {
+        if (!cells) return engines[zone];
+        if (cellEngines[zone] != null) return cellEngines[zone];
+        return engines[zone].strikeEngine() ? engines[zone] : (synthParameters ? Engine.WAVESETS : Engine.GRAINS);
+    }
+
+    boolean hasCellLayout() {
+        if (cells) return true;
+        for (Engine type : cellEngines) if (type != null) return true;
+        return false;
+    }
+
+    void releaseCells() {
+        for (int path = 0; path < gates.length; path++) liftCell(path);
+    }
+
+    void liftCell(int path) {
+        if (gates[path] != null) gates[path].released = true;
+        gates[path] = null;
+    }
+
+    void setCells(boolean active) {
+        if (active == cells) return;
+        releaseCells();
+        for (int path = 0; path < engines.length; path++) {
+            if (active && cellEngines[path] == null)
+                cellEngines[path] = engines[path].strikeEngine() ? engines[path] : (synthParameters ? Engine.WAVESETS : Engine.GRAINS);
+            generations[path].cancel();
+        }
+        cells = active;
+    }
     void setEngine(int zone, Engine engine) {
-        if (engines[zone] != engine) generations[zone].cancel();
-        engines[zone] = engine;
+        if (cells && !engine.strikeEngine()) throw new IllegalArgumentException("Choose a pitched WAV engine");
+        if (engine(zone) != engine) generations[zone].cancel();
+        if (cells) cellEngines[zone] = engine;
+        else engines[zone] = engine;
     }
     boolean hasNodeSource(int zone) { return nodeSources[zone] != null; }
     Source source(int zone) { return nodeSources[zone] != null ? nodeSources[zone] : shared; }
@@ -237,6 +353,7 @@ final class RoutSampler {
     void load(int zone, RoutSliceSample sample, String name) { setSource(zone, new Source(sample, name)); }
 
     int assignSlices(Source source, boolean sharedMap, int firstSlice, int firstNode, int count) {
+        if (cells) return 0;
         int assigned = Math.min(count, Math.min(source.count() - firstSlice, engines.length - firstNode));
         if (assigned < 1) return 0;
         if (sharedMap) setSource(BANK_SOURCE, source);
@@ -250,7 +367,7 @@ final class RoutSampler {
     }
 
     boolean hasState() {
-        if (enabled || shared != null) return true;
+        if (enabled || shared != null || hasCellLayout()) return true;
         for (int zone = 0; zone < brushes.length; zone++) {
             if (engines[zone] != Engine.ONESHOT || nodeSources[zone] != null || hasBrush(zone)) return true;
         }
@@ -264,6 +381,19 @@ final class RoutSampler {
 
     boolean hasWeightedBrush() {
         return hasControlsFrom(FIRST_WEIGHTED_BRUSH);
+    }
+
+    boolean hasStrikeSettings() {
+        for (Engine engine : engines) if (engine.strikeEngine()) return true;
+        return hasControlsFrom(FIRST_STRIKE);
+    }
+
+    boolean hasFormantTrace() { return hasControlsFrom(FIRST_TRACE); }
+
+    boolean hasFormant() {
+        for (Engine type : cellEngines) if (type == Engine.FORMANT) return true;
+        for (Engine type : engines) if (type == Engine.FORMANT) return true;
+        return hasControlsFrom(FIRST_FORMANT);
     }
 
     boolean hasPlayback() {
@@ -282,10 +412,12 @@ final class RoutSampler {
     void apply(RoutSampler other) {
         enabled = other.enabled;
         for (int node = 0; node < nodeSources.length; node++) {
-            if (engines[node] != other.engines[node] || !sameSource(source(node), other.source(node))) {
+            if (cells != other.cells || engine(node) != other.engine(node) || !sameSource(source(node), other.source(node))) {
                 generations[node].cancel();
             }
         }
+        cells = other.cells;
+        System.arraycopy(other.cellEngines, 0, cellEngines, 0, cellEngines.length);
         shared = other.shared;
         System.arraycopy(other.engines, 0, engines, 0, engines.length);
         System.arraycopy(other.nodeSources, 0, nodeSources, 0, nodeSources.length);
@@ -296,7 +428,7 @@ final class RoutSampler {
     }
 
     boolean same(RoutSampler other) {
-        return enabled == other.enabled && sameSource(shared, other.shared)
+        return enabled == other.enabled && cells == other.cells && Arrays.equals(cellEngines, other.cellEngines) && sameSource(shared, other.shared)
                 && sameNodes(other) && Arrays.deepEquals(brushes, other.brushes);
     }
 
@@ -310,12 +442,17 @@ final class RoutSampler {
 
     private static boolean sameSource(Source a, Source b) { return a == b || a != null && a.same(b); }
 
+    boolean synthParameters;
+    int parameter(int zone, Control control) {
+        return synthParameters ? RoutParameterClips.sampleVoice(zone, control) : RoutParameterClips.brush(zone, control);
+    }
+
     int value(int zone, Control control, RoutParameterClips clips, double time) {
-        return clips.value(RoutParameterClips.brush(zone, control), time, get(zone, control));
+        return clips.value(parameter(zone, control), time, get(zone, control));
     }
 
     int rangeStart(int zone, Source source, RoutParameterClips clips, double time) {
-        if (engines[zone] == Engine.SLICER) return source.boundary(slice(zone, source, clips, time));
+        if (engine(zone) == Engine.SLICER) return source.boundary(slice(zone, source, clips, time));
         int exact = value(zone, Control.TRIM_START, clips, time);
         if (exact >= 0) return Math.min(source.sample.frames() - 1, exact);
         return Math.min(source.sample.frames() - 1, (int) ((long) source.sample.frames()
@@ -323,7 +460,7 @@ final class RoutSampler {
     }
 
     int rangeEnd(int zone, Source source, RoutParameterClips clips, double time, int start) {
-        if (engines[zone] == Engine.SLICER) return source.boundary(slice(zone, source, clips, time) + 1);
+        if (engine(zone) == Engine.SLICER) return source.boundary(slice(zone, source, clips, time) + 1);
         int exact = value(zone, Control.TRIM_END, clips, time);
         if (exact >= 0) return Math.max(start + 1, Math.min(source.sample.frames(), exact));
         int length = (int) ((long) source.sample.frames() * value(zone, Control.LENGTH, clips, time) / 1000);
@@ -338,6 +475,85 @@ final class RoutSampler {
 
     private int slice(int zone, Source source, RoutParameterClips clips, double time) {
         return Math.min(source.count(), value(zone, Control.SLICE, clips, time)) - 1;
+    }
+
+    // Written once per connected pitch change and published atomically to the audio reader.
+    static final class Bend {
+        final double speed;
+        final int milliseconds;
+        Bend(double speed, int milliseconds) {
+            this.speed = speed;
+            this.milliseconds = milliseconds;
+        }
+    }
+
+    static final class CellGate {
+        int note;
+        final int articulation, revision, kitRevision;
+        volatile Bend bend;
+        volatile int tracePercent;
+        volatile boolean released;
+        CellGate(int note, int articulation, int revision, int kitRevision) {
+            this.note = note;
+            this.articulation = articulation;
+            this.revision = revision;
+            this.kitRevision = kitRevision;
+        }
+    }
+
+    void playCell(RoutPercussion kit, int path, int note, int velocity, int articulation,
+                  GestureEngine.Sample point, double now, RoutParameterClips clips, RoutPercussion.HitSink output) {
+        Source source = source(path);
+        if (!cells || note == RoutSynth.REST || source == null) { liftCell(path); return; }
+        CellGate previous = gates[path];
+        if (previous != null && previous.articulation == articulation && previous.revision == generations[path].value
+                && previous.kitRevision == kit.kitGeneration.value) {
+            boolean formant = engine(path) == Engine.FORMANT;
+            if (formant) {
+                int trace = value(path, Control.FORM_TRACE, clips, now);
+                if (trace != previous.tracePercent) previous.tracePercent = trace;
+            }
+            if (previous.note == note) return;
+            if (!previous.released && formant) {
+                int glide = value(path, Control.FORM_GLIDE, clips, now);
+                if (glide > 0) {
+                    previous.note = note;
+                    previous.bend = new Bend(cellSpeed(path, note, clips, now), glide);
+                    return;
+                }
+            }
+        }
+        liftCell(path);
+        CellGate gate = new CellGate(note, articulation, generations[path].value, kit.kitGeneration.value);
+        gates[path] = gate;
+        startCell(kit, path, note, velocity, point, now, clips, output, gate, source);
+    }
+
+    CellGate auditionCell(RoutPercussion kit, int path, double now, RoutParameterClips clips, RoutPercussion.HitSink output) {
+        Source source = source(path);
+        if (source == null) return null;
+        CellGate gate = new CellGate(60, 0, generations[path].value, kit.kitGeneration.value);
+        startCell(kit, path, 60, 104, new GestureEngine.Sample(0, .5f, .5f, .6f, 0, 0), now, clips, output, gate, source);
+        return gate;
+    }
+
+    private float cellSpeed(int path, int note, RoutParameterClips clips, double now) {
+        return (float)(value(path, Control.SPEED, clips, now) * .01 * Math.pow(2, (note - 60) / 12d));
+    }
+
+    private void startCell(RoutPercussion kit, int path, int note, int velocity, GestureEngine.Sample point,
+                           double now, RoutParameterClips clips, RoutPercussion.HitSink output, CellGate gate, Source source) {
+        RoutPercussion.Hit hit = kit.cellHit(path, now, velocity / 127f, point);
+        int lo = rangeStart(path, source, clips, now), hi = rangeEnd(path, source, clips, now, lo);
+        float speed = cellSpeed(path, note, clips, now);
+        int[] shape = contourBuffer();
+        readContour(path, clips, now, shape);
+        int bendTime = value(path, Control.HIT_TAIL, clips, now);
+        RoutSampleStrike.Settings strike = new RoutSampleStrike.Settings(this, path, clips, now, hit);
+        if (strike.formant != null) gate.tracePercent = strike.formant.tracePercent;
+        Trigger trigger = new Trigger(source.sample, lo, hi, lo, Mode.SHOT, speed, bendTime, generations[path],
+                new Contour(shape, bendTime), true, 0, 0, strike, 0, gate);
+        output.accept(hit.withSlice(now, trigger));
     }
 
     void strike(RoutPercussion.Hit hit, RoutParameterClips clips, int bpm, RoutPercussion.HitSink output) {
@@ -366,7 +582,7 @@ final class RoutSampler {
         double spacing = division == 0 ? value(zone, Control.SPACING, clips, at) : 60000d / bpm * DIVISION_BEATS[division];
         int stutter = effects && roll(value(zone, Control.STUTTER_WEIGHT, clips, at), rng)
                 ? value(zone, Control.STUTTER, clips, at) : 0;
-        boolean sliced = engines[zone] == Engine.SLICER;
+        boolean sliced = engine(zone) == Engine.SLICER;
         boolean varyRepeats = sliced && hits > 1;
         Walk walk = varyRepeats && roll(value(zone, Control.WALK_WEIGHT, clips, at), rng)
                 ? WALKS[value(zone, Control.SLICE_WALK, clips, at)] : Walk.SAME;
@@ -392,6 +608,8 @@ final class RoutSampler {
         int[] shape = contourBuffer();
         readContour(zone, clips, at, shape);
         boolean shaped = Contour.hasAmp(shape) || Contour.hasFilter(shape);
+        RoutSampleStrike.Settings strikeSettings = engine(zone).strikeEngine()
+                ? new RoutSampleStrike.Settings(this, zone, clips, at, hit) : null;
         for (int i = 0; i < hits; i++) {
             double jitter = random == 0 ? 0 : rng.nextDouble(-random, random);
             float rate = (float) (speed * Math.pow(2, jitter / 12));
@@ -400,6 +618,15 @@ final class RoutSampler {
                 currentSlice = walk.next(currentSlice, source.count(), rng);
                 start = source.boundary(currentSlice);
                 end = source.boundary(currentSlice + 1);
+            }
+            if (strikeSettings != null) {
+                int duration = value(zone, Control.HIT_TAIL, clips, at);
+                if (stutter > 0) duration = Math.min(duration, stutter);
+                Contour contour = shaped ? new Contour(shape, duration) : null;
+                Trigger trigger = new Trigger(source.sample, start, end, start, Mode.SHOT, rate, duration,
+                        generations[zone], contour, overlap, choke, 0, strikeSettings, i);
+                output.accept(hit.withSlice(at + i * spacing, trigger, 1));
+                continue;
             }
             Mode mode = flip.mode(baseMode, i, hits);
             int sliceStart = start;
@@ -457,10 +684,11 @@ final class RoutSampler {
     int previewDuration(int zone, RoutParameterClips clips, double at) {
         Source source = source(zone);
         if (source == null) return 500;
+        if (engine(zone).strikeEngine()) return value(zone, Control.HIT_TAIL, clips, at);
         int start = rangeStart(zone, source, clips, at);
         int end = rangeEnd(zone, source, clips, at, start);
         Mode mode = MODES[value(zone, Control.MODE, clips, at)];
-        if (engines[zone] == Engine.SLICER) {
+        if (engine(zone) == Engine.SLICER) {
             int lead = preRollFrames(zone, source.sample, clips, at);
             if (mode == Mode.REVERSE) end = Math.min(source.sample.frames(), end + lead);
             else start = Math.max(0, start - lead);
@@ -529,7 +757,7 @@ final class RoutSampler {
     }
 
     Preset preset(int zone) {
-        return new Preset(engines[zone], brushes[zone].clone(), source(zone));
+        return new Preset(engine(zone), brushes[zone].clone(), source(zone));
     }
 
     void loadPreset(int zone, Preset preset) {
@@ -539,7 +767,7 @@ final class RoutSampler {
     }
 
     static final class Preset {
-        private static final int LEGACY_MAGIC = 0x52535031, WEIGHTED_MAGIC = 0x52535032, MAGIC = 0x52535033;
+        private static final int LEGACY_MAGIC = 0x52535031, WEIGHTED_MAGIC = 0x52535032, PLAYBACK_MAGIC = 0x52535033, STRIKE_MAGIC = 0x52535034, PROCESS_MAGIC = 0x52535035, FORMANT_MAGIC = 0x52535036, MAGIC = 0x52535037;
         final Engine engine;
         private final int[] values;
         private final Source source;
@@ -551,34 +779,72 @@ final class RoutSampler {
         }
 
         void write(DataOutputStream out) throws IOException {
-            out.writeInt(MAGIC);
+            boolean extended = engine.strikeEngine();
+            for (int i = FIRST_STRIKE; i < values.length && !extended; i++) extended = values[i] != CONTROLS[i].initial;
+            boolean formant = engine == Engine.FORMANT;
+            for (int i = FIRST_FORMANT; i < values.length && !formant; i++) formant = values[i] != CONTROLS[i].initial;
+            boolean trace = values[Control.FORM_TRACE.ordinal()] != 0 || values[Control.FORM_GLIDE.ordinal()] != 0;
+            out.writeInt(trace ? MAGIC : formant ? FORMANT_MAGIC : extended ? PROCESS_MAGIC : PLAYBACK_MAGIC);
             out.writeByte(engine.ordinal());
-            writeBrush(out, values, CONTROLS.length);
+            writeBrush(out, values, trace ? CONTROLS.length : formant ? FIRST_TRACE : extended ? FIRST_FORMANT : FIRST_STRIKE);
             writeSource(out, null, source);
         }
 
         static Preset read(DataInputStream in, RoutSliceSample.Store store) throws IOException {
             int magic = in.readInt();
-            if (magic != MAGIC && magic != WEIGHTED_MAGIC && magic != LEGACY_MAGIC) throw new IOException("Unsupported sample preset");
+            if (magic != MAGIC && magic != FORMANT_MAGIC && magic != PROCESS_MAGIC && magic != STRIKE_MAGIC && magic != PLAYBACK_MAGIC && magic != WEIGHTED_MAGIC && magic != LEGACY_MAGIC) throw new IOException("Unsupported sample preset");
             Engine engine = readEngine(in);
             int[] values = new int[CONTROLS.length];
             for (int i = FIRST_WEIGHTED_BRUSH; i < CONTROLS.length; i++) values[i] = CONTROLS[i].initial;
-            readBrush(in, values, magic == MAGIC ? CONTROLS.length
+            readBrush(in, values, magic == MAGIC ? CONTROLS.length : magic == FORMANT_MAGIC ? FIRST_TRACE : magic == PROCESS_MAGIC ? FIRST_FORMANT : magic == STRIKE_MAGIC ? FIRST_PROCESS : magic == PLAYBACK_MAGIC ? FIRST_STRIKE
                     : magic == WEIGHTED_MAGIC ? FIRST_PLAYBACK : FIRST_WEIGHTED_BRUSH);
+            if (magic == STRIKE_MAGIC && engine.strikeEngine()) legacyStrike(values);
             Source source = readSource(in, store);
             if (in.read() != -1) throw new IOException("Unexpected sample preset data");
             return new Preset(engine, values, source);
         }
     }
 
-    void write(DataOutputStream out, RoutSliceSample.Portable portable, boolean weightedBrush, boolean playback) throws IOException {
+    void write(DataOutputStream out, RoutSliceSample.Portable portable, boolean weightedBrush, boolean playback, boolean strikeEngines, boolean processes) throws IOException {
         out.writeBoolean(enabled);
         writeSource(out, portable, shared);
         for (int zone = 0; zone < brushes.length; zone++) {
-            int count = playback ? CONTROLS.length : weightedBrush ? FIRST_PLAYBACK : FIRST_WEIGHTED_BRUSH;
+            int count = processes ? FIRST_FORMANT : strikeEngines ? FIRST_PROCESS : playback ? FIRST_STRIKE : weightedBrush ? FIRST_PLAYBACK : FIRST_WEIGHTED_BRUSH;
             writeBrush(out, brushes[zone], count);
             out.writeByte(engines[zone].ordinal());
             writeSource(out, portable, nodeSources[zone]);
+        }
+    }
+
+    void writeFormantSettings(DataOutputStream out, boolean trace) throws IOException {
+        int end = trace ? CONTROLS.length : FIRST_TRACE;
+        for (int[] values : brushes)
+            for (int i = FIRST_FORMANT; i < end; i++) out.writeShort(values[i]);
+    }
+
+    void readFormantSettings(DataInputStream in, boolean trace) throws IOException {
+        int end = trace ? CONTROLS.length : FIRST_TRACE;
+        for (int[] values : brushes) {
+            for (int i = FIRST_FORMANT; i < end; i++) {
+                int value = in.readShort();
+                if (value < CONTROLS[i].min || value > CONTROLS[i].max) throw new IOException("Invalid Formant setting");
+                values[i] = value;
+            }
+        }
+    }
+
+    void writeCellLayout(DataOutputStream out) throws IOException {
+        out.writeBoolean(cells);
+        for (Engine type : cellEngines) out.writeByte(type == null ? 0 : type.ordinal());
+    }
+
+    void readCellLayout(DataInputStream in) throws IOException {
+        cells = in.readBoolean();
+        for (int i = 0; i < cellEngines.length; i++) {
+            int id = in.readUnsignedByte();
+            if (id == 0 && !cells) cellEngines[i] = null;
+            else if (id < ENGINES.length && ENGINES[id].strikeEngine()) cellEngines[i] = ENGINES[id];
+            else throw new IOException("Unknown sample cell engine");
         }
     }
 
@@ -604,15 +870,16 @@ final class RoutSampler {
     }
 
     void read(DataInputStream in, RoutSliceSample.Store store, boolean expanded, boolean sampleEngines,
-              boolean contour, boolean weightedBrush, boolean playback) throws IOException {
+              boolean contour, boolean weightedBrush, boolean playback, boolean strikeEngines, boolean processes) throws IOException {
         enabled = in.readBoolean();
         if (sampleEngines) {
             shared = readSource(in, store);
             for (int zone = 0; zone < brushes.length; zone++) {
-                int count = playback ? CONTROLS.length : weightedBrush ? FIRST_PLAYBACK
+                int count = processes ? FIRST_FORMANT : strikeEngines ? FIRST_PROCESS : playback ? FIRST_STRIKE : weightedBrush ? FIRST_PLAYBACK
                         : contour ? FIRST_WEIGHTED_BRUSH : FIRST_CONTOUR;
                 readBrush(in, zone, count);
                 engines[zone] = readEngine(in);
+                if (strikeEngines && !processes && engines[zone].strikeEngine()) legacyStrike(brushes[zone]);
                 nodeSources[zone] = readSource(in, store);
             }
             return;
@@ -628,6 +895,11 @@ final class RoutSampler {
         boolean legacySlicer = enabled || sample != null;
         for (int zone = 0; zone < brushes.length; zone++) legacySlicer |= hasBrush(zone);
         if (legacySlicer) Arrays.fill(engines, Engine.SLICER);
+    }
+
+    private static void legacyStrike(int[] values) {
+        values[Control.ORIGIN.ordinal()] = 0;
+        values[Control.CYCLE_ADVANCE.ordinal()] = 0;
     }
 
     private static Engine readEngine(DataInputStream in) throws IOException {
@@ -753,6 +1025,9 @@ final class RoutSampler {
         final Mode mode;
         final float speed;
         final Contour contour;
+        final RoutSampleStrike.Settings strike;
+        final int repeatIndex;
+        final CellGate gate;
         private final RoutPercussion.Generation generation;
         private final int revision;
 
@@ -762,6 +1037,21 @@ final class RoutSampler {
 
         Trigger(RoutSliceSample sample, int start, int end, int loop, Mode mode, float speed, int milliseconds,
                 RoutPercussion.Generation generation, Contour contour, boolean overlap, int choke, int join) {
+            this(sample, start, end, loop, mode, speed, milliseconds, generation, contour, overlap, choke, join, null, 0);
+        }
+
+        Trigger(RoutSliceSample sample, int start, int end, int loop, Mode mode, float speed, int milliseconds,
+                RoutPercussion.Generation generation, Contour contour, boolean overlap, int choke, int join,
+                RoutSampleStrike.Settings strike, int repeatIndex) {
+            this(sample, start, end, loop, mode, speed, milliseconds, generation, contour, overlap, choke, join, strike, repeatIndex, null);
+        }
+
+        private Trigger(RoutSliceSample sample, int start, int end, int loop, Mode mode, float speed, int milliseconds,
+                RoutPercussion.Generation generation, Contour contour, boolean overlap, int choke, int join,
+                RoutSampleStrike.Settings strike, int repeatIndex, CellGate gate) {
+            this.gate = gate;
+            this.strike = strike;
+            this.repeatIndex = repeatIndex;
             this.contour = contour;
             this.sample = sample;
             this.start = start;

@@ -41,6 +41,7 @@ final class RoutPercussion {
     final int[] levels = new int[PADS], pans = new int[PADS];
     final int[][] sends = new int[PADS][RoutPercussionMix.BUSES.length];
     final Channel[] mix = new Channel[PADS];
+    final RoutInsert[] inserts = RoutInsert.slots();
     final RoutMixerEq.Settings[] equalizers = new RoutMixerEq.Settings[PADS];
     final double[] flash = new double[PADS];
     final RoutSampler sampler = new RoutSampler();
@@ -66,6 +67,7 @@ final class RoutPercussion {
             patches[i] = RoutDrumPatch.preset(DEFAULT_SOUNDS[i]);
             midiNotes[i] = AUTO_GM;
             mix[i] = new Channel();
+            mix[i].strip = i;
             equalizers[i] = RoutMixerEq.Settings.FLAT;
             levels[i] = MAX_LEVEL;
         }
@@ -117,6 +119,8 @@ final class RoutPercussion {
     }
 
     static final class Channel {
+        int strip = -1;
+        boolean synthPath;
         volatile int bank = -1;
         volatile Route route = Route.SILENT;
         volatile Route modulation;
@@ -191,7 +195,7 @@ final class RoutPercussion {
         if (!sampler.enabled) return SOUNDS[patches[pad].sound].label;
         RoutSampler.Source source = sampler.source(pad);
         if (source == null) return "Load WAV";
-        if (sampler.engine(pad) == RoutSampler.Engine.ONESHOT) return "Oneshot";
+        if (sampler.engine(pad) != RoutSampler.Engine.SLICER) return sampler.engine(pad).label;
         return "Slice " + Math.min(source.count(), sampler.get(pad, RoutSampler.Control.SLICE));
     }
 
@@ -216,7 +220,7 @@ final class RoutPercussion {
                 && Arrays.equals(y, other.y) && Arrays.equals(patches, other.patches)
                 && Arrays.equals(grids, other.grids) && Arrays.equals(levels, other.levels)
                 && Arrays.equals(pans, other.pans) && Arrays.deepEquals(sends, other.sends)
-                && Arrays.equals(equalizers, other.equalizers) && sampler.same(other.sampler);
+                && Arrays.equals(inserts, other.inserts) && Arrays.equals(equalizers, other.equalizers) && sampler.same(other.sampler);
     }
 
     void applySettings(RoutPercussion source) {
@@ -235,6 +239,7 @@ final class RoutPercussion {
         System.arraycopy(source.grids, 0, grids, 0, grids.length);
         System.arraycopy(source.levels, 0, levels, 0, PADS);
         System.arraycopy(source.pans, 0, pans, 0, PADS);
+        System.arraycopy(source.inserts, 0, inserts, 0, inserts.length);
         System.arraycopy(source.equalizers, 0, equalizers, 0, PADS);
         for (int i = 0; i < PADS; i++) {
             System.arraycopy(source.sends[i], 0, sends[i], 0, sends[i].length);
@@ -285,6 +290,10 @@ final class RoutPercussion {
 
     Hit hit(int pad, double now, double due, float velocity, float size, Generation source) {
         return hit(pad, now, due, velocity, size, source, 0, 0);
+    }
+
+    Hit cellHit(int path, double now, float velocity, GestureEngine.Sample point) {
+        return hit(path, now, now, velocity, point.z, kitGeneration, 2 * point.x - 1, 2 * point.y - 1);
     }
 
     private Hit hit(int pad, double now, double due, float velocity, float size, Generation source,

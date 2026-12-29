@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Wavesets · s3g ROUT manual</title>
+    <meta name="description" content="Measure the cycles in a recording and reshape, reorder or repeat them on each strike.">
+    <link rel="stylesheet" href="assets/styles.css">
+    <script src="assets/lightbox.js" defer></script>
+  </head>
+  <body>
+    <a class="skip" href="#content">Skip to content</a>
+    <header class="site-header">
+      <a class="brand" href="index.html">s3g ROUT <span>MANUAL</span></a>
+      <nav class="top-nav" aria-label="Manual chapters">
+        <a href="index.html">Start</a>
+        <a href="interface.html">Interface</a>
+        <a href="lanes.html">Lanes</a>
+        <a href="groups.html">Groups</a>
+        <a href="perc.html">PERC</a>
+        <a href="sample.html">SAMPLE</a>
+        <a href="synth.html">SYNTH</a>
+        <a href="engines.html" aria-current="location">Engines</a>
+        <a href="midi.html">MIDI</a>
+        <a href="projects.html">Projects</a>
+        <a href="https://github.com/s3g/s3g-rout">GitHub</a>
+      </nav>
+    </header>
+
+    <div class="page-shell">
+      <main class="content" id="content">
+        <h1>Wavesets</h1>
+        <p class="lead">Measure the cycles in a recording and reshape, reorder or repeat them on each strike.</p>
+        <p class="reference-parent"><a href="engines.html#synth">All synth engines</a></p>
+        <h2 id="play">Play a path</h2>
+        <p>Select <strong>BANK → SYNTH</strong>. Choose P1–P6, open <strong>BROWSE SOUNDS</strong>, select <strong>WAVESETS</strong>, choose a starting sound, press <strong>LOAD</strong>, then load a path or bank WAV. In <strong>EDIT → REGION</strong>, trim the WAV and set its base speed. <strong>AUDITION</strong> plays a short C4. On the upper field, hold a note or draw across several pitches. Each path keeps its own sound.</p>
+        <p>Load a tom or metal hit. Try CYCLES 2, REPEATS 6, PITCH DROP 12 st and BEND TIME 160 ms. Hold a note to hear it settle. For a tearing accent on a second path, use the same WAV, raise CYCLES to 8, shorten REPEATS to 2 and increase STRIDE.</p>
+        <h2 id="controls">Engine controls</h2>
+        <div class="table-scroll"><table class="parameter-table">
+          <thead><tr><th scope="col">Control</th><th scope="col">Range</th><th scope="col">What it changes</th></tr></thead>
+          <tbody>
+            <tr><td>POSITION</td><td>0–100%</td><td>Starting point within the trimmed region, aligned to an analysed rising crossing.</td></tr>
+            <tr><td>CYCLES</td><td>1–32</td><td>Number of consecutive waveform cycles in a group. Small groups bring out a buzz. Larger groups retain more of the recording.</td></tr>
+            <tr><td>REPEATS</td><td>1–16</td><td>Passes through the current group before moving to a new one.</td></tr>
+            <tr><td>STRIDE</td><td>1–16</td><td>Distance between group starts. ADVANCE determines whether a stride counts individual cycles, groups or repeated groups.</td></tr>
+            <tr><td>DIRECTION</td><td>Forward, Backward, Pendulum</td><td>Choose how group selection travels through the region. CYCLE ORDER independently sets the order inside each group.</td></tr>
+            <tr><td>PITCH DROP</td><td>0–24 semitones</td><td>Start above the base speed and fall back toward it over the hit.</td></tr>
+            <tr><td>BEND TIME</td><td>12–4000 ms</td><td>Time used for PITCH DROP on a SYNTH path. In older Nodes patches this control is TAIL and sets the strike duration.</td></tr>
+            <tr><td>JOIN</td><td>0–100%</td><td>Smooth the seams between cycles, or between whole groups in the original Cycle stride / Repeat setting.</td></tr>
+          </tbody>
+        </table></div>
+        <h2 id="process">Process</h2>
+        <p>Start with a tom, a voice or a metal hit. In <strong>Browse Sounds → Factory Sounds</strong>, try <strong>Cycle melt</strong>, then <strong>Recursive metal</strong> on the same file. The first interpolates between shapes in the recording. The second adds faster copies of each cycle for a metallic edge. DEPTH blends in the selected process. Repeat plays the measured cycles directly.</p>
+        <div class="table-scroll"><table class="parameter-table"><thead><tr><th>Process</th><th>What it does to the cycles</th></tr></thead><tbody>
+          <tr><td>Omit / Replace</td><td>Omit thins out individual cycles. Replace blends each cycle toward the strongest measured cycle in its group.</td></tr>
+          <tr><td>Envelope / Multiply</td><td>Envelope rounds each cycle with its own amplitude contour. Multiply fits faster copies into the same cycle duration.</td></tr>
+          <tr><td>Interpolate</td><td>Morph toward the following waveform cycle over the group’s repeats.</td></tr>
+          <tr><td>Fractal / Harmonic</td><td>Fractal layers copies at powers of two. Harmonic layers successive integer multiples. Both taper high copies as they approach the top of the audible range.</td></tr>
+          <tr><td>Group reverse / Cycle reverse</td><td>Group reverse reads the group’s cycles in reverse order and backward. Cycle reverse turns each individual cycle backward in place.</td></tr>
+        </tbody></table></div>
+        <p><strong>CYCLE ORDER</strong> arranges the cycles within each group in forward, reverse, pendulum or seeded shuffle order. <strong>ADVANCE</strong> chooses how groups move. Cycle stride steps by STRIDE cycles. Stretch steps by STRIDE groups after the repeats. Preserve counts the elapsed repeats in that advance. Hold stays with the starting group.</p>
+        <p><strong>DETAIL</strong> selects the rising-crossing map. Raw follows fine oscillations. 8 kHz, 4 kHz, 1 kHz and 250 Hz progressively filter the analysis. The reader still plays the original stereo WAV. On a rattly strike, try 250 Hz to hear the body determine the cycle lengths.</p>
+        <h2 id="crossings">Shape the gesture</h2>
+        <p>Horizontal entry position shifts the starting area. Vertical entry position changes the number of cycles in a group. Use PLAYBACK → PATH DEPTH to set the response. A depth of zero leaves POSITION and CYCLES exactly as set.</p>
+        <p>Raise WANDER on PLAYBACK to vary the starting group and subsequent strides. SEED makes that variation repeatable. WAV analysis is shared by nodes using the same file. If the trim contains too few rising crossings to measure one cycle, the engine repeats that region for the duration of the hit.</p>
+        <p>On a SYNTH path, the amp and filter envelopes follow the note gate. Set RELEASE to let one note ring into the next. Control Clips can change engine settings for subsequent notes. Use <a href="synth.html#perc-link">PERC LINK</a> to time the notes against a drum path.</p>
+        <nav class="chapter-nav" aria-label="Adjacent engine pages">
+          <a href="engine-formant.html" rel="prev">← Formant</a>
+          <a href="engines.html" rel="next">Engines →</a>
+        </nav>
+      </main>
+      <nav class="toc" aria-label="On this page">
+        <h2>On this page</h2>
+        <ul><li><a href="#play">Play a path</a></li><li><a href="#controls">Engine controls</a></li><li><a href="#process">Process</a></li><li><a href="#crossings">Shape the gesture</a></li></ul>
+      </nav>
+    </div>
+  </body>
+</html>

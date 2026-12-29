@@ -52,7 +52,7 @@
             <tr><td>OUT</td><td><strong>Auto (USB)</strong> prefers the Thor’s USB peripheral port and tries other USB MIDI destinations when needed. Select a named port to send only to that destination, or choose <strong>Off</strong> to stop external output.</td></tr>
           </tbody>
         </table>
-        <p><strong>RX</strong> counts received CCs and <strong>TX</strong> counts sent MIDI messages.
+        <p><strong>RX</strong> counts received CCs and <strong>TX</strong> counts sent note and controller messages. The OUT row counts clock ticks separately.
         The counter lights up on recent activity. Move the external controller to check RX, then draw
         on a MIDI CC bank to check TX. The separate <a href="#monitor">MIDI monitor</a> shows individual
         outgoing messages.</p>
@@ -61,6 +61,16 @@
         device at a time or select a distinct port. For a computer setup, route the controller to
         ROUT and ROUT’s output to the intended instrument. Leave the host’s echo back to ROUT off
         unless you intend to control a learned parameter with that signal.</p>
+
+        <h2 id="clock-out">Sync s3g Thru on Move</h2>
+        <ol>
+          <li>Connect Thor to Move’s USB-C port with Move in Standalone. On Thor open <strong>SETUP → MIDI I/O → OUT</strong> and select <strong>Ableton Move – Port 4</strong> (Standalone).</li>
+          <li>Tap <strong>Clock Off</strong> in the OUT row. Choose <strong>Clock only</strong> to send ROUT’s global BPM, or <strong>Clock + Run</strong> to also control playback. The tick counter shows what ROUT has sent on that output. ROUT sends 24 ticks per quarter note, including while paused. Your bank note channels still apply independently.</li>
+          <li>On Move, open <strong>Setup → MIDI Sync</strong>, choose <strong>In</strong>, and turn <strong>Link Off</strong>. In Thru open <strong>Performance → Timing</strong> and set <strong>SYNC = MOVE</strong>. For transport control select <strong>RUN = CLIPS</strong>. For independent Thru playback select <strong>RUN = TEMPO</strong>.</li>
+          <li>Load a playable Thru clip. With <strong>Clock + Run</strong>, use ROUT’s main <strong>Play / Pause</strong>. The first Play starts the clip, Pause holds its position, and the next Play continues it. Enabling Clock + Run during playback or starting a new ROUT chain sends Start. Pausing individual paths and moving between chain steps leave the external transport alone. Use Beat timing for a recorded Thru performance clip that should stretch with tempo.</li>
+        </ol>
+        <p><strong>If you hear the stock Move Set alongside Thru:</strong> Clock + Run can start both transports. Pause ROUT, return to native Move, hold <strong>Mute</strong> and press each lit track button until its LED dims. Alternatively, open an empty native Set before opening Thru. Then reopen Thru and leave <strong>SYNC = MOVE</strong> and <strong>RUN = CLIPS</strong> for synchronized playback. A per-track MIDI In setting controls incoming notes; clips recorded in the native Set can still play when that input is Off.</p>
+        <p>The clock selection is saved on Thor. Disconnecting or disabling a running transport sends Stop when the port is available. Reconnecting while ROUT’s transport is running sends a fresh Start. <a href="https://help.ableton.com/hc/en-us/articles/14661164865308-Using-MIDI-with-Move">Move USB ports and MIDI Sync</a>.</p>
 
         <h2 id="missing-midi">When MIDI is missing</h2>
         <p>On AYN Thor firmware 1.0.0.377, <strong>MIDI</strong> is missing from Android’s <strong>Use USB for</strong> menu. Follow the steps below to run Shizuku and use ROUT’s <strong>USB MIDI</strong> button, available in ROUT 0.18 and later.</p>
@@ -99,26 +109,29 @@
           <a class="figure-link" href="assets/diagrams/midi-routing.svg">
             <img src="assets/diagrams/midi-routing.svg" width="800" height="288" alt="Live touches and recorded paths pass through gesture edits, then feed per-lane and optional spatial MIDI output." loading="lazy" decoding="async">
           </a>
-          <figcaption>Each bank’s odd channel carries lane controllers. Its optional even channel describes the lanes together.</figcaption>
+          <figcaption>Each MIDI CC bank has a path channel for its six lanes and a spatial channel for their combined movement.</figcaption>
         </figure>
 
         <h2 id="banks">MIDI banks</h2>
         <p>ROUT has eight banks, A–H, with six paths each. You can <a href="interface.html#bank-modes">assign
-        any number of banks to MIDI CC</a> and use the others for PERC or SYNTH. Each bank has a
-        reserved channel pair. In MIDI CC mode, the odd channel carries the six paths’ CCs and
-        the even channel carries their optional spatial CCs. CC assignments and the 7-bit or
-        14-bit format are shared across MIDI CC banks.</p>
+        any number of banks to MIDI CC</a> and use the others for PERC or SYNTH. Open <strong>SETUP → MIDI I/O → CHANNELS</strong> to see all eight banks.
+        Tap a value to assign channel 1–16 independently for <strong>NOTES</strong> (PERC and SYNTH),
+        <strong>PATH CC</strong>, or <strong>SPATIAL CC</strong>. For example, set Bank F NOTES to 3
+        to play Thru Part C in Quad while its MIDI CC channels stay at 11 and 12. The port is selected
+        separately under MIDI I/O → OUT. Channel assignments apply across scenes and are included in project backups.
+        CC numbers and the 7-bit or 14-bit format are shared across MIDI CC banks. Banks that send the same CC
+        on the same channel control the same receiver parameter. The table shows the defaults.</p>
         <div class="table-scroll"><table>
-          <thead><tr><th scope="col">Bank</th><th scope="col">Lane channel</th><th scope="col">Spatial channel</th></tr></thead>
+          <thead><tr><th scope="col">Bank</th><th scope="col">Notes / path CC</th><th scope="col">Spatial CC</th></tr></thead>
           <tbody>
-            <tr><td>1</td><td>1</td><td>2</td></tr>
-            <tr><td>2</td><td>3</td><td>4</td></tr>
-            <tr><td>3</td><td>5</td><td>6</td></tr>
-            <tr><td>4</td><td>7</td><td>8</td></tr>
-            <tr><td>5</td><td>9</td><td>10</td></tr>
-            <tr><td>6</td><td>11</td><td>12</td></tr>
-            <tr><td>7</td><td>13</td><td>14</td></tr>
-            <tr><td>8</td><td>15</td><td>16</td></tr>
+            <tr><td>A</td><td>1</td><td>2</td></tr>
+            <tr><td>B</td><td>3</td><td>4</td></tr>
+            <tr><td>C</td><td>5</td><td>6</td></tr>
+            <tr><td>D</td><td>7</td><td>8</td></tr>
+            <tr><td>E</td><td>9</td><td>10</td></tr>
+            <tr><td>F</td><td>11</td><td>12</td></tr>
+            <tr><td>G</td><td>13</td><td>14</td></tr>
+            <tr><td>H</td><td>15</td><td>16</td></tr>
           </tbody>
         </table></div>
 
@@ -170,9 +183,11 @@
         the controller remains connected. Bank Mix assignments write to the fader or switch when a CC arrives.</p>
 
         <h2 id="note-banks">PERC and SYNTH notes</h2>
-        <p>Choose <strong>PERC</strong> or <strong>SYNTH</strong> in the bank picker. Each note bank uses its odd channel, for example channel 1 for A and channel 3 for B. Only <strong>MIDI CC</strong> banks send the lane and spatial CC streams.</p>
-        <p>For PERC, choose <strong>INTERNAL</strong>, <strong>MIDI NOTE</strong>, or <strong>BOTH</strong> in <strong>PERC → FX → OUTPUT</strong>. Set note assignments in <strong>SETUP → SETTINGS → PERC MIDI NOTES</strong>. Each node follows its General MIDI drum assignment with <strong>AUTO GM</strong> or can use any note number from 0 to 127. If a drum instrument requires channel 10, route the bank to that channel in your MIDI host.</p>
-        <p>For SYNTH, choose the output in <strong>SYNTH → FX → OUTPUT</strong>. <strong>MIDI NOTE</strong> and <strong>BOTH</strong> send Note On with the strike velocity and Note Off on the bank’s odd channel. In DRAW mode, crossing a pitch boundary changes the note and crossing into a rest sends Note Off. In KEYS mode, lifting the finger releases its held note. The bank and <strong>MAIN</strong> levels control ROUT’s internal audio.</p>
+        <p>Choose <strong>PERC</strong> or <strong>SYNTH</strong> in the bank picker. Each note bank sends on its NOTES channel. In the bank’s <strong>FX → OUTPUT → BANK ROUTING</strong> tab, tap <strong>CH</strong> to change it. Only <strong>MIDI CC</strong> banks send the lane and spatial CC streams.</p>
+        <p>Pausing a SYNTH path releases its pitch. Other paths and banks can keep playing, including a path holding the same pitch on the same channel. Pausing the main transport or pausing or stopping a chain releases held notes, cancels pending MIDI strikes, and sends Sustain Off (CC64) and All Notes Off (CC123) on the note channels ROUT used since the last transport release.</p>
+        <p>To clear a stuck external instrument at any time, open <strong>SETUP → MIDI MONITOR → ALL NOTES OFF</strong>. This sends the release commands on all 16 channels of the selected output. Transport keeps its current state and subsequent strikes can play normally.</p>
+        <p>For PERC, choose <strong>INTERNAL</strong>, <strong>MIDI NOTE</strong>, or <strong>BOTH</strong> in <strong>PERC → FX → OUTPUT</strong>. Set note assignments in <strong>SETUP → SETTINGS → PERC MIDI NOTES</strong>. Each node follows its General MIDI drum assignment with <strong>AUTO GM</strong> or can use any note number from 0 to 127. For a drum instrument on channel 10, set the bank’s note channel to 10.</p>
+        <p>For SYNTH, choose the output in <strong>SYNTH → FX → OUTPUT</strong>. <strong>MIDI NOTE</strong> and <strong>BOTH</strong> send Note On with the strike velocity and Note Off on the bank’s selected note channel. In DRAW mode, crossing a pitch boundary changes the note and crossing into a rest sends Note Off. With CAPTURE off, lifting your finger releases a live DRAW note. If another path holds the same pitch on the same MIDI channel, the last path to release sends Note Off. With CAPTURE on, a completed DRAW path loops until paused. In KEYS mode, lifting the finger releases its held note. The bank and <strong>MAIN</strong> levels control ROUT’s internal audio.</p>
 
         <p>For on-device workflows, see <a href="perc.html#output">PERC drum output</a> and
         <a href="synth.html#output">SYNTH note output</a>.</p>
@@ -205,7 +220,7 @@
         <p>Each range runs from lane 1 through lane 6. Velocity rests at 64 in 7-bit or 8192 in 14-bit. Gate is 127 during live touch or the active part of a loop. Z returns to zero on release. Contact-size sensitivity depends on the touchscreen and the <strong>Full scale</strong> setting.</p>
 
         <h2 id="spatial">Spatial MIDI</h2>
-        <p>Enable <strong>Spatial MIDI / EVEN CH</strong> in Settings to send the following controls for each bank. In 7-bit mode use the MSB column alone.</p>
+        <p>Enable <strong>Spatial MIDI</strong> in Settings to send the following controls for each bank. In 7-bit mode use the MSB column alone.</p>
         <div class="table-scroll"><table>
           <thead><tr><th scope="col">Signal</th><th scope="col">CC MSB / LSB</th></tr></thead>
           <tbody>
@@ -227,6 +242,7 @@
         <ul>
           <li><a href="#usb-mode">Connect over USB</a></li>
           <li><a href="#midi-io">Select MIDI inputs and outputs</a></li>
+          <li><a href="#clock-out">Sync s3g Thru on Move</a></li>
           <li><a href="#missing-midi">When MIDI is missing</a></li>
           <li><a href="#monitor">Monitor output</a></li>
           <li><a href="#banks">MIDI banks</a></li>

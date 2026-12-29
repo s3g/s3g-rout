@@ -30,7 +30,7 @@
   <path d="M127 82H154" class="feed"/>
   <rect x="154" y="65" width="130" height="34" class="block"/>
   <text x="219.0" y="87" class="face">STRIP MIX</text>
-  <text x="219" y="119" class="note mid">EQ · pan · level</text>
+  <text x="219" y="119" class="note mid">EQ · insert · pan · level</text>
   <text x="219" y="137" class="note mid">Mute · solo</text>
   <path d="M284 82H341" class="feed"/>
   <path d="M351 54V72" class="feed"/>

@@ -17,6 +17,14 @@ The Thor APK bundles the Shizuku API, provider, shared, and AIDL libraries
 The libraries use the [MIT License](assets/licenses/Shizuku-API-LICENSE.txt).
 [Shizuku API source](https://github.com/RikkaApps/Shizuku-API)
 
+## Comb insert
+
+ROUT adapts the tuned delay, frequency-dependent decay and bounded feedback from the [s3g FIZR insert patchbay](https://github.com/s3g/s3g-fizr/blob/main/native/fizr_insert_bay.h) for stereo strips.
+
+## Rotary insert
+
+ROUT adapts the stereo horn and drum modulation from [s3g SLAB](https://github.com/s3g/s3g-slab) for individual mixer strips. SLAB’s starting point was the [s3g Thru DSP](https://github.com/s3g/s3g-thru). Its [license is bundled with the app](assets/licenses/Thru-Reverb-LICENSE.txt).
+
 ## Drum and sustained synthesis
 
 The PERC voices adapt FM LITE, RESON LITE, NOISE LITE, and WT LITE from
@@ -38,6 +46,16 @@ These components use the same BSD 3-Clause terms.
 SCANNED's STRING model adapts the Karplus Field DSP from
 [s3g-mc](https://github.com/s3g/s3g-mc) under
 [Zero-Clause BSD](https://github.com/s3g/s3g-mc/blob/e5be9b8/LICENSE).
+
+## Sample processing
+
+FORMANT adapts [Thru’s pitch-synchronous stereo reader](https://github.com/s3g/s3g-thru/blob/main/include/thru_formant.h)
+and the scan, grain window and period controls in [SLAB’s Formant voice](https://github.com/s3g/s3g-slab/blob/main/corpus/src/com/s3g/midixy/NoutCorpusVoices.java).
+The legacy GRAINS voice adapts the grain processes and cloud controls in s3g Thru’s
+[sample engine](https://github.com/s3g/s3g-thru/blob/main/include/sample_motion_app.h).
+WAVESETS adapts its cycle processors and
+[filtered crossing analysis](https://github.com/s3g/s3g-thru/blob/main/include/thru_waveset_map.h).
+Copyright © 2026 Shawn Greenlee. [Thru BSD 3-Clause notice](native/thru/LICENSE)
 
 ## Android NDK runtime
 

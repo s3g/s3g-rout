@@ -112,7 +112,7 @@ final class RoutFxEditor {
                 return true;
             case KeyEvent.KEYCODE_BUTTON_B:
             case KeyEvent.KEYCODE_BACK:
-                if (event.getAction() == KeyEvent.ACTION_UP && !event.isCanceled()) owner.closeUpperPanel();
+                if (event.getAction() == KeyEvent.ACTION_UP && !event.isCanceled()) owner.backFromFxEditor();
                 return true;
             default:
                 return false;

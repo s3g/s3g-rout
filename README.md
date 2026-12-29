@@ -11,10 +11,9 @@ in any combination. All eight banks can play together.
 - **MIDI CC** sends gestures through a computer or dedicated USB MIDI host to
   control an external synth, effect, or other MIDI instrument.
 - **PERC** triggers six drum sounds as paths cross their strike zones.
-- **SAMPLE** plays WAVs through six nodes. Each node can use Oneshot or Slicer,
-  with its own WAV or the bank’s shared WAV.
+- **SAMPLE** assigns Oneshot or Slicer and a WAV to each of six strike zones.
 - **SYNTH** plays melodic paths through pitch and rest cells or records timed notes
-  from the touchscreen keyboard.
+  from the touchscreen keyboard. Assign Formant or Wavesets to individual paths to play WAVs on the same pitch field and time them with PERC LINK.
 
 PERC and SYNTH can play ROUT’s internal engines, send MIDI notes, or do both.
 

@@ -20,6 +20,7 @@ final class RoutPercussionTest {
         scene();
         noteBanks();
         synthField();
+        interruptedSynthDraw();
         synthKeys();
         timedSynthKeys();
         mixedSynthCapture();
@@ -322,6 +323,54 @@ final class RoutPercussionTest {
         check(engine.encodeMidi(new byte[GestureEngine.MIDI_BUFFER_BYTES], 2610) == 0, "SYNTH sends no CCs");
         engine.toggle(lane, 2630);
         check(engine.synthNote(lane) == RoutSynth.REST, "transport pause releases the note");
+    }
+
+    private static void interruptedSynthDraw() {
+        GestureEngine bank = new GestureEngine(5);
+        bank.setSynth(true, 0);
+        RoutSynthGeometry field = bank.synth.geometry;
+        field.update(bank.synth);
+        RoutMidiNotes notes = new RoutMidiNotes(3, new RoutMidiNotes.Gates());
+        List<Integer> messages = new ArrayList<>();
+        RoutMidiNotes.Wire wire = (status, note, velocity) -> messages.add((status << 8) | note);
+        Runnable publish = () -> {
+            for (GestureEngine.Lane lane : bank.lanes) {
+                notes.pitch(lane.index, bank.synthNote(lane), bank.synthVelocity(lane), wire);
+            }
+        };
+        float x = field.siteX[0], y = field.siteY[0];
+        int pitch = bank.synth.noteAt(x, y);
+        int on = 0x9200 | pitch, off = 0x8200 | pitch;
+        GestureEngine.Lane first = bank.begin(0, true, 100, x, y, .6f);
+        publish.run();
+        check(bank.begin(0, false, 110, x, y, .5f) == null, "one finger cannot own two DRAW paths");
+        GestureEngine.Lane other = bank.begin(31, false, 120, x, y, .5f);
+        publish.run();
+        check(bank.releaseMissingSynthTouches(1 << 31, 400), "missing finger released on next event");
+        publish.run();
+        check(first.pointer < 0 && first.duration == 0 && !first.playing && other.gate
+                && messages.equals(java.util.Arrays.asList(on)), "interrupted DRAW discarded; same pitch still held");
+        check(!bank.releaseMissingSynthTouches(1 << 31, 5000), "stationary finger can sustain indefinitely");
+        bank.releaseMissingSynthTouches(0, 5020);
+        publish.run();
+        check(messages.equals(java.util.Arrays.asList(on, off)), "last owner sends Note Off on bank F's channel 3");
+
+        GestureEngine.Lane loop = bank.begin(0, true, 5100, x, y, .6f);
+        bank.end(loop, 5400, true);
+        bank.tick(5410);
+        publish.run();
+        float x2 = field.siteX[12], y2 = field.siteY[12];
+        int secondPitch = bank.synth.noteAt(x2, y2);
+        GestureEngine.Lane live = bank.begin(0, false, 5430, x2, y2, .6f);
+        check(bank.beginTakeover(loop, 0, 5440, x2, y2, .6f) == null, "takeover respects existing owner");
+        publish.run();
+        bank.releaseMissingSynthTouches(0, 5450);
+        publish.run();
+        check(loop.playing && loop.gate && !live.gate, "losing a live touch preserves recorded path");
+        bank.toggle(loop, 5480);
+        publish.run();
+        check(messages.equals(java.util.Arrays.asList(on, off, on, 0x9200 | secondPitch,
+                0x8200 | secondPitch, off)), "every attack has a matching release after transport pause");
     }
 
     private static void synthKeys() throws Exception {

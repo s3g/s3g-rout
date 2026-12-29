@@ -121,23 +121,54 @@ final class RoutSynthVoices {
                 || voice.sends[RoutPercussionMix.REVERB] > .0001f;
     }
 
+    RoutInsertRack inserts;
     private RoutDrumSynth.BankPeaks meters;
 
     void meter(RoutDrumSynth.BankPeaks peaks) { meters = peaks; }
 
     void mix(float[] stereo, int start, int end, RoutPercussionMix effects) {
+        beginBankEffects(end - start);
+        mixPrepared(stereo, start, end, effects);
+    }
+
+    void beginBankEffects(int frames) {
         if (effectSettings != null) {
             for (int bank = 0; bank < bankEffects.length; bank++) {
                 RoutSynthBankFx.Settings settings = effectSettings.get(bank);
                 bankEffects[bank].groupRamp = groupRamp;
-                bankEffects[bank].begin(settings == null ? RoutSynthBankFx.Settings.DEFAULT : settings, end - start);
+                bankEffects[bank].begin(settings == null ? RoutSynthBankFx.Settings.DEFAULT : settings, frames);
             }
         }
+    }
+
+    boolean feedSample(int bank, int frame, float left, float right, float ensemble, float[] sends) {
+        return feedSample(bank, frame, left, right, ensemble, sends, left, right);
+    }
+
+    boolean feedSample(int bank, int frame, float left, float right, float ensemble, float[] sends,
+                       float keyLeft, float keyRight) {
+        if (bank < 0 || bankEffects[bank] == null) return false;
+        RoutSynthBankFx fx = bankEffects[bank];
+        fx.feedEnsemble(2 * frame, left, right, ensemble);
+        if (!fx.driving()) return false;
+        fx.feedDrive(2 * frame, left, right, sends[RoutPercussionMix.DELAY], sends[RoutPercussionMix.REVERB], sends[RoutPercussionMix.DUCK], keyLeft, keyRight);
+        return true;
+    }
+
+    void mixPrepared(float[] stereo, int start, int end, RoutPercussionMix effects) {
+        mixPaths(stereo, start, end, effects);
+        mixDrives(stereo, start, end, effects);
+    }
+
+    void mixPaths(float[] stereo, int start, int end, RoutPercussionMix effects) {
         for (VoicePair pair : voices) {
             if (pair.state != 0 || pair.current.level != 0 || pair.overlap > 0) {
                 mixPath(pair, stereo, start, end, effects);
             }
         }
+    }
+
+    void mixDrives(float[] stereo, int start, int end, RoutPercussionMix effects) {
         if (effectSettings != null) {
             for (int bank = 0; bank < bankEffects.length; bank++) {
                 bankEffects[bank].mixDrive(stereo, start, end, effects, meters, bank);
@@ -387,6 +418,11 @@ final class RoutSynthVoices {
         voice.right += mixSlew * (voice.route.right - voice.right);
         float shaped = voice.eq.mono(sample) * voice.fade;
         voice.fade += voice.fadeStep;
+        RoutInsertRack.Strip strip = inserts == null ? null : inserts.get(voice.bank, voice.strip, true);
+        if (strip != null) {
+            strip.add(frame - start, shaped, shaped);
+            return;
+        }
         float left = shaped * voice.left, right = shaped * voice.right;
         RoutSynthBankFx bank = voice.effects;
         if (bank != null) {
@@ -446,9 +482,10 @@ final class RoutSynthVoices {
         float ensemble;
         final float[] sends = new float[RoutPercussionMix.BUSES.length];
 
-        final int bank;
+        final int bank, strip;
 
         Voice(RoutMixerEq.Table table, int nativeSlot, RoutSynthBankFx effects, int path) {
+            strip = path % GestureEngine.LANES;
             bank = path == PREVIEW ? -1 : path / GestureEngine.LANES;
             this.nativeSlot = nativeSlot;
             this.effects = effects;
@@ -475,13 +512,15 @@ final class RoutSynthVoices {
             a3 = tuned.a3;
         }
 
-        float tick(float value) {
+        float tick(float value) { return tickBlend(value, 0); }
+
+        float tickBlend(float value, float bandMix) {
             float v = value - low;
             float nextBand = a1 * band + a2 * v;
             float nextLow = low + a2 * band + a3 * v;
             band = 2 * nextBand - band;
             low = 2 * nextLow - low;
-            return nextLow;
+            return nextLow + bandMix * (nextBand - nextLow);
         }
     }
 

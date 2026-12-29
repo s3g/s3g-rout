@@ -48,6 +48,7 @@ final class RoutSynth {
     final int[] ensembleSends = new int[GestureEngine.LANES];
     RoutSynthBankFx.Settings effects = RoutSynthBankFx.Settings.DEFAULT;
     final RoutPercussion.Route[] routes = new RoutPercussion.Route[GestureEngine.LANES];
+    final RoutInsert[] inserts = RoutInsert.slots();
     final RoutMixerEq.Settings[] equalizers = new RoutMixerEq.Settings[GestureEngine.LANES];
     final RoutDrumPatch[] patches = new RoutDrumPatch[GestureEngine.LANES];
     final String[] soundNames = new String[GestureEngine.LANES];
@@ -80,6 +81,44 @@ final class RoutSynth {
         for (int path = 0; path < mix.length; path++) setMix(path, Mix.LEVEL, 100);
     }
 
+    // Allocated only for banks that have used a WAV-backed voice. Its channels feed the synth strips.
+    RoutPercussion sampleKit;
+    int samplePaths;
+
+    boolean sampleVoice(int path) { return (samplePaths & (1 << path)) != 0; }
+
+    RoutPercussion ensureSampleKit() {
+        if (sampleKit == null) {
+            sampleKit = new RoutPercussion();
+            sampleKit.sampler.enabled = true;
+            sampleKit.sampler.synthParameters = true;
+            sampleKit.sampler.setCells(true);
+            for (RoutPercussion.Channel channel : sampleKit.mix) channel.synthPath = true;
+        }
+        return sampleKit;
+    }
+
+    void assignSample(int path, RoutSampler.Engine family) {
+        ensureSampleKit().sampler.setEngine(path, family);
+        samplePaths |= 1 << path;
+    }
+
+    void clearSample(int path) {
+        if (sampleVoice(path)) sampleKit.sampler.liftCell(path);
+        samplePaths &= ~(1 << path);
+    }
+
+    boolean playSample(int bank, GestureEngine.Lane lane, int note, int velocity, RoutPercussion.Route route,
+                       long now, RoutParameterClips clips, RoutPercussion.HitSink outputSink) {
+        int path = lane.index;
+        if (!sampleVoice(path)) return false;
+        sampleKit.mix[path].bank = bank;
+        sampleKit.mix[path].route = route;
+        int pitch = output.internal() && !bankMuted && audible(path) ? note : REST;
+        sampleKit.sampler.playCell(sampleKit, path, pitch, velocity, lane.articulation(), lane.current, now, clips, outputSink);
+        return true;
+    }
+
     RoutSynth copy() {
         RoutSynth result = new RoutSynth();
         result.applySettings(this);
@@ -89,7 +128,9 @@ final class RoutSynth {
     boolean sameSettings(RoutSynth other) {
         if (other == null) return false;
         for (int p = 0; p < links.length; p++) if (!links[p].same(other.links[p])) return false;
-        return enabled == other.enabled && keyboard == other.keyboard
+        return samplePaths == other.samplePaths && (sampleKit == null ? other.sampleKit == null
+                : other.sampleKit != null && sampleKit.sampler.same(other.sampleKit.sampler))
+                && enabled == other.enabled && keyboard == other.keyboard
                 && root == other.root && scale == other.scale && octave == other.octave && octaves == other.octaves
                 && output == other.output && bankLevel == other.bankLevel && muteMask == other.muteMask
                 && soloMask == other.soloMask && Arrays.equals(grids, other.grids)
@@ -97,12 +138,20 @@ final class RoutSynth {
                 && Arrays.equals(cellSize, other.cellSize) && Arrays.deepEquals(mix, other.mix)
                 && effects.equals(other.effects) && Arrays.equals(ensembleSends, other.ensembleSends)
                 && Arrays.equals(duckKeys, other.duckKeys)
-                && Arrays.equals(equalizers, other.equalizers) && Arrays.equals(patches, other.patches)
+                && Arrays.equals(inserts, other.inserts) && Arrays.equals(equalizers, other.equalizers) && Arrays.equals(patches, other.patches)
                 && Arrays.equals(soundNames, other.soundNames);
     }
 
     void applySettings(RoutSynth source) {
         if (keyboard != source.keyboard) nextKeyPath = -1;
+        if (source.sampleKit == null) {
+            if (sampleKit != null) sampleKit.sampler.releaseCells();
+            sampleKit = null;
+        } else {
+            for (int path = 0; path < mix.length; path++) if (!source.sampleVoice(path)) clearSample(path);
+            ensureSampleKit().sampler.apply(source.sampleKit.sampler);
+        }
+        samplePaths = source.samplePaths;
         enabled = source.enabled;
         keyboard = source.keyboard;
         bankLevel = source.bankLevel;
@@ -125,6 +174,7 @@ final class RoutSynth {
         soloMask = source.soloMask;
         System.arraycopy(source.patches, 0, patches, 0, patches.length);
         System.arraycopy(source.soundNames, 0, soundNames, 0, soundNames.length);
+        System.arraycopy(source.inserts, 0, inserts, 0, inserts.length);
         System.arraycopy(source.equalizers, 0, equalizers, 0, equalizers.length);
         for (int path = 0; path < mix.length; path++) {
             System.arraycopy(source.mix[path], 0, mix[path], 0, MIX.length);
@@ -196,6 +246,7 @@ final class RoutSynth {
     }
 
     String soundName(int path) {
+        if (sampleVoice(path)) return sampleKit.sampler.engine(path).label;
         if (patches[path] == null) return "BASIC";
         return soundNames[path] == null ? patches[path].engine.label : soundNames[path];
     }

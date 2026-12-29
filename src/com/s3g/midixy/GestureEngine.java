@@ -622,7 +622,7 @@ final class GestureEngine {
 
 
     final RoutPercussion.Clock percussionClock;
-    private final int laneStatus, spatialStatus;
+    private int laneStatus, spatialStatus;
     private boolean analysisEnabled;
     private boolean muteAnalysis;
     private final int[] sentAnalysis = new int[6];
@@ -635,8 +635,8 @@ final class GestureEngine {
     GestureEngine(int bank, RoutPercussion.Clock clock) {
         percussionClock = clock;
         if (bank < 0 || bank >= MIDI_BANKS) throw new IllegalArgumentException("Invalid MIDI bank");
-        laneStatus = 0xb0 + 2 * bank;
-        spatialStatus = laneStatus + 1;
+        laneStatus = 0xb0 | (RoutBankChannels.DEFAULT.get(bank, RoutBankChannels.Role.PATH) - 1);
+        spatialStatus = 0xb0 | (RoutBankChannels.DEFAULT.get(bank, RoutBankChannels.Role.SPATIAL) - 1);
         for (int i = 0; i < lanes.length; i++) lanes[i] = new Lane(i);
         for (int i = 0; i < GROUPS; i++) {
             groupMotions[i] = new GestureGroupMotion();
@@ -652,12 +652,25 @@ final class GestureEngine {
         return null;
     }
 
+    /** Android pointer IDs are 0–31 and can be reused in the next touch stream. */
+    boolean releaseMissingSynthTouches(int presentIds, long time) {
+        if (!synthMode()) return false;
+        boolean changed = false;
+        for (Lane lane : lanes) {
+            if (lane.pointer < 0 || (presentIds & (1 << lane.pointer)) != 0) continue;
+            end(lane, time, lane.keyNote != RoutSynth.REST);
+            changed = true;
+        }
+        return changed;
+    }
+
     Lane begin(int id, boolean capture, long time, float x, float y, float z) {
         return begin(freeLane(), id, capture, time, x, y, z);
     }
 
     Lane begin(Lane lane, int id, boolean capture, long time, float x, float y, float z) {
-        if (lane == null || lane.pointer >= 0 || lane.scrubPointer >= 0 || lane.duration > 0) {
+        if (lane == null || lane.pointer >= 0 || lane.scrubPointer >= 0 || lane.duration > 0
+                || laneForPointer(id) != null) {
             return null;
         }
         lane.path.clear();
@@ -843,7 +856,8 @@ final class GestureEngine {
     }
 
     Lane beginTakeover(Lane lane, int id, long time, float x, float y, float z) {
-        if (lane.pointer >= 0 || lane.scrubPointer >= 0 || !lane.playing || lane.duration == 0) return null;
+        if (lane.pointer >= 0 || lane.scrubPointer >= 0 || !lane.playing || lane.duration == 0
+                || laneForPointer(id) != null) return null;
         lane.overriding = true;
         lane.percussionContact.cancel();
         startContact(lane, id, false, time, x, y, z);
@@ -933,9 +947,15 @@ final class GestureEngine {
         release(lane);
     }
 
+    private void finishSynthContact(Lane lane, long time) {
+        if (lane.pointer >= 0) end(lane, time, true);
+        if (lane.scrubPointer >= 0) endScrub(lane, time);
+    }
+
     void toggle(Lane lane, long time) {
         if (lane.duration == 0) return;
         lane.transportHeld = false;
+        if (lane.playing && synthMode()) finishSynthContact(lane, time);
         if (lane.scrubPointer >= 0) {
             lane.playing = !lane.playing;
             bankLoop.transportChanged(lane, time);
@@ -1011,6 +1031,16 @@ final class GestureEngine {
         return false;
     }
 
+    private static boolean anyLiveSynthContact(GestureEngine[] banks) {
+        for (GestureEngine bank : banks) {
+            if (!bank.synthMode()) continue;
+            for (Lane lane : bank.lanes) {
+                if (lane.pointer >= 0 || lane.scrubPointer >= 0) return true;
+            }
+        }
+        return false;
+    }
+
     static boolean anyPathHeld(GestureEngine[] banks) {
         for (GestureEngine bank : banks) {
             for (Lane lane : bank.lanes) if (lane.transportHeld) return true;
@@ -1021,14 +1051,21 @@ final class GestureEngine {
     // An explicit Play from an idle instrument can start all paths. Resuming a
     // paused transport only starts the paths enabled in its current scene.
     static boolean togglePathTransport(GestureEngine[] banks, boolean wasPaused, long time) {
-        boolean pause = anyPathPlaying(banks);
+        return togglePathTransport(banks, wasPaused, time, false);
+    }
+
+    static boolean togglePathTransport(GestureEngine[] banks, boolean wasPaused, long time, boolean externalRunning) {
+        boolean pause = externalRunning || anyPathPlaying(banks) || (!wasPaused && anyLiveSynthContact(banks));
         boolean startAll = !pause && !wasPaused && !anyPathHeld(banks);
         for (GestureEngine bank : banks) {
             if (!pause) bank.resumeHeldMotion(time);
             if (startAll && bank.sampleMode()) bank.percussion.sampler.resetAdvance();
             for (Lane lane : bank.lanes) {
-                if (pause) bank.holdPath(lane, time);
-                else if (startAll || lane.transportHeld) bank.toggle(lane, time);
+                if (pause) {
+                    // Live DRAW, KEYS and scrub voices can also occupy a stopped or empty lane.
+                    if (!lane.playing && bank.synthMode()) bank.finishSynthContact(lane, time);
+                    bank.holdPath(lane, time);
+                } else if (startAll || lane.transportHeld) bank.toggle(lane, time);
             }
         }
         return pause;
@@ -1389,7 +1426,7 @@ final class GestureEngine {
     }
 
     private boolean gridPlaysSynth(Lane lane) {
-        return synthMode() && lane.pocket == null && lane.keys == null && synth.grids[lane.index] != 0 && lane.playing
+        return synthMode() && lane.pocket == null && lane.keys == null && laneGrid(lane) != 0 && lane.playing
                 && lane.pointer < 0 && lane.scrubPointer < 0;
     }
 
@@ -1409,7 +1446,7 @@ final class GestureEngine {
             lane.entryNote = pitch;
             lane.entryVelocity = pitch < 0 ? 0 : synth.velocity(lane.current);
         }
-        int divisions = RoutPercussion.divisions(synth.grids[lane.index]);
+        int divisions = RoutPercussion.divisions(laneGrid(lane));
         long pulse = synthPulseAt(percussionClock.beat(time) * divisions);
         if (pulse == lane.synthPulse) return;
         double boundary = percussionClock.time(pulse / (double) divisions);
@@ -1449,7 +1486,7 @@ final class GestureEngine {
             this.lane = lane;
             length = motionLength(lane);
             rate = playbackSpeed(lane);
-            divisions = lane.pocket == null ? RoutPercussion.divisions(synth.grids[lane.index]) : 0;
+            divisions = lane.pocket == null ? RoutPercussion.divisions(laneGrid(lane)) : 0;
             long cycle = lane.playing ? elapsedPosition(lane, now) / length : 0;
             double start = lane.playStart + (cycle * length - lane.startPhase) / rate;
             if (bankLoop.active(lane) && lane.playing) {
@@ -2013,7 +2050,7 @@ final class GestureEngine {
 
     double synthKeyStep(Lane lane) {
         if (lane.pocket != null) return 0;
-        int divisions = RoutPercussion.divisions(synth.grids[lane.index]);
+        int divisions = RoutPercussion.divisions(laneGrid(lane));
         return divisions == 0 ? 0 : 60000d / lane.recordedBpm / divisions;
     }
 
@@ -2395,6 +2432,20 @@ final class GestureEngine {
 
     private void resetLaneMidi() {
         for (Lane lane : lanes) Arrays.fill(lane.sent, -1);
+    }
+
+    int changeMidiChannels(int pathChannel, int spatialChannel, byte[] buffer) {
+        int size = 0;
+        int nextLane = 0xb0 | (pathChannel - 1), nextSpatial = 0xb0 | (spatialChannel - 1);
+        if (laneStatus != nextLane) {
+            size = clearMidiLanes(buffer, midiMap);
+            laneStatus = nextLane;
+        }
+        if (spatialStatus != nextSpatial) {
+            size = clearMidiAnalysis(buffer, midiMap, size);
+            spatialStatus = nextSpatial;
+        }
+        return size;
     }
 
     int changeMidiMap(GestureMidiMap next, byte[] buffer) {

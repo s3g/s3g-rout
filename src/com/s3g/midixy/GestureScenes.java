@@ -22,7 +22,7 @@ final class GestureScenes {
 
     private static final int BANK_GROUP_VERSION = 42, GROUP_MUTE_VERSION = 43, SYNTH_DUCK_VERSION = 44;
     private static final int FX_SCOPE_VERSION = 45, LEAD_VERSION = 46, PERC_LINK_VERSION = 47;
-    private static final int LONG_PERC_LINK_VERSION = 48;
+    private static final int LONG_PERC_LINK_VERSION = 48, STRIKE_SAMPLE_VERSION = 49, SAMPLE_PROCESS_VERSION = 50, SAMPLE_CELL_VERSION = 51, SYNTH_SAMPLE_VERSION = 52, FORMANT_VERSION = 53, TRACE_VERSION = 54, INSERT_VERSION = 55, FILTER_INSERT_VERSION = 56;
 
     static final class Scene {
         final RoutBankGroups groups;
@@ -219,8 +219,9 @@ final class GestureScenes {
         boolean mixerEq = false, eqFrequency = false, modulation = false, synthEffects = false;
         boolean attackCurves = false, bankMute = false, slicerClip = false, extended = false, weightedBrush = false;
         boolean samplePlayback = false, physical = false, mediumLinked = false, synthDuck = false;
-        boolean leadVoices = false, percLinks = false, longPercLinks = false;
+        boolean cellSamples = false, strikeSamples = false, leadVoices = false, percLinks = false, longPercLinks = false;
         for (Scene bank : banks) {
+            strikeSamples |= bank.clips.hasStrikeSamples();
             leadVoices |= bank.clips.hasClubSound();
             percussion |= bank.percussion != null;
             slicerClip |= bank.clips.hasState() || bank.percussion != null && bank.percussion.sampler.hasState();
@@ -233,6 +234,8 @@ final class GestureScenes {
             synthBanks |= bank.synth != null;
             noteBanks |= bank.percussion != null && bank.percussion.hasMidiSettings();
             if (bank.percussion != null) {
+                strikeSamples |= bank.percussion.sampler.hasStrikeSettings();
+                cellSamples |= bank.percussion.sampler.hasCellLayout();
                 mediumLinked |= bank.percussion.mediumLinked;
                 weightedBrush |= bank.percussion.sampler.hasWeightedBrush();
                 samplePlayback |= bank.percussion.sampler.hasPlayback();
@@ -294,6 +297,29 @@ final class GestureScenes {
         if (leadVoices) version = LEAD_VERSION;
         if (longPercLinks) version = LONG_PERC_LINK_VERSION;
         else if (percLinks) version = PERC_LINK_VERSION;
+        if (strikeSamples) version = SAMPLE_PROCESS_VERSION;
+        if (cellSamples) version = SAMPLE_CELL_VERSION;
+        for (Scene bank : banks) {
+            if (bank.synth != null && bank.synth.sampleKit != null || bank.clips.hasSynthSample()) version = SYNTH_SAMPLE_VERSION;
+        }
+        for (Scene bank : banks) {
+            RoutSampler synthSampler = bank.synth == null || bank.synth.sampleKit == null ? null : bank.synth.sampleKit.sampler;
+            RoutSampler nodeSampler = bank.percussion == null ? null : bank.percussion.sampler;
+            if (synthSampler != null && synthSampler.hasFormantTrace() || nodeSampler != null && nodeSampler.hasFormantTrace()
+                    || bank.clips.hasSynthSampleFrom(RoutSampler.Control.FORM_GLIDE)) {
+                version = TRACE_VERSION;
+                break;
+            }
+            if (synthSampler != null && synthSampler.hasFormant() || nodeSampler != null && nodeSampler.hasFormant()
+                    || bank.clips.hasSynthSampleFrom(RoutSampler.Control.FORM_SHIFT)) version = FORMANT_VERSION;
+        }
+        for (Scene bank : banks) {
+            if (usesInsertsFrom(bank, RoutInsert.Type.COMB)) {
+                version = FILTER_INSERT_VERSION;
+                break;
+            }
+            if (usesInsertsFrom(bank, RoutInsert.Type.ROTARY)) version = INSERT_VERSION;
+        }
         out.writeInt(version);
         if (version >= LEGACY_PERCUSSION) {
             out.writeByte(banks.length);
@@ -312,6 +338,11 @@ final class GestureScenes {
     private static boolean hasAttackCurves(RoutDrumPatch[] patches) {
         for (RoutDrumPatch patch : patches) if (patch != null && patch.hasAttackCurves()) return true;
         return false;
+    }
+
+    private static boolean usesInsertsFrom(Scene bank, RoutInsert.Type first) {
+        return bank.clips.hasInsertsFrom(first) || bank.percussion != null && RoutInsert.usedFrom(bank.percussion.inserts, first)
+                || bank.synth != null && RoutInsert.usedFrom(bank.synth.inserts, first);
     }
 
     private static void writeBank(DataOutputStream out, Scene scene, int version, RoutSliceSample.Portable portable)
@@ -373,7 +404,23 @@ final class GestureScenes {
         if (version >= BANK_MUTE_VERSION) out.writeBoolean(scene.muted);
         if (version >= SLICER_CLIP_VERSION) {
             if (scene.percussion != null) scene.percussion.sampler.write(out, portable,
-                    version >= WEIGHTED_BRUSH_VERSION, version >= SAMPLE_PLAYBACK_VERSION);
+                    version >= WEIGHTED_BRUSH_VERSION, version >= SAMPLE_PLAYBACK_VERSION, version >= STRIKE_SAMPLE_VERSION, version >= SAMPLE_PROCESS_VERSION);
+            if (version >= SAMPLE_CELL_VERSION && scene.percussion != null) scene.percussion.sampler.writeCellLayout(out);
+            if (version >= FORMANT_VERSION && scene.percussion != null) scene.percussion.sampler.writeFormantSettings(out, version >= TRACE_VERSION);
+            if (version >= SYNTH_SAMPLE_VERSION && scene.synth != null) {
+                out.writeBoolean(scene.synth.sampleKit != null);
+                if (scene.synth.sampleKit != null) {
+                    out.writeByte(scene.synth.samplePaths);
+                    RoutSampler voices = scene.synth.sampleKit.sampler;
+                    voices.write(out, portable, true, true, true, true);
+                    voices.writeCellLayout(out);
+                    if (version >= FORMANT_VERSION) voices.writeFormantSettings(out, version >= TRACE_VERSION);
+                }
+            }
+            if (version >= INSERT_VERSION) {
+                if (scene.percussion != null) RoutInsert.write(out, scene.percussion.inserts);
+                if (scene.synth != null) RoutInsert.write(out, scene.synth.inserts);
+            }
             scene.clips.write(out, extended);
         }
     }
@@ -383,7 +430,7 @@ final class GestureScenes {
     static Scene read(DataInputStream in, RoutSliceSample.Store store) throws IOException {
         if (in.readInt() != MAGIC) throw new IOException("Unsupported scene format");
         int version = in.readInt();
-        if (version < 1 || version > LONG_PERC_LINK_VERSION) {
+        if (version < 1 || version > FILTER_INSERT_VERSION) {
             throw new IOException("Unsupported scene format");
         }
         Scene result;
@@ -525,10 +572,54 @@ final class GestureScenes {
         boolean muted = version >= BANK_MUTE_VERSION && in.readBoolean();
         if (version >= SLICER_CLIP_VERSION && percussion != null) {
             percussion.sampler.read(in, store, version >= SLICE_EDIT_VERSION, version >= SAMPLE_ENGINE_VERSION,
-                    version >= SAMPLE_CONTOUR_VERSION, version >= WEIGHTED_BRUSH_VERSION, version >= SAMPLE_PLAYBACK_VERSION);
+                    version >= SAMPLE_CONTOUR_VERSION, version >= WEIGHTED_BRUSH_VERSION, version >= SAMPLE_PLAYBACK_VERSION, version >= STRIKE_SAMPLE_VERSION, version >= SAMPLE_PROCESS_VERSION);
+        }
+        if (version >= SAMPLE_CELL_VERSION && percussion != null) {
+            percussion.sampler.readCellLayout(in);
+            if (percussion.sampler.cells && synth == null) throw new IOException("Missing sample pitch field");
+        }
+        if (version >= FORMANT_VERSION && percussion != null) percussion.sampler.readFormantSettings(in, version >= TRACE_VERSION);
+        if (version >= SYNTH_SAMPLE_VERSION && synth != null && in.readBoolean()) {
+            synth.samplePaths = bounded(in.readUnsignedByte(), 0, (1 << GestureEngine.LANES) - 1);
+            RoutSampler voices = synth.ensureSampleKit().sampler;
+            voices.read(in, store, true, true, true, true, true, true, true);
+            voices.readCellLayout(in);
+            if (version >= FORMANT_VERSION) voices.readFormantSettings(in, version >= TRACE_VERSION);
+            if (!voices.cells) throw new IOException("Missing synth sample assignments");
+        }
+        if (version >= INSERT_VERSION) {
+            if (percussion != null) RoutInsert.read(in, percussion.inserts);
+            if (synth != null) RoutInsert.read(in, synth.inserts);
         }
         RoutParameterClips clips = version >= SLICER_CLIP_VERSION
                 ? RoutParameterClips.read(in, version >= ENGINE_CLIP_VERSION) : new RoutParameterClips();
+        if (version == SAMPLE_CELL_VERSION && percussion != null && percussion.sampler.cells) {
+            synth.ensureSampleKit().sampler.apply(percussion.sampler);
+            if (percussion.enabled && percussion.sampler.enabled) {
+                synth.samplePaths = (1 << GestureEngine.LANES) - 1;
+                synth.enabled = true;
+                synth.output = RoutMidiNotes.Output.INTERNAL;
+                synth.muteMask = percussion.muteMask;
+                synth.soloMask = percussion.soloMask;
+                synth.bankLevel = percussion.bankLevel;
+                for (int i = 0; i < GestureEngine.LANES; i++) {
+                    synth.grids[i] = percussion.grids[i];
+                    synth.links[i] = RoutPercLink.OFF;
+                    synth.mix[i][0] = percussion.levels[i];
+                    synth.mix[i][1] = percussion.pans[i];
+                    synth.mix[i][2] = percussion.sends[i][RoutPercussionMix.DELAY];
+                    synth.mix[i][3] = percussion.sends[i][RoutPercussionMix.REVERB];
+                    synth.duckKeys[i] = percussion.sends[i][RoutPercussionMix.DUCK];
+                    synth.ensembleSends[i] = 0;
+                    synth.equalizers[i] = percussion.equalizers[i];
+                }
+                synth.effects = RoutSynthBankFx.Settings.DEFAULT;
+                synth.updateMix();
+                clips.migrateCellAutomation();
+                percussion.enabled = false;
+            }
+            percussion.sampler.setCells(false);
+        }
         return new Scene(takes, zRange, groupMotions, groupBlends, percussion, synth, modulation, muted, clips);
     }
 
@@ -703,7 +794,7 @@ final class GestureScenes {
             RoutDrumPatch patch = synth.patches[path];
             out.writeBoolean(patch != null);
             if (patch == null) continue;
-            out.writeUTF(synth.soundName(path));
+            out.writeUTF(synth.soundNames[path] == null ? patch.engine.label : synth.soundNames[path]);
             patch.write(out, attackCurves, extended, physical);
         }
         out.writeByte(synth.bankLevel);

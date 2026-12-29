@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Grains · s3g ROUT manual</title>
+    <meta name="description" content="Keep the attack of a recorded hit while its grains scan, freeze, scatter or step through a field of sound.">
+    <link rel="stylesheet" href="assets/styles.css">
+    <script src="assets/lightbox.js" defer></script>
+  </head>
+  <body>
+    <a class="skip" href="#content">Skip to content</a>
+    <header class="site-header">
+      <a class="brand" href="index.html">s3g ROUT <span>MANUAL</span></a>
+      <nav class="top-nav" aria-label="Manual chapters">
+        <a href="index.html">Start</a>
+        <a href="interface.html">Interface</a>
+        <a href="lanes.html">Lanes</a>
+        <a href="groups.html">Groups</a>
+        <a href="perc.html">PERC</a>
+        <a href="sample.html">SAMPLE</a>
+        <a href="synth.html">SYNTH</a>
+        <a href="engines.html" aria-current="location">Engines</a>
+        <a href="midi.html">MIDI</a>
+        <a href="projects.html">Projects</a>
+        <a href="https://github.com/s3g/s3g-rout">GitHub</a>
+      </nav>
+    </header>
+
+    <div class="page-shell">
+      <main class="content" id="content">
+        <h1>Grains (legacy)</h1>
+        <p class="lead">Keep the attack of a recorded hit while its grains scan, freeze, scatter or step through a field of sound.</p>
+        <p class="reference-parent"><a href="engines.html#synth">All synth engines</a></p>
+        <h2 id="play">Play a path</h2>
+        <p>Recall a scene that already uses GRAINS to play and edit its saved paths. For a new pitched WAV voice, choose <a href="engine-formant.html">FORMANT</a> or <a href="engine-wavesets.html">WAVESETS</a> in the SYNTH sound browser.</p>
+        <p>Load a snare with a room tail. In <strong>Browse Sounds → Factory Sounds</strong>, choose <strong>Paired rim</strong> and audition it. Doublets picks up the same piece of the snare twice. Turn up AMOUNT on the Process page to bring each pair closer together. Try <strong>Sorted shaker</strong> on the same WAV to hear its quieter regions lead into the louder ones. Factory sounds use your current WAV, trim, brush and envelopes.</p>
+        <h2 id="controls">Engine controls</h2>
+        <div class="table-scroll"><table class="parameter-table">
+          <thead><tr><th scope="col">Control</th><th scope="col">Range</th><th scope="col">What it changes</th></tr></thead>
+          <tbody>
+            <tr><td>ATTACK MIX</td><td>0–100%</td><td>Blend the opening of the trimmed WAV into the first 17 ms of the hit. At zero, the grain window supplies the attack.</td></tr>
+            <tr><td>GRAIN SIZE</td><td>3–1000 ms</td><td>Duration of one grain. Short values sound granular and longer values reveal more of the recording.</td></tr>
+            <tr><td>DENSITY</td><td>1–150 Hz</td><td>Grain launches per second inside a hit. VOICES and grain size limit the available overlap.</td></tr>
+            <tr><td>TAIL</td><td>12–4000 ms</td><td>Duration of a finite strike in older Nodes patches. On a SYNTH path, hold the note for the desired duration.</td></tr>
+            <tr><td>POSITION</td><td>0–100%</td><td>Anchor within the trimmed region. The dry attack always starts at the region start.</td></tr>
+            <tr><td>SPEED</td><td>25–400%</td><td>Read each grain at this speed. TRAVEL independently sets how fast new grains move across the WAV.</td></tr>
+            <tr><td>PITCH SPREAD</td><td>0–24 semitones</td><td>Allow individual grains to play above or below the base speed.</td></tr>
+            <tr><td>WINDOW</td><td>Hann, Triangle, Tukey, Parzen, Sine, Gaussian, Bell</td><td>Shape the envelope of each grain. Try Tukey for a flatter body, or Gaussian for a concentrated center.</td></tr>
+          </tbody>
+        </table></div>
+        <h2 id="process">Process</h2>
+        <p><strong>ORIGIN</strong> selects the starting position of each grain. <strong>Scan</strong> moves through the field, <strong>Freeze</strong> stays at POSITION, <strong>Cloud</strong> picks a random point and <strong>Slice</strong> steps through equal regions. FIELD sets the width available around POSITION. TRAVEL runs Scan and Slice forward or backward, up to four times source speed. ADVANCE follows elapsed time or steps on each grain launch. Their difference is easiest to hear with TIME SCATTER or Doublets. VOICES allows 4, 8 or 16 simultaneous grains per strike.</p>
+        <div class="table-scroll"><table class="parameter-table"><thead><tr><th>Process</th><th>What to listen for</th></tr></thead><tbody>
+          <tr><td>Ordinary</td><td>Hear the selected origin, grain window and cloud settings directly.</td></tr>
+          <tr><td>Stutter</td><td>Hold one source position for a run of grains. AMOUNT extends the run from one to sixteen launches.</td></tr>
+          <tr><td>Shrink</td><td>Each group of eight grains gets progressively shorter. AMOUNT sets how far the last one shrinks.</td></tr>
+          <tr><td>Doublets</td><td>Play pairs from the same position. AMOUNT adjusts the separation within each pair.</td></tr>
+          <tr><td>Sorter</td><td>Divide the field into 1–64 REGIONS and visit them from quietest to loudest. AMOUNT moves the grain origins toward that ordering.</td></tr>
+        </tbody></table></div>
+        <h2 id="cloud">Cloud</h2>
+        <p>SCATTER spreads grain starts around the chosen origin. SPRAY BIAS places that spread ahead, behind or on either side. REVERSE sets the chance of reading a grain backward. STEREO distributes grains across the stereo field. SIZE VAR and LEVEL VAR vary duration and level. TIME SCATTER loosens the spacing of launches. Negative WIN SKEW brings each window peak forward and positive values push it later.</p>
+        <h2 id="crossings">Shape the gesture</h2>
+        <p>Horizontal entry position shifts POSITION inside the selected region. A broader contact increases the range set by SCATTER. PLAYBACK → PATH DEPTH sets the strength of both gestures. For a stationary point, use Freeze with Ordinary and set SCATTER to zero.</p>
+        <p>SEED recalls the same grain choices for the same gesture. Change it for another distribution. Draw the same path twice to compare grain placement, then change SEED and listen again.</p>
+        <p>On a SYNTH path, the amp and filter envelopes follow the note gate. Set RELEASE to let one note ring into the next. Control Clips can change engine settings for subsequent notes. Use <a href="synth.html#perc-link">PERC LINK</a> to time the notes against a drum path.</p>
+        <nav class="chapter-nav" aria-label="Adjacent engine pages">
+          <a href="engine-slicer.html" rel="prev">← Slicer</a>
+          <a href="engine-wavesets.html" rel="next">Wavesets →</a>
+        </nav>
+      </main>
+      <nav class="toc" aria-label="On this page">
+        <h2>On this page</h2>
+        <ul><li><a href="#play">Play a path</a></li><li><a href="#controls">Engine controls</a></li><li><a href="#process">Process</a></li><li><a href="#cloud">Cloud</a></li><li><a href="#crossings">Shape the gesture</a></li></ul>
+      </nav>
+    </div>
+  </body>
+</html>

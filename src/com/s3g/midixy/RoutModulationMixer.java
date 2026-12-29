@@ -136,7 +136,8 @@ final class RoutModulationMixer {
         float cutoff = Float.NaN;
         if (frame.mapped(first + 4)) {
             RoutDrumPatch patch = clips.soundPatch(true, path, synth.patches[path], now);
-            int baseCutoff = patch == null ? (int) RoutModulation.MAX_CUTOFF : patch.cutoff;
+            int baseCutoff = synth.sampleVoice(path) ? (int) RoutModulation.cutoffHz(.001f * synth.sampleKit.sampler.value(
+                    path, RoutSampler.Control.CUTOFF, clips, now)) : patch == null ? (int) RoutModulation.MAX_CUTOFF : patch.cutoff;
             cutoff = frame.value(first + 4, RoutModulation.cutoffPosition(baseCutoff));
         }
         if (cache.same(synth.routes[path], level, pan, delay, reverb, cutoff)) return;

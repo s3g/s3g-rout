@@ -19,6 +19,7 @@ import java.util.concurrent.atomic.AtomicReferenceArray;
 
 /** One low-latency stereo stream shared by the internal instruments. */
 final class RoutPercussionAudio {
+    final RoutInsertRack.Controls insertControls = new RoutInsertRack.Controls();
     private static final String TAG = "RoutPercussionAudio";
     private static final int CHANNELS = 2, BLOCK = RoutPercussionMix.BLOCK, RATE = 48_000, MAX_PENDING = 2048;
     private final Runnable reportFailure, outputChanged;
@@ -327,6 +328,7 @@ final class RoutPercussionAudio {
                 int minimumFrames = minimumBytes / (CHANNELS * Short.BYTES);
                 int queue = resize(track, profile.startingFrames(burst, BLOCK, minimumFrames, fast, capacity));
                 RoutDrumSynth synth = new RoutDrumSynth(rate, full, new RoutSynthVoices(rate, synthTargets, synthRoutes, synthPatches, full, synthEffects));
+                synth.inserts.controls = insertControls;
                 RoutDrumSynth.BankPeaks meters = new RoutDrumSynth.BankPeaks(rate);
                 boolean wasMetering = false;
                 short[] wire = new short[BLOCK * CHANNELS], recordWire = new short[wire.length];

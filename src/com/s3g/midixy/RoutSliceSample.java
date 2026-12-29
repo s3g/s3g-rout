@@ -16,6 +16,7 @@ import java.security.NoSuchAlgorithmException;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Collections;
+import java.util.Arrays;
 import java.util.List;
 
 /** A break with native-rate stereo PCM and the original WAV cue offsets. */
@@ -26,8 +27,12 @@ final class RoutSliceSample {
     final int rate;
     final short[] pcm;
     static final int PEAK_BIN = 64;
-    final int[] starts, transients;
+    final int[] starts, transients, risingCrossings;
     private final int[][] detected;
+    final int[][] cycleMaps = new int[5][];
+    final short[][] cyclePeaks = new short[5][];
+    private final double[] energy;
+    final RoutFormantVoice.PitchMap pitchMap;
     final List<RoutWavCues.Cue> markers;
     final short[] low, high;
 
@@ -42,6 +47,84 @@ final class RoutSliceSample {
         high = new short[low.length];
         detected = analyse();
         transients = detected[1];
+        energy = energyIndex();
+        pitchMap = new RoutFormantVoice.PitchMap(pcm, rate, indexCycles());
+        risingCrossings = cycleMaps[0];
+    }
+
+    // Analyse once per decoded WAV. Choosing one reference channel preserves antiphase stereo.
+    private int indexCycles() {
+        long left = 0, right = 0;
+        for (int i = 2; i < pcm.length; i += 2) {
+            left += Math.abs(pcm[i] - pcm[i - 2]);
+            right += Math.abs(pcm[i + 1] - pcm[i - 1]);
+        }
+        int channel = right > left ? 1 : 0;
+        int[] cutoffs = {0, 8000, 4000, 1000, 250};
+        for (int detail = 0; detail < cutoffs.length; detail++) {
+            int spacing = Math.max(2, rate / 8000);
+            int[] found = new int[Math.min(frames(), 1024)];
+            short[] levels = new short[found.length];
+            int used = 0, last = -spacing, peak = 0;
+            double filtered = pcm[channel];
+            double coefficient = detail == 0 ? 1 : -Math.expm1(-2 * Math.PI * cutoffs[detail] / rate);
+            for (int frame = 1; frame < frames(); frame++) {
+                int raw = pcm[2 * frame + channel];
+                double before = filtered;
+                filtered += coefficient * (raw - filtered);
+                peak = Math.max(peak, Math.abs(raw));
+                if (before <= 0 && filtered > 0 && frame - last >= spacing) {
+                    if (used == found.length) {
+                        found = Arrays.copyOf(found, used * 2);
+                        levels = Arrays.copyOf(levels, used * 2);
+                    }
+                    if (used > 0) levels[used - 1] = (short) Math.min(32767, peak);
+                    found[used++] = frame;
+                    last = frame;
+                    peak = Math.abs(raw);
+                }
+            }
+            cycleMaps[detail] = Arrays.copyOf(found, used);
+            cyclePeaks[detail] = Arrays.copyOf(levels, used);
+        }
+        return channel;
+    }
+
+    // Cumulative stereo energy at block boundaries lets Sorter rank a trimmed field at strike time.
+    private double[] energyIndex() {
+        double[] index = new double[low.length + 1];
+        double total = 0;
+        for (int i = 0; i < frames(); i++) {
+            double l = pcm[2 * i], r = pcm[2 * i + 1];
+            total += l * l + r * r;
+            if ((i + 1) % PEAK_BIN == 0) index[(i + 1) / PEAK_BIN] = total;
+        }
+        index[index.length - 1] = total;
+        return index;
+    }
+
+    private double energyAt(int frame) {
+        if (frame >= frames()) return energy[energy.length - 1];
+        int bin = frame / PEAK_BIN;
+        double fraction = (frame % PEAK_BIN) / (double) Math.min(PEAK_BIN, frames() - bin * PEAK_BIN);
+        return energy[bin] + fraction * (energy[bin + 1] - energy[bin]);
+    }
+
+    int[] rankRegions(int start, int end, int count) {
+        int[] order = new int[count];
+        double[] levels = new double[count];
+        for (int i = 0; i < count; i++) {
+            int a = start + (int) ((long) (end - start) * i / count);
+            int b = start + (int) ((long) (end - start) * (i + 1) / count);
+            levels[i] = (energyAt(b) - energyAt(a)) / Math.max(1, b - a);
+            int j = i;
+            while (j > 0 && levels[order[j - 1]] > levels[i]) {
+                order[j] = order[j - 1];
+                j--;
+            }
+            order[j] = i;
+        }
+        return order;
     }
 
     int[] detected(int sensitivity) { return detected[sensitivity]; }

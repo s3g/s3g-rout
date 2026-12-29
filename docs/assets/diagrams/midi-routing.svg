@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="800" height="288" viewBox="0 0 800 288" role="img" aria-labelledby="title desc">
   <title id="title">ROUT MIDI routing</title>
-  <desc id="desc">Live touches or recorded paths feed individual lanes. Lane and group transforms and path blends shape the output. Channel 1 sends lane controllers and optional channel 2 sends spatial controls.</desc>
+  <desc id="desc">Live touches or recorded paths feed individual lanes. Lane and group transforms and path blends shape the output. The bank’s path CC channel carries lane controllers. Its spatial CC channel carries optional group measurements.</desc>
   <defs>
     <style>
       text { font: 17px Menlo, Monaco, monospace; text-anchor: middle; fill: #252525; }
@@ -20,6 +20,6 @@
   <path d="M230 144H285M505 130H533V84H560M505 158H533V204H560" class="flow" />
   <text x="125" y="136">SIX LANES</text><text x="125" y="160" class="detail">Live touch or path loop</text>
   <text x="400" y="136">GESTURE EDITS</text><text x="400" y="160" class="detail">Lane motion, groups and blends</text>
-  <text x="675" y="76">CHANNEL 1</text><text x="675" y="100" class="detail">Per-lane MIDI CCs</text>
-  <text x="675" y="196">CHANNEL 2</text><text x="675" y="220" class="detail">Optional spatial MIDI CCs</text>
+  <text x="675" y="76">PATH CHANNEL</text><text x="675" y="100" class="detail">Per-lane MIDI CCs</text>
+  <text x="675" y="196">SPATIAL CHANNEL</text><text x="675" y="220" class="detail">Optional spatial MIDI CCs</text>
 </svg>

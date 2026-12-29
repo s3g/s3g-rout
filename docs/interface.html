@@ -93,7 +93,7 @@
             <tr><td>SCENES</td><td>Save, update, and recall named scenes. Open the scene library or edit scene chains.</td></tr>
             <tr><td>MIDI CC</td><td>See the bank’s channel pair and open CC resolution, spatial controls, assignments, and the monitor.</td></tr>
             <tr><td><a href="perc.html">PERC</a></td><td>Choose and edit the sounds, mix, and sends for a percussion bank.</td></tr>
-            <tr><td><a href="sample.html#load">SAMPLE</a></td><td>Choose Oneshot or Slicer for each strike zone and edit its playback controls.</td></tr>
+            <tr><td><a href="sample.html#load">SAMPLE</a></td><td>Assign Oneshot or Slicer to sample strike zones. For pitched Formant and Wavesets, choose a SYNTH bank.</td></tr>
             <tr><td><a href="synth.html">SYNTH</a></td><td>Set the root, octave, scale, output, and timing for a melodic bank.</td></tr>
             <tr><td>SETUP</td><td>The first row holds Files, Settings, Output and Record. The second row holds MIDI I/O, MIDI Learn, USB MIDI and MIDI Monitor. USB MIDI appears when available.</td></tr>
           </tbody>
@@ -108,7 +108,7 @@
         <p>Press <strong>B</strong> or tap a lower page tab to leave the bank picker. Tapping the active <strong>BANK</strong> tab keeps the picker open. All eight
         banks can play at once, and switching banks keeps the other paths running.
         <strong>CLEAR BANK</strong> clears the paths and group motion in the bank on screen.
-        See the <a href="midi.html#banks">MIDI channel pairs</a> for each bank.</p>
+        Set the <a href="midi.html#banks">bank MIDI channels</a> in SETUP → MIDI I/O → CHANNELS.</p>
         <h2 id="synth">Draw a melody</h2>
         <p>Pitch and rest cells share the SYNTH Field. Draw through them with <strong>DRAW</strong>,
         or hold individual notes and chords with <strong>KEYS</strong>. The
@@ -182,6 +182,19 @@
         Fade toward Mix 2 and Bank A feeds less new sound into the reverb. Its existing tail can still ring out.</p>
         <p><strong>Inside a SYNTH bank.</strong> All six paths feed that bank’s DRIVE. Each path has its own ENSEMBLE send, and the six paths share one Ensemble return.
         Changing its RETURN affects only that bank. The return follows the bank’s submix mute and crossfader.</p>
+        <h3 id="strip-inserts">Strip inserts</h3>
+        <p>Open a PERC, SAMPLE or SYNTH bank and choose <strong>INS</strong>. The upper screen shows six strips.
+        To rotate one sound, select <strong>G:N1 → ROTARY</strong>. Every path that strikes G:N1 passes through that rotor.
+        In a SYNTH bank each slot belongs to a path, including paths playing a sample-based voice.</p>
+        <p><strong>ROTARY</strong> splits the sound between a horn and a slower drum. CROSSOVER sets the split, BALANCE sets their relative levels, and RAMP sets how quickly they reach a new speed.
+        <strong>PHASER</strong> sweeps four all-pass stages around CENTER. FEEDBACK emphasizes the moving notches.
+        <strong>CHORUS</strong> moves a short stereo delay. DELAY sets the base time and FEEDBACK feeds repeats back into the delay.
+        All three have RATE, MIX, DEPTH and SPREAD.</p>
+        <p><strong>COMB</strong> turns a short hit into a pitched ring. TUNE displays the note and frequency. Try C3 on a rim or click, raise DECAY to let successive crossings overlap, and raise DAMP to soften the high frequencies. MIX blends the ring with the original attack.</p>
+        <p><strong>ENV FILTER</strong> follows the level of the strip. CUTOFF sets its resting frequency. Positive ENV AMOUNT opens the filter on accents, negative values close it, and zero holds it at CUTOFF. ATTACK and RELEASE control how quickly the filter follows the sound. Choose low-pass (LP) or band-pass (BP) with MODE, emphasize the cutoff with RESONANCE, and blend in the effect with MIX.</p>
+        <p>The signal goes through strip EQ, the insert, then strip level and pan. The audio sends carry the processed sound.
+        The Duck Key takes its signal before the insert and follows strip level and mute. Use <strong>BYPASS</strong> to compare with the dry strip, <strong>TYPE</strong> to change effect and <strong>OFF</strong> to remove it.
+        Use the editor’s <strong>Control Clip</strong> button to record RATE and MIX for Rotary, Phaser and Chorus, TUNE and MIX for Comb, or CUTOFF and ENV AMOUNT for Env Filter. Each curve belongs to that strip and effect. Scene recall restores the effect, settings and bypass. To copy an insert to another strip, include MIX in Copy To.</p>
         <p><strong>FX → DUCK → SCOPE.</strong> Choose <strong>MIX</strong> to let a kick in Mix 1 duck a synth in Mix 2.
         Choose <strong>SUBMIX</strong> to let the kick duck only the other strips in Mix 1. The key strip keeps its level.
         With SUBMIX, each detector listens before the submix fader, so the amount of ducking stays consistent as you crossfade.
@@ -195,6 +208,7 @@
         <h3 id="group-loops">Loop playing paths in Rings</h3>
         <p><strong>UNASSIGNED</strong> means the submix has no banks. Assign banks under <strong>BANK → MIX ALL → SUBMIXES</strong>, or choose <strong>SPLIT 4+4</strong>. Banks set to Direct keep playing independently. <strong>NO PLAYING PATHS</strong> means a bank is assigned but its paths are stopped. Start a path to enable <strong>IN</strong>. If you pause or clear the last playing path during a submix loop, the remaining paused paths resume at the same loop position.</p>
         <p>Assign banks in <strong>BANK → MIX ALL → SUBMIXES</strong>, start the paths you want to hear, then open <strong>RINGS</strong>. Use the left column for <strong>M1</strong> and the right column for <strong>M2</strong>. Each column controls all banks assigned to its submix. Scrub the six rings in the center. Direct banks play freely.</p>
+        <p>Read <strong>XFADE</strong> below REWIND on each side. M1 on the left and M2 on the right show the crossfader position. Readings of 75% and 25% favor M1, and 50% on both sides marks center. The readouts follow Mix All, MIDI and scene or chain recall. Both show <strong>XFADE OFF</strong> when the two submix faders work independently.</p>
         <p>Tap <strong>IN</strong> to mark the current position of each playing path. Tap <strong>OUT</strong> to mark the end and immediately loop that passage. The paths keep their relative timing, speeds and directions. Paused paths stay paused. Tap <strong>EXIT</strong> to continue from the current positions. <strong>RESTART</strong> plays the captured loop again from its In marks.</p>
         <p><strong>½</strong> shortens the captured loop and <strong>×2</strong> lengthens it up to its original duration. The readout shows the fraction and duration in milliseconds. <strong>REWIND</strong> returns the submix’s paths to their beginnings, or to their In marks during a loop. The DJ44 and Rings control the same loop. Loop marks are temporary performance controls.</p>
         <h2 id="bank-mix">Mix across banks</h2>
@@ -271,6 +285,7 @@
           <li><a href="#sound-edit">Percussion sound editing</a></li>
           <li><a href="#mixer-and-crossfader">Mixer and crossfader</a></li>
           <li><a href="#sends-and-returns">Sends and returns</a></li>
+          <li><a href="#strip-inserts">Strip inserts</a></li>
           <li><a href="#bank-mix">Mix across banks</a></li>
           <li><a href="#audio-buffer">Output buffer</a></li>
         </ul>

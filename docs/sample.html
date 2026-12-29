@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>SAMPLE · s3g ROUT manual</title>
-    <meta name="description" content="Play WAVs in ROUT with Oneshot, Slicer, slice editing, and six independent strike zones.">
+    <meta name="description" content="Play WAVs in ROUT with Oneshot and Slicer on six strike zones.">
     <link rel="stylesheet" href="assets/styles.css">
     <script src="assets/lightbox.js" defer></script>
   </head>
@@ -29,9 +29,8 @@
     <div class="page-shell">
       <main class="content" id="content">
         <h1>SAMPLE</h1>
-        <p class="lead">Choose <strong>BANK → SAMPLE</strong> to play WAVs through the six strike zones.
-        SAMPLE uses lilac strike zones and ring marks. Draw paths through the zones to trigger samples.
-        Each node has its own sample engine and settings.</p>
+        <p class="lead">Choose <strong>BANK → SAMPLE</strong> for six sample strike zones. Assign Oneshot or Slicer and a WAV to each node, or use one WAV across the bank. Any path that crosses a node can play its sound.</p>
+        <p id="layouts">To play a WAV melodically, choose <a href="synth.html#wav-voices">FORMANT or WAVESETS in a SYNTH bank</a>. Older SAMPLE strike-zone scenes can still play their saved sound.</p>
         <div class="screen-pair">
         <figure class="screen">
           <a class="figure-link" href="images/sample-field.webp">
@@ -49,12 +48,11 @@
 
         <h2 id="load">Load and play a WAV</h2>
         <ol>
-          <li>Choose a node, open <strong>BROWSE SOUNDS</strong>, and select an engine.</li>
-          <li>Use <strong>LOAD NODE WAV</strong> for a WAV on that node, or <strong>LOAD BANK WAV</strong>
+          <li>Select N1–N6, open <strong>BROWSE SOUNDS</strong>, and select an engine.</li>
+          <li>Use <strong>LOAD NODE WAV</strong> for a dedicated WAV, or <strong>LOAD BANK WAV</strong>
           to share a break across the bank. <strong>USE BANK WAV</strong> makes a node follow the shared file again.
           ROUT reads mono and stereo WAVs up to 30 seconds.</li>
-          <li>Use <strong>EDIT N1</strong> or the corresponding node editor to set its playback region.
-          Use <strong>Brush</strong> to shape how a crossing plays the region. Record a path with
+          <li>Open <strong>EDIT</strong> for the selected slot and set its playback region. <strong>Brush</strong> shapes how a crossing plays the region. Record a path with
           <strong>PATH → CAPTURE</strong>.</li>
         </ol>
         <p>In the WAV chooser, use <strong>CHOOSE FOLDER</strong> to browse a folder on the Thor
@@ -76,8 +74,8 @@
           </tbody>
         </table></div>
 
-        <h2 id="edit">Edit a sample node</h2>
-        <p>In the node editor, tap <strong>PLAY</strong> to choose Forward, Reverse, or Loop.
+        <h2 id="edit">Edit a sample sound</h2>
+        <p>In Oneshot or Slicer, tap <strong>PLAY</strong> to choose Forward, Reverse, or Loop.
         Drag a slider or its value label to adjust it. Double-tap a slider, or select a field and
         tap <strong>RESET</strong>, to restore that setting’s default. While recording a Control Clip,
         the reset is recorded as a parameter edit. <strong>RANDOM</strong> varies the active page.
@@ -111,8 +109,8 @@
         </table>
 
         <h2 id="sample-envelopes">Sample envelopes</h2>
-        <p>In <strong>EDIT N1</strong> or the corresponding node editor, use <strong>AMP ADSR</strong>
-        and <strong>FILTER ADSR</strong> for either sample engine. Each page plots the envelope.
+        <p>In the selected node or path editor, use <strong>AMP ADSR</strong>
+        and <strong>FILTER ADSR</strong> for each sample engine. Each page plots the envelope.
         Use <strong>AUDITION</strong> to hear the shape on the selected node.</p>
         <p><strong>AMP ADSR</strong> controls the level. <strong>GATE</strong> starts release at
         the selected time. <strong>FULL</strong> fits each release into the end of the current
@@ -151,7 +149,8 @@
         </figure>
 
         <h2 id="mix-and-timing">Mix and time a sample bank</h2>
-        <p>Open <strong>SOUND → MOVE CELLS</strong> to reposition the strike zones. Tap <strong>BPM</strong>
+        <p><a href="interface.html#strip-inserts">Strip inserts</a> give each node its own Rotary, Phaser, Chorus, Comb or Env Filter. Open <strong>INS</strong> to choose an effect or record its two main controls.</p>
+        <p>Open <strong>SOUND → MOVE CELLS</strong> to reposition the strike zones. The six mixer strips control N1–N6. Tap <strong>BPM</strong>
         to set the tempo, grid and playback rate. Use <strong>MIX</strong> for node levels and pans,
         <strong>EQ</strong> to shape each node, and <strong>SENDS</strong> to feed the effects.
         <a href="perc.html#cells-and-timing">Cells and timing</a> · <a href="perc.html#mix-and-fx">Mix and effects</a></p>
@@ -173,7 +172,7 @@
         <ul>
           <li><a href="#load">Load and play a WAV</a></li>
           <li><a href="#engines">Engines</a></li>
-          <li><a href="#edit">Edit a sample node</a></li>
+          <li><a href="#edit">Edit a sample sound</a></li>
           <li><a href="#sample-playback">Playback controls</a></li>
           <li><a href="#sample-envelopes">Sample envelopes</a></li>
           <li><a href="#slice-brushes">Brush controls</a></li>

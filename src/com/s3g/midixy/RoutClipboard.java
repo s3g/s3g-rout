@@ -35,6 +35,7 @@ abstract class RoutClipboard {
         final boolean synth;
         final int level, pan, delay, reverb, duck, localBus;
         final RoutMixerEq.Settings eq;
+        final RoutInsert insert;
 
         Strip(GestureEngine bank, int slot) {
             synth = bank.synthMode();
@@ -48,6 +49,7 @@ abstract class RoutClipboard {
                 duck = path.duckKeys[slot];
                 localBus = path.ensembleSends[slot];
                 eq = path.equalizers[slot];
+                insert = path.inserts[slot];
             } else {
                 RoutPercussion node = bank.percussion;
                 int[] sends = node.sends[slot];
@@ -58,12 +60,13 @@ abstract class RoutClipboard {
                 duck = sends[RoutPercussionMix.Bus.DUCK.ordinal()];
                 localBus = sends[RoutPercussionMix.Bus.DRUM.ordinal()];
                 eq = node.equalizers[slot];
+                insert = node.inserts[slot];
             }
         }
 
         boolean differs(Strip to, int parts) {
             if ((parts & MIX) != 0) {
-                if (level != to.level || pan != to.pan || eq.midStep != to.eq.midStep) return true;
+                if (!insert.equals(to.insert) || level != to.level || pan != to.pan || eq.midStep != to.eq.midStep) return true;
                 for (RoutMixerEq.Band band : RoutMixerEq.BANDS) {
                     if (eq.gain(band) != to.eq.gain(band)) return true;
                 }
@@ -80,6 +83,7 @@ abstract class RoutClipboard {
                     mix[RoutSynth.Mix.LEVEL.ordinal()] = level;
                     mix[RoutSynth.Mix.PAN.ordinal()] = pan;
                     path.equalizers[slot] = eq;
+                    path.inserts[slot] = insert;
                 }
                 if ((parts & SENDS) != 0) {
                     mix[RoutSynth.Mix.DELAY.ordinal()] = delay;
@@ -94,6 +98,7 @@ abstract class RoutClipboard {
                     node.levels[slot] = level;
                     node.pans[slot] = pan;
                     node.equalizers[slot] = eq;
+                    node.inserts[slot] = insert;
                 }
                 if ((parts & SENDS) != 0) {
                     int[] sends = node.sends[slot];
@@ -121,16 +126,16 @@ abstract class RoutClipboard {
             super("SOUND " + source);
             strip = new Strip(bank, slot);
             melodic = bank.synthMode();
-            brush = bank.sampleMode() ? new int[RoutSampler.CONTROLS.length] : null;
-            if (brush != null) {
-                for (RoutSampler.Control control : RoutSampler.CONTROLS) {
-                    brush[control.ordinal()] = bank.percussion.sampler.get(slot, control);
-                }
+            RoutSampler sampler = melodic && bank.synth.sampleVoice(slot) ? bank.synth.sampleKit.sampler
+                    : bank.sampleMode() ? bank.percussion.sampler : null;
+            brush = sampler == null ? null : new int[RoutSampler.CONTROLS.length];
+            if (sampler != null) for (RoutSampler.Control control : RoutSampler.CONTROLS) {
+                brush[control.ordinal()] = sampler.get(slot, control);
             }
-            followsBankWav = brush != null && !bank.percussion.sampler.hasNodeSource(slot);
-            sampleEngine = bank.sampleMode() ? bank.percussion.sampler.engine(slot) : null;
-            sampleSource = bank.sampleMode() ? bank.percussion.sampler.source(slot) : null;
-            patch = melodic ? bank.synth.patches[slot] : brush == null ? bank.percussion.patches[slot] : null;
+            followsBankWav = sampler != null && !sampler.hasNodeSource(slot);
+            sampleEngine = sampler == null ? null : sampler.engine(slot);
+            sampleSource = sampler == null ? null : sampler.source(slot);
+            patch = brush != null ? null : melodic ? bank.synth.patches[slot] : bank.percussion.patches[slot];
             name = melodic ? bank.synth.soundNames[slot] : null;
         }
 
@@ -171,7 +176,25 @@ abstract class RoutClipboard {
                 for (RoutSampler.Control c : RoutSampler.CONTROLS) {
                     int at = c.ordinal(), value = brush[at];
                     switch (c) {
+                        case TRAVEL:
+                            if (sampleEngine != RoutSampler.Engine.FORMANT && sampleEngine != RoutSampler.Engine.GRAINS) continue;
+                            break;
+                        case FORM_SHIFT: case FORM_SMOOTH: case FORM_TUNE: case FORM_OVERLAP: case FORM_ROUGH: case FORM_SUB: case FORM_GLIDE: case FORM_TRACE:
+                            if (sampleEngine != RoutSampler.Engine.FORMANT) continue;
+                            break;
+                        case PROCESS_AMT: case FIELD: case REVERSE_CHANCE: case STEREO:
+                        case SIZE_VAR: case LEVEL_VAR: case TIME_SCATTER: case WINDOW_SKEW:
+                        case ATTACK_MIX: case GRAIN_SIZE: case DENSITY: case SCATTER: case PITCH_SPREAD:
+                            if (sampleEngine != RoutSampler.Engine.GRAINS) continue;
+                            break;
+                        case CYCLE_DEPTH: case PITCH_DROP: case CYCLE_JOIN: case WANDER:
+                            if (sampleEngine != RoutSampler.Engine.WAVESETS) continue;
+                            break;
+                        case HIT_TAIL: case PATH_DEPTH: case BODY_POS:
+                            if (!sampleEngine.strikeEngine()) continue;
+                            break;
                         case LOOP_TIME:
+                            if (sampleEngine.strikeEngine()) continue;
                             if (brush[RoutSampler.Control.MODE.ordinal()] != RoutSampler.Mode.LOOP.ordinal()) continue;
                             break;
                         case FILTER_AMOUNT:
@@ -207,12 +230,13 @@ abstract class RoutClipboard {
 
         boolean changes(GestureEngine bank, int slot) {
             if (!canPaste(bank)) return false;
+            if (melodic && bank.synth.sampleVoice(slot) != (brush != null)) return true;
             if (brush == null) {
                 RoutDrumPatch old = melodic ? bank.synth.patches[slot] : bank.percussion.patches[slot];
                 return !(patch == old || patch != null && patch.sameSound(old))
                         || melodic && !java.util.Objects.equals(name, bank.synth.soundNames[slot]);
             }
-            RoutSampler target = bank.percussion.sampler;
+            RoutSampler target = melodic ? bank.synth.sampleKit.sampler : bank.percussion.sampler;
             RoutSampler.Source node = nodeSourceFor(target);
             if (sampleEngine != target.engine(slot) || target.hasNodeSource(slot) != (node != null)
                     || node != null && !node.same(target.source(slot))) return true;
@@ -251,15 +275,16 @@ abstract class RoutClipboard {
         }
 
         void paste(GestureEngine bank, int slot) {
-            if (melodic) {
+            if (brush != null) {
+                if (melodic) bank.synth.assignSample(slot, sampleEngine);
+                RoutSampler target = melodic ? bank.synth.sampleKit.sampler : bank.percussion.sampler;
+                target.setEngine(slot, sampleEngine);
+                target.setSource(slot, nodeSourceFor(target));
+                for (RoutSampler.Control control : RoutSampler.CONTROLS) target.set(slot, control, brush[control.ordinal()]);
+            } else if (melodic) {
+                bank.synth.clearSample(slot);
                 bank.synth.patches[slot] = patch;
                 bank.synth.soundNames[slot] = name;
-            } else if (brush != null) {
-                bank.percussion.sampler.setEngine(slot, sampleEngine);
-                bank.percussion.sampler.setSource(slot, nodeSourceFor(bank.percussion.sampler));
-                for (RoutSampler.Control control : RoutSampler.CONTROLS) {
-                    bank.percussion.sampler.set(slot, control, brush[control.ordinal()]);
-                }
             } else {
                 bank.percussion.patches[slot] = patch;
             }

@@ -10,6 +10,7 @@ import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.file.Files;
 import java.util.ArrayList;
+import static com.s3g.midixy.RoutSampler.Control.*;
 
 final class RoutSamplerTest {
     public static void main(String[] args) throws IOException {
@@ -19,7 +20,7 @@ final class RoutSamplerTest {
         } finally {
             remove(folder);
         }
-        System.out.println("Sample engines passed: Oneshot, slice grids, brushes, audio, clip routing and portable scene assets");
+        System.out.println("Sample engines passed: Oneshot, Slicer, Formant, Wavesets, legacy Grains, brushes, audio, clip routing and portable scene assets");
     }
 
     private static void testSoundDestinations(RoutSliceSample sample) {
@@ -61,7 +62,9 @@ final class RoutSamplerTest {
         RoutSliceSample.Store store = new RoutSliceSample.Store(new File(folder, "samples"));
         RoutSliceSample sample = store.load(new ByteArrayInputStream(wav()));
         testContours(store, sample);
+        RoutInsertTest.samples(sample);
         testSoundDestinations(sample);
+        testStrikeEngines(store);
         testWeightedBrush(store, sample);
         testSamplePlayback(store, sample);
         testTempoContinuity(sample);
@@ -374,8 +377,9 @@ final class RoutSamplerTest {
         ByteArrayOutputStream legacy = new ByteArrayOutputStream();
         new DataOutputStream(legacy).writeInt(0x52535031);
         legacy.write(modern, 4, 1 + RoutSampler.FIRST_WEIGHTED_BRUSH * 2);
+        require(ByteBuffer.wrap(modern).getInt() == 0x52535033, "existing engines still write the playback preset format");
         int sourceOffset = 5 + RoutSampler.FIRST_PLAYBACK * 2
-                + (RoutSampler.CONTROLS.length - RoutSampler.FIRST_PLAYBACK) * 4;
+                + (RoutSampler.FIRST_STRIKE - RoutSampler.FIRST_PLAYBACK) * 4;
         legacy.write(modern, sourceOffset, modern.length - sourceOffset);
         recalled.loadPreset(0, RoutSampler.Preset.read(input(legacy.toByteArray()), store));
         require(recalled.get(0, RoutSampler.Control.HITS) == 4 && recalled.get(0, RoutSampler.Control.BURST_WEIGHT) == 100
@@ -574,6 +578,532 @@ final class RoutSamplerTest {
     }
 
     private static boolean close(float a, float b) { return Math.abs(a - b) < .001f; }
+
+    private static void testStrikeEngines(RoutSliceSample.Store store) throws IOException {
+        byte[] file = wav();
+        ByteBuffer data = ByteBuffer.wrap(file).order(ByteOrder.LITTLE_ENDIAN);
+        double phase = 0;
+        for (int i = 0; i < 9600; i++) {
+            phase += .038 + .000017 * i;
+            short v = (short) (9000 * Math.sin(phase) + 3300 * Math.sin(3 * phase + i * .016));
+            data.putShort(44 + i * 4, v);
+            data.putShort(46 + i * 4, (short) -v);
+        }
+        RoutSliceSample wav = store.load(new ByteArrayInputStream(file));
+        testStrikeProcesses(store, wav);
+        testPitchedCells(store, wav);
+        testFormant(store);
+        require(wav.risingCrossings.length > 100, "antiphase stereo retains measurable cycles");
+        GestureEngine bank = new GestureEngine(0);
+        bank.setPercussion(true, 0);
+        RoutPercussion kit = bank.percussion;
+        RoutSampler sampler = kit.sampler;
+        sampler.enabled = true;
+        sampler.setSource(RoutSampler.BANK_SOURCE, new RoutSampler.Source(wav, "Sweep"));
+        RoutParameterClips clips = bank.clips;
+        sampler.setEngine(0, RoutSampler.Engine.GRAINS);
+        sampler.setEngine(1, RoutSampler.Engine.WAVESETS);
+        require(kit.nodeSound(0).equals("Grains") && kit.nodeSound(1).equals("Wavesets"), "field labels");
+        for (int node = 0; node < 2; node++) {
+            RoutPercussion.Hit hit = sampleContact(kit, node, 0, 0, .5f);
+            float[] original = renderStrike(kit, hit, clips);
+            require(java.util.Arrays.equals(original, renderStrike(kit, hit, clips)), "seed repeats the hit");
+            double energy = 0;
+            for (int i = 0; i < original.length; i += 2) {
+                require(Math.abs(original[i] + original[i + 1]) < .0001, "stereo polarity retained");
+                if (i >= 2 * 48 * 190) require(original[i] == 0, "finite hit ends on schedule");
+                energy += original[i] * original[i];
+            }
+            require(energy > 1, "both engines reach the audio mix");
+            RoutSampler.Control[] controls = node == 0
+                    ? new RoutSampler.Control[]{ATTACK_MIX, GRAIN_SIZE, DENSITY, HIT_TAIL, BODY_POS, SCATTER, PITCH_SPREAD, WINDOW, SEED}
+                    : new RoutSampler.Control[]{CYCLES, REPEATS, STRIDE, DIRECTION, PITCH_DROP, HIT_TAIL, BODY_POS, CYCLE_JOIN, WANDER};
+            for (RoutSampler.Control c : controls) {
+                sampler.set(node, c, c == DIRECTION ? 1 : c.max);
+                require(!java.util.Arrays.equals(original, renderStrike(kit, hit, clips)), "audible " + c);
+                sampler.set(node, c, c.initial);
+            }
+            require(!java.util.Arrays.equals(original,
+                    renderStrike(kit, sampleContact(kit, node, -.7f, .6f, .5f), clips)), "crossing shapes timbre");
+            sampler.set(node, PATH_DEPTH, 0);
+            float[] untouched = renderStrike(kit, hit, clips);
+            require(java.util.Arrays.equals(untouched,
+                    renderStrike(kit, sampleContact(kit, node, -.7f, .6f, .5f), clips)), "zero depth fixes the patch");
+            sampler.set(node, PATH_DEPTH, 85);
+            ArrayList<RoutPercussion.Hit> burst = new ArrayList<>();
+            sampler.set(node, HITS, 3);
+            sampler.set(node, SPACING, 27);
+            sampler.set(node, STUTTER, 18);
+            sampler.strike(hit, clips, 120, burst::add);
+            require(burst.size() == 3 && burst.get(2).at == hit.at + 54
+                    && burst.get(0).slice.milliseconds == 18 && burst.get(2).slice.repeatIndex == 2,
+                    "brush schedules and gates whole strikes");
+            sampler.set(node, HITS, 1);
+            sampler.set(node, STUTTER, 0);
+            sampler.set(node, AMP_ATTACK, 65);
+            sampler.set(node, CUTOFF, 470);
+            require(!java.util.Arrays.equals(untouched, renderStrike(kit, hit, clips)), "shared envelopes shape strikes");
+        }
+
+        int tail = RoutParameterClips.brush(1, HIT_TAIL);
+        clips.startRecording(0);
+        clips.record(tail, 0, 190, 21);
+        clips.finishRecording(1000);
+        ArrayList<RoutPercussion.Hit> played = new ArrayList<>();
+        sampler.strike(kit.hit(1, 1000, 1000, 1, .6f, new RoutPercussion.Generation()), clips, 120, played::add);
+        require(played.get(0).slice.milliseconds == 21, "next crossing reads recorded automation");
+        GestureScenes.Scene scene = new GestureScenes.Scene(bank.snapshot(), 40, bank.snapshotGroupMotions(),
+                bank.snapshotGroupBlends(), kit, bank.synth, bank.modulation, false, clips);
+        byte[] bytes = encode(scene, store);
+        require(ByteBuffer.wrap(bytes).getInt(4) == 50, "versioned strike scenes");
+        GestureScenes.Scene loaded = GestureScenes.read(input(bytes), store);
+        require(loaded.percussion.sampler.same(sampler) && loaded.clips.same(clips), "portable strike scene and clip recall");
+        ByteArrayOutputStream preset = new ByteArrayOutputStream();
+        sampler.preset(0).write(new DataOutputStream(preset));
+        RoutSampler copy = new RoutSampler();
+        copy.loadPreset(5, RoutSampler.Preset.read(input(preset.toByteArray()), store));
+        require(copy.engine(5) == RoutSampler.Engine.GRAINS && copy.source(5).sample.id.equals(wav.id)
+                && copy.get(5, PATH_DEPTH) == 85, "strike preset recalls WAV, engine and articulation");
+
+        clips.stop();
+        RoutDrumSynth mix = new RoutDrumSynth(48000);
+        float[] block = new float[192 * 2];
+        for (int node = 0; node < 6; node++) {
+            sampler.setEngine(node, node % 2 == 0 ? RoutSampler.Engine.GRAINS : RoutSampler.Engine.WAVESETS);
+            sampler.set(node, RETRIGGER, 1);
+            sampler.set(node, DENSITY, 150);
+            sampler.set(node, GRAIN_SIZE, 90);
+            sampler.set(node, SPEED, 400);
+            sampler.set(node, PITCH_DROP, 24);
+            sampler.set(node, HIT_TAIL, 1500);
+            sampler.set(node, DIRECTION, 2);
+        }
+        for (int i = 0; i < 180; i++) {
+            int node = i % 6;
+            sampler.strike(sampleContact(kit, node, .4f, .5f, 1), clips, 188, mix::strike);
+            mix.render(block, 0, 192);
+            for (float v : block) require(Float.isFinite(v) && Math.abs(v) <= 1, "bounded dense retriggers");
+        }
+        // No complete measured cycle in this one-frame crop.
+        sampler.set(1, TRIM_START, 17);
+        sampler.set(1, TRIM_END, 18);
+        renderStrike(kit, sampleContact(kit, 1, 0, 0, .5f), clips);
+    }
+
+    private static void testFormant(RoutSliceSample.Store store) throws IOException {
+        byte[] bytes = wav();
+        ByteBuffer file = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN);
+        for (int i = 0; i < 9600; i++) {
+            double angle = 2 * Math.PI * 200 * i / 48000;
+            short value = (short)(11000 * Math.sin(angle) + 3200 * Math.sin(3 * angle));
+            file.putShort(44 + 4 * i, value);
+            file.putShort(46 + 4 * i, (short)-value);
+        }
+        RoutSliceSample wav = store.load(new ByteArrayInputStream(bytes));
+        require(Math.abs(wav.pitchMap.period[4] - 240) < 2 && wav.pitchMap.confidence[4] > .96,
+                "detect 200 Hz even when stereo channels have opposite polarities");
+        GestureEngine bank = new GestureEngine(0);
+        bank.setSynth(true, 0);
+        bank.synth.assignSample(0, RoutSampler.Engine.FORMANT);
+        RoutSampler sampler = bank.synth.sampleKit.sampler;
+        sampler.setSource(0, new RoutSampler.Source(wav, "Vowel"));
+        RoutSampleStarts.FORMANT[0].apply(sampler, 0, bank.clips, 0);
+        sampler.set(0, BODY_POS, 50);
+        sampler.set(0, PATH_DEPTH, 0);
+        float[] c4 = formantNote(bank, 60, 44100);
+        float[] c5 = formantNote(bank, 72, 44100);
+        require(toneEnergy(c4, 261.63, 44100) > 6 * toneEnergy(c4, 200, 44100)
+                && toneEnergy(c5, 523.25, 44100) > 6 * toneEnergy(c5, 261.63, 44100),
+                "note lock plays C4 and C5 at a different device rate");
+        sampler.set(0, FORM_SHIFT, 7);
+        float[] shifted = formantNote(bank, 60, 44100);
+        require(!java.util.Arrays.equals(c4, shifted)
+                && toneEnergy(shifted, 261.63, 44100) > 5 * toneEnergy(shifted, 392, 44100),
+                "formant shift changes timbre independently of the played pitch");
+        sampler.set(0, FORM_SHIFT, 0);
+        sampler.set(0, FORM_TUNE, 0);
+        float[] free = formantNote(bank, 60, 44100);
+        require(toneEnergy(free, 200, 44100) > 6 * toneEnergy(free, 261.63, 44100), "source pitch at zero lock");
+        for (RoutSampleStarts sound : RoutSampleStarts.FORMANT) {
+            sound.apply(sampler, 0, bank.clips, 0);
+            formantNote(bank, 60, 48000);
+        }
+        sampler.set(0, AMP_RELEASE, 35);
+        RoutPercussion kit = bank.synth.sampleKit;
+        RoutDrumSynth audio = new RoutDrumSynth(48000);
+        RoutSampler.CellGate gate = sampler.auditionCell(kit, 0, 0, bank.clips, audio::strike);
+        float[] block = new float[384];
+        audio.render(block, 0, 192);
+        gate.released = true;
+        audio.render(block, 0, 192);
+        double tail = 0;
+        for (float v : block) tail += v * v;
+        require(tail > .0001, "Formant audition follows the amp release");
+        for (int i = 0; i < 30; i++) audio.render(block, 0, 192);
+        for (float v : block) require(v == 0, "Formant voice releases to silence");
+
+        int id = sampler.parameter(0, FORM_SHIFT);
+        bank.clips.startRecording(0);
+        bank.clips.record(id, 20, 5, -12);
+        bank.clips.finishRecording(1000);
+        GestureScenes.Scene scene = new GestureScenes.Scene(bank.snapshot(), 40, bank.snapshotGroupMotions(),
+                bank.snapshotGroupBlends(), bank.percussion, bank.synth, bank.modulation, false, bank.clips);
+        byte[] saved = encode(scene, store);
+        GestureScenes.Scene loaded = GestureScenes.read(input(saved), store);
+        require(ByteBuffer.wrap(saved).getInt(4) == 53 && loaded.synth.sameSettings(bank.synth)
+                && loaded.clips.same(bank.clips), "Formant scene, portable WAV and automation round trip");
+        ByteArrayOutputStream preset = new ByteArrayOutputStream();
+        sampler.preset(0).write(new DataOutputStream(preset));
+        RoutSampler copy = new RoutSampler();
+        copy.loadPreset(5, RoutSampler.Preset.read(input(preset.toByteArray()), store));
+        require(copy.engine(5) == RoutSampler.Engine.FORMANT && copy.get(5, FORM_ROUGH) == 78
+                && copy.source(5).sample.id.equals(wav.id), "Formant sound preset round trip");
+        testFormantTrace(store, bank);
+    }
+
+    private static void testFormantTrace(RoutSliceSample.Store store, GestureEngine bank) throws IOException {
+        RoutPercussion kit = bank.synth.sampleKit;
+        RoutSampler sampler = kit.sampler;
+        // Legacy Formant scene/preset round trips above, with the new controls at zero.
+        bank.clips.stop();
+        RoutSampleStarts.FORMANT[0].apply(sampler, 0, bank.clips, 0);
+        sampler.set(0, PATH_DEPTH, 0);
+        sampler.set(0, FORM_GLIDE, 240);
+        sampler.set(0, FORM_TRACE, 70);
+        for (int rate : new int[]{44100, 48000}) {
+            sampler.liftCell(0);
+            ArrayList<RoutPercussion.Hit> hits = new ArrayList<>();
+            GestureEngine.Sample point = new GestureEngine.Sample(0, .5f, .5f, .6f, 0, 0);
+            sampler.playCell(kit, 0, 60, 100, 1, point, 0, bank.clips, hits::add);
+            RoutSampler.Trigger trigger = hits.get(0).slice;
+            RoutSampleStrike reader = new RoutSampleStrike(rate);
+            reader.start(trigger);
+            long age = 0;
+            for (; age < rate / 4; age++) reader.tick(trigger, age, rate);
+            sampler.playCell(kit, 0, 72, 100, 1, point, 250, bank.clips, hits::add);
+            require(hits.size() == 1 && !trigger.gate.released, "connected path moves the existing Formant voice");
+            int[] crossings = new int[3];
+            int count = rate / 20;
+            float last = reader.left;
+            for (int n = 0; n < rate / 2; n++, age++) {
+                reader.tick(trigger, age, rate);
+                require(Math.abs(reader.left + reader.right) < .0001 && Math.abs(reader.left) <= 1,
+                        "stereo phase and headroom through the glide");
+                if (last <= 0 && reader.left > 0) {
+                    if (n < count) crossings[0]++;
+                    if (n >= rate / 10 && n < rate / 10 + count) crossings[1]++;
+                    if (n >= rate / 3 && n < rate / 3 + count) crossings[2]++;
+                }
+                last = reader.left;
+            }
+            require(crossings[0] >= 12 && crossings[0] <= 16 && crossings[1] >= 17 && crossings[1] <= 21
+                    && crossings[2] >= 25 && crossings[2] <= 27, "glide passes through intermediate pitches in 240 ms");
+            sampler.set(0, FORM_TRACE, 0);
+            sampler.playCell(kit, 0, 72, 100, 1, point, 740, bank.clips, hits::add);
+            require(hits.size() == 1 && trigger.gate.tracePercent == 0, "trace edits update the held gate");
+            for (int n = 0; n < rate / 20; n++, age++) reader.tick(trigger, age, rate);
+            sampler.set(0, FORM_TRACE, 70);
+            sampler.playCell(kit, 0, 72, 100, 2, point, 750, bank.clips, hits::add);
+            require(hits.size() == 2 && trigger.gate.released, "fresh key articulation retriggers");
+            sampler.playCell(kit, 0, RoutSynth.REST, 0, 2, point, 800, bank.clips, hits::add);
+            sampler.playCell(kit, 0, 64, 100, 2, point, 900, bank.clips, hits::add);
+            require(hits.size() == 3 && hits.get(1).slice.gate.released, "rest breaks glide");
+            sampler.set(0, FORM_GLIDE, 0);
+            sampler.playCell(kit, 0, 65, 100, 2, point, 920, bank.clips, hits::add);
+            require(hits.size() == 4 && hits.get(2).slice.gate.released, "glide off preserves retriggers");
+            sampler.set(0, FORM_GLIDE, 240);
+        }
+        int id = sampler.parameter(0, FORM_TRACE);
+        bank.clips.startRecording(0);
+        bank.clips.record(id, 20, 70, 90);
+        bank.clips.finishRecording(1000);
+        GestureScenes.Scene scene = new GestureScenes.Scene(bank.snapshot(), 40, bank.snapshotGroupMotions(),
+                bank.snapshotGroupBlends(), bank.percussion, bank.synth, bank.modulation, false, bank.clips);
+        byte[] saved = encode(scene, store);
+        GestureScenes.Scene loaded = GestureScenes.read(input(saved), store);
+        require(ByteBuffer.wrap(saved).getInt(4) == 54 && loaded.synth.sameSettings(bank.synth)
+                && loaded.clips.same(bank.clips), "trace, glide and automation recall in a portable scene");
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        sampler.preset(0).write(new DataOutputStream(bytes));
+        RoutSampler target = new RoutSampler();
+        target.loadPreset(0, RoutSampler.Preset.read(input(bytes.toByteArray()), store));
+        require(target.get(0, FORM_TRACE) == 70 && target.get(0, FORM_GLIDE) == 240, "trace sound preset recall");
+
+        // A harmonic and an inharmonic component at comparable levels. The trace should keep
+        // the harmonic while reducing the unrelated tone, including with opposite stereo polarity.
+        int rate = 48000;
+        RoutFormantVoice.HarmonicTrace trace = new RoutFormantVoice.HarmonicTrace();
+        trace.reset();
+        trace.tune(rate / 240., rate, 1);
+        float[] dry = new float[rate], wet = new float[rate];
+        for (int n = 0; n < rate; n++) {
+            dry[n] = (float)(.3 * Math.sin(2 * Math.PI * 480 * n / rate)
+                    + .3 * Math.sin(2 * Math.PI * 817 * n / rate));
+            trace.tick(dry[n], -dry[n]);
+            wet[n] = trace.left;
+            require(Math.abs(trace.left + trace.right) < .0001, "trace preserves anti-phase stereo");
+        }
+        require(toneEnergy(wet, 480, rate) > .7 * toneEnergy(dry, 480, rate)
+                && toneEnergy(wet, 817, rate) < .01 * toneEnergy(dry, 817, rate), "trace rejects rough off-pitch energy");
+        trace.reset();
+        trace.tune(rate / 240., rate, 1);
+        trace.tick(0, 0);
+        require(trace.left == 0 && trace.right == 0, "reused reader has no previous trace");
+    }
+
+    private static float[] formantNote(GestureEngine bank, int note, int renderRate) {
+        RoutPercussion kit = bank.synth.sampleKit;
+        ArrayList<RoutPercussion.Hit> hits = new ArrayList<>();
+        kit.sampler.liftCell(0);
+        kit.sampler.playCell(kit, 0, note, 100, 1, new GestureEngine.Sample(0, .5f, .5f, .6f, 0, 0),
+                0, bank.clips, hits::add);
+        RoutSampler.Trigger trigger = hits.get(0).slice;
+        RoutSampleStrike voice = new RoutSampleStrike(renderRate);
+        voice.start(trigger);
+        float[] result = new float[renderRate / 4];
+        double energy = 0;
+        for (int i = 0; i < result.length; i++) {
+            voice.tick(trigger, i, result.length);
+            require(Math.abs(voice.left + voice.right) < .0001 && Math.abs(voice.left) <= 1,
+                    "bounded phase-coherent stereo");
+            result[i] = voice.left;
+            energy += voice.left * voice.left;
+        }
+        require(energy > 1, "held Formant note remains audible");
+        return result;
+    }
+
+    private static double toneEnergy(float[] input, double hz, int rate) {
+        double real = 0, imaginary = 0;
+        for (int i = input.length / 5; i < input.length; i++) {
+            double angle = 2 * Math.PI * hz * i / rate;
+            real += input[i] * Math.cos(angle);
+            imaginary += input[i] * Math.sin(angle);
+        }
+        return real * real + imaginary * imaginary;
+    }
+
+    private static void testPitchedCells(RoutSliceSample.Store store, RoutSliceSample wav) throws IOException {
+        GestureEngine bank = new GestureEngine(0);
+        bank.setSynth(true, 0);
+        bank.synth.assignSample(0, RoutSampler.Engine.GRAINS);
+        bank.synth.assignSample(1, RoutSampler.Engine.WAVESETS);
+        RoutSampler sampler = bank.synth.sampleKit.sampler;
+        sampler.setSource(RoutSampler.BANK_SOURCE, new RoutSampler.Source(wav, "Sweep"));
+        require(bank.synth.samplePaths == 3 && !bank.sampleMode(), "two WAV voices and four oscillator paths");
+        RoutPercLinkTest.sampleEngines(wav);
+        bank.synth.geometry.update(bank.synth);
+        RoutSynthGeometry map = bank.synth.geometry;
+        int c4 = 12, c5 = 24;
+        GestureEngine.Lane lane = bank.begin(9, true, 100, map.siteX[c4], map.siteY[c4], .6f);
+        require(bank.synthNote(lane) == 60, "draw reads real cell under finger");
+        bank.move(lane, 300, map.siteX[c5], map.siteY[c5], .6f);
+        require(bank.synthNote(lane) == 72, "drawing across an octave changes pitch");
+        bank.move(lane, 500, map.siteX[RoutSynth.CELLS], map.siteY[RoutSynth.CELLS], .6f);
+        require(bank.synthNote(lane) == RoutSynth.REST, "rest cell closes gate");
+        bank.end(lane, 650, true);
+        require(lane.duration > 0, "draw capture retained");
+        bank.tick(680);
+        require(bank.synthNote(lane) == 60, "captured path re-enters its first pitch cell");
+        bank.playPercussion(680, h -> { throw new AssertionError("unexpected node on pitched field"); });
+        bank.synth.keyboard = true;
+        GestureEngine.Lane key = bank.beginSynthKey(1, 12, true, 700, map.siteX[c5], map.siteY[c5], .8f);
+        require(bank.synthNote(key) == 72, "keys capture on a separate path");
+        bank.end(key, 820, true);
+        bank.finishSynthKeys(1000, true);
+        require(key.keys != null && key.keys.size() == 1 && key.keys.get(0).note == 72, "captured pitch and key length");
+
+        for (int path = 0; path < 2; path++) {
+            sampler.set(path, HIT_TAIL, 12);
+            sampler.set(path, AMP_RELEASE, 40);
+            sampler.set(path, HITS, 4);
+            ArrayList<RoutPercussion.Hit> hits = new ArrayList<>();
+            GestureEngine.Sample point = new GestureEngine.Sample(0, .5f, .5f, .6f, 0, 0);
+            sampler.playCell(bank.synth.sampleKit, path, 60, 100, 1, point, 1000, bank.clips, hits::add);
+            sampler.playCell(bank.synth.sampleKit, path, 60, 100, 1, point, 1100, bank.clips, hits::add);
+            require(hits.size() == 1, "holding a cell neither re-strikes nor invokes Brush");
+            RoutDrumSynth audio = new RoutDrumSynth(48000);
+            audio.strike(hits.get(0));
+            float[] block = new float[384];
+            double energy = 0;
+            for (int b = 0; b < 65; b++) {
+                audio.render(block, 0, 192);
+                if (b >= 60) for (float v : block) energy += v * v;
+            }
+            require(energy > .001, "cell sustains beyond old tail " + path);
+            sampler.playCell(bank.synth.sampleKit, path, 72, 100, 1, point, 1300, bank.clips, hits::add);
+            require(hits.size() == 2 && hits.get(0).slice.gate.released && !hits.get(1).slice.gate.released
+                    && hits.get(1).slice.speed == 2 * hits.get(0).slice.speed, "octave change releases old voice and doubles read speed");
+            audio.strike(hits.get(1));
+            for (int b = 0; b < 20; b++) audio.render(block, 0, 192);
+            sampler.playCell(bank.synth.sampleKit, path, RoutSynth.REST, 0, 1, point, 1400, bank.clips, hits::add);
+            audio.render(block, 0, 192);
+            double releaseEnergy = 0;
+            for (float v : block) releaseEnergy += v * v;
+            require(releaseEnergy > .001, "note-off allows the amp release to sound");
+            for (int b = 0; b < 30; b++) audio.render(block, 0, 192);
+            for (float v : block) require(v == 0, "cell releases to silence");
+        }
+        sampler.setEngine(0, RoutSampler.Engine.WAVESETS);
+        bank.synth.root = 2;
+        GestureScenes.Scene scene = new GestureScenes.Scene(bank.snapshot(), 40, bank.snapshotGroupMotions(),
+                bank.snapshotGroupBlends(), bank.percussion, bank.synth, bank.modulation, false, bank.clips);
+        byte[] encoded = encode(scene, store);
+        require(ByteBuffer.wrap(encoded).getInt(4) == 52, "mixed synth scene version");
+        GestureScenes.Scene restore = GestureScenes.read(input(encoded), store);
+        require(restore.synth.sameSettings(bank.synth) && restore.takes[lane.index] != null
+                && restore.takes[key.index].keys.get(0).note == 72, "portable synth field, WAV, engines and phrases");
+        RoutClipboard.Sound sound = new RoutClipboard.Sound("A:P1", bank, 0);
+        sound.paste(bank, 3);
+        require(bank.synth.sampleVoice(3) && sampler.engine(3) == RoutSampler.Engine.WAVESETS
+                && sampler.source(3).sample == wav, "copy WAV-backed synth across paths");
+        new RoutClipboard.Sound("Basic", true, null, null).paste(bank, 3);
+        require(!bank.synth.sampleVoice(3) && bank.synth.sampleVoice(1), "load oscillator onto one path");
+
+        // Reproduce a portable test.14 scene including independent node and cell engine assignments.
+        GestureEngine legacy = new GestureEngine(0);
+        legacy.setSynth(false, 0);
+        legacy.setPercussion(true, 0);
+        RoutSampler nodes = legacy.percussion.sampler;
+        nodes.enabled = true;
+        nodes.setEngine(0, RoutSampler.Engine.SLICER);
+        nodes.setSource(RoutSampler.BANK_SOURCE, sampler.source(0));
+        nodes.setCells(true);
+        nodes.setEngine(0, RoutSampler.Engine.WAVESETS);
+        legacy.percussion.levels[0] = 71;
+        legacy.clips.startRecording(0);
+        legacy.clips.record(RoutParameterClips.mix(false, 0, 0), 20, 71, 53);
+        legacy.clips.record(RoutParameterClips.brush(0, CYCLES), 25, 4, 17);
+        legacy.clips.finishRecording(500);
+        byte[] old = encode(new GestureScenes.Scene(bank.snapshot(), 40, bank.snapshotGroupMotions(), bank.snapshotGroupBlends(),
+                legacy.percussion, legacy.synth, bank.modulation, false, legacy.clips), store);
+        require(ByteBuffer.wrap(old).getInt(4) == 51, "legacy fixture version");
+        GestureScenes.Scene migrated = GestureScenes.read(input(old), store);
+        require(migrated.synth.enabled && migrated.synth.samplePaths == 63 && !migrated.percussion.enabled
+                && migrated.synth.sampleKit.sampler.engine(0) == RoutSampler.Engine.WAVESETS
+                && migrated.synth.sampleKit.sampler.source(0).sample.id.equals(wav.id)
+                && migrated.synth.mix[0][0] == 71 && migrated.percussion.sampler.engine(0) == RoutSampler.Engine.SLICER
+                && migrated.takes[lane.index] != null, "legacy scene migrates without losing original node assignments");
+        require(migrated.clips.curveSnapshot().containsKey(RoutParameterClips.mix(true, 0, 0))
+                && migrated.clips.curveSnapshot().containsKey(RoutParameterClips.sampleVoice(0, CYCLES)), "migrate automation to synth targets");
+        require(GestureScenes.read(input(encode(migrated, store)), store).clips.same(migrated.clips), "migrated automation round trips");
+    }
+
+    private static void testStrikeProcesses(RoutSliceSample.Store store, RoutSliceSample wav) throws IOException {
+        GestureEngine bank = new GestureEngine(0);
+        bank.setPercussion(true, 0);
+        RoutPercussion kit = bank.percussion;
+        RoutSampler sampler = kit.sampler;
+        sampler.enabled = true;
+        sampler.setSource(RoutSampler.BANK_SOURCE, new RoutSampler.Source(wav, "Measured cycles"));
+        sampler.setEngine(0, RoutSampler.Engine.GRAINS);
+        sampler.setEngine(1, RoutSampler.Engine.WAVESETS);
+        sampler.set(0, PROCESS_AMT, 84);
+        sampler.set(0, FIELD, 65);
+        sampler.set(0, TIME_SCATTER, 64);
+        sampler.set(0, ATTACK_MIX, 0);
+        sampler.set(1, CYCLES, 8);
+        sampler.set(1, REPEATS, 2);
+        sampler.set(1, CYCLE_DEPTH, 83);
+        sampler.set(1, HIT_TAIL, 520);
+        distinctChoices(kit, bank.clips, 0, GRAIN_PROCESS);
+        distinctChoices(kit, bank.clips, 0, ORIGIN);
+        distinctChoices(kit, bank.clips, 0, STEP_ORIGIN);
+        distinctChoices(kit, bank.clips, 0, WINDOW);
+        distinctChoices(kit, bank.clips, 1, CYCLE_PROCESS);
+        distinctChoices(kit, bank.clips, 1, CYCLE_ORDER);
+        distinctChoices(kit, bank.clips, 1, CYCLE_ADVANCE);
+        distinctChoices(kit, bank.clips, 1, DETAIL);
+        require(!java.util.Arrays.equals(wav.cycleMaps[0], wav.cycleMaps[4]), "detail shifts measured boundaries");
+
+        byte[] levels = wav();
+        ByteBuffer pcm = ByteBuffer.wrap(levels).order(ByteOrder.LITTLE_ENDIAN);
+        int[] amplitudes = {3200, 10000, 1000, 5000};
+        for (int i = 0; i < 9600; i++) {
+            short value = (short) (amplitudes[i / 2400] * ((i & 1) == 0 ? 1 : -1));
+            pcm.putShort(44 + 4 * i, value);
+            pcm.putShort(46 + 4 * i, (short) -value);
+        }
+        RoutSliceSample sorted = store.load(new ByteArrayInputStream(levels));
+        require(java.util.Arrays.equals(sorted.rankRegions(0, 9600, 4), new int[]{2, 0, 3, 1}),
+                "Sorter ranks regions by stereo power on antiphase content");
+        for (int node = 0; node < 2; node++) {
+            sampler.set(node, AMP_ATTACK, 4);
+            sampler.set(node, TRIM_START, 21);
+            sampler.set(node, SPACING, 35);
+            java.util.HashSet<Integer> renders = new java.util.HashSet<>();
+            for (RoutSampleStarts sound : RoutSampleStarts.forEngine(sampler.engine(node))) {
+                sound.apply(sampler, node, bank.clips, 0);
+                float[] out = renderStrike(kit, sampleContact(kit, node, .2f, .3f, .5f), bank.clips);
+                double power = 0;
+                for (float value : out) {
+                    require(Float.isFinite(value) && Math.abs(value) <= 1, "bounded factory sound " + sound.name);
+                    power += value * value;
+                }
+                require(power > .01 && renders.add(java.util.Arrays.hashCode(out)), "distinct audible sound " + sound.name);
+                require(sampler.source(node).sample == wav && sampler.get(node, TRIM_START) == 21
+                        && sampler.get(node, AMP_ATTACK) == 4 && sampler.get(node, SPACING) == 35,
+                        "factory sound preserves source, trim, envelope and brush");
+            }
+        }
+        sampler.set(0, STEREO, 100);
+        float[] stereo = renderStrike(kit, sampleContact(kit, 0, 0, 0, .5f), bank.clips);
+        float sideChange = 0;
+        for (int i = 0; i < stereo.length; i += 2) sideChange = Math.max(sideChange, Math.abs(stereo[i] + stereo[i + 1]));
+        require(sideChange > .005, "stereo spread pans grains independently");
+        bank.clips.startRecording(0);
+        bank.clips.record(RoutParameterClips.brush(1, CYCLE_PROCESS), 100, 2, 7);
+        bank.clips.finishRecording(500);
+        ArrayList<RoutPercussion.Hit> hits = new ArrayList<>();
+        sampler.strike(kit.hit(1, 1100, 1100, 1, .6f, new RoutPercussion.Generation()), bank.clips, 120, hits::add);
+        require(hits.get(0).slice.strike.process == 7, "recorded process reaches next crossing");
+        GestureScenes.Scene scene = new GestureScenes.Scene(bank.snapshot(), 40, bank.snapshotGroupMotions(),
+                bank.snapshotGroupBlends(), kit, bank.synth, bank.modulation, false, bank.clips);
+        GestureScenes.Scene restored = GestureScenes.read(input(encode(scene, store)), store);
+        require(restored.percussion.sampler.same(sampler) && restored.clips.same(bank.clips), "new process scene recall");
+        ByteArrayOutputStream preset = new ByteArrayOutputStream();
+        sampler.preset(1).write(new DataOutputStream(preset));
+        RoutSampler copy = new RoutSampler();
+        copy.loadPreset(3, RoutSampler.Preset.read(input(preset.toByteArray()), store));
+        for (RoutSampler.Control control : RoutSampler.CONTROLS)
+            require(copy.get(3, control) == sampler.get(1, control), "new preset recall " + control);
+        bank.clips.stop();
+        sampler.set(0, TRIM_END, 22);
+        sampler.set(0, GRAIN_SIZE, 1000);
+        sampler.set(0, REVERSE_CHANCE, 100);
+        for (float value : renderStrike(kit, sampleContact(kit, 0, 0, 0, .5f), bank.clips))
+            require(Float.isFinite(value), "one-frame reverse cloud");
+    }
+
+    private static void distinctChoices(RoutPercussion kit, RoutParameterClips clips, int node, RoutSampler.Control control) {
+        int initial = kit.sampler.get(node, control);
+        java.util.HashSet<Integer> hashes = new java.util.HashSet<>();
+        RoutPercussion.Hit hit = sampleContact(kit, node, 0, 0, .5f);
+        for (int value = control.min; value <= control.max; value++) {
+            kit.sampler.set(node, control, value);
+            float[] out = renderStrike(kit, hit, clips);
+            require(java.util.Arrays.equals(out, renderStrike(kit, hit, clips)), "repeatable " + control.format(value));
+            require(hashes.add(java.util.Arrays.hashCode(out)), "distinct " + control + " " + control.format(value));
+        }
+        kit.sampler.set(node, control, initial);
+    }
+
+    private static RoutPercussion.Hit sampleContact(RoutPercussion kit, int node, float x, float y, float size) {
+        RoutPercussion.Contact finger = new RoutPercussion.Contact();
+        ArrayList<RoutPercussion.Hit> hits = new ArrayList<>();
+        finger.follow(kit, 0, kit.x[node] + x * RoutPercussion.RADIUS / kit.aspect,
+                kit.y[node] - y * RoutPercussion.RADIUS, size, 3, null, 0, true, hits::add);
+        require(hits.size() == 1 && hits.get(0).pad == node, "field strike");
+        return hits.get(0);
+    }
+
+    private static float[] renderStrike(RoutPercussion kit, RoutPercussion.Hit hit, RoutParameterClips clips) {
+        RoutDrumSynth mix = new RoutDrumSynth(48000);
+        kit.sampler.strike(hit, clips, 120, mix::strike);
+        float[] out = new float[2 * 11000];
+        mix.render(out, 0, out.length / 2);
+        return out;
+    }
 
     private static byte[] wav() {
         int frames = 9600, data = frames * 4;

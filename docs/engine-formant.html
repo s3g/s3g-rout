@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Formant · s3g ROUT manual</title>
+    <meta name="description" content="Play a WAV on the SYNTH note field with independent note and formant control.">
+    <link rel="stylesheet" href="assets/styles.css">
+    <script src="assets/lightbox.js" defer></script>
+  </head>
+  <body>
+    <a class="skip" href="#content">Skip to content</a>
+    <header class="site-header">
+      <a class="brand" href="index.html">s3g ROUT <span>MANUAL</span></a>
+      <nav class="top-nav" aria-label="Manual chapters">
+        <a href="index.html">Start</a>
+        <a href="interface.html">Interface</a>
+        <a href="lanes.html">Lanes</a>
+        <a href="groups.html">Groups</a>
+        <a href="perc.html">PERC</a>
+        <a href="sample.html">SAMPLE</a>
+        <a href="synth.html">SYNTH</a>
+        <a href="engines.html" aria-current="location">Engines</a>
+        <a href="midi.html">MIDI</a>
+        <a href="projects.html">Projects</a>
+        <a href="https://github.com/s3g/s3g-rout">GitHub</a>
+      </nav>
+    </header>
+
+    <div class="page-shell">
+      <main class="content" id="content">
+        <h1>Formant</h1>
+        <p class="lead">Turn a held vowel, reed or bowed note into a playable stereo voice. The engine measures the recording’s local pitch and overlaps short windows around its waveform cycles.</p>
+        <p class="reference-parent"><a href="engines.html#synth">All synth engines</a></p>
+        <h2 id="play">Play a path</h2>
+        <p>Choose a path under <strong>SYNTH → SOUND → BROWSE SOUNDS</strong>. Select <strong>FORMANT → Held vowel → LOAD</strong>, then <strong>LOAD PATH WAV</strong>. Start with a single voice singing a steady note. Hold two different pitches in turn with KEYS. Leave NOTE LOCK at 100% and adjust FORM SHIFT to hear the vowel brighten or darken at the same pitch.</p>
+        <p>For a smoother line, load <strong>Spectral trace</strong> and draw slowly across several pitched cells on the same path. Its 180 ms glide keeps the scan and amp envelope running across each boundary. Turn <strong>EDIT → PROCESS → TRACE</strong> down while the path plays to hear more of the consonants and texture in the WAV.</p>
+        <p>Choose <strong>LOAD BANK WAV</strong> to share the source with other WAV paths. Each path keeps its own controls. Trimming in REGION sets the part of the recording that the engine can read.</p>
+        <h2 id="controls">Engine and Process</h2>
+        <div class="table-scroll"><table class="parameter-table">
+          <thead><tr><th scope="col">Control</th><th scope="col">Range</th><th scope="col">What you hear</th></tr></thead>
+          <tbody>
+            <tr><td>POSITION / TRAVEL</td><td>0–100% / −400 to +400%</td><td>Choose where the note starts and how fast it moves through the trim. Zero travel holds the vowel. Negative travel scans backward and wraps at the trim edge.</td></tr>
+            <tr><td>NOTE LOCK</td><td>0–100%</td><td>At zero, C4 retains the source pitch at SPEED 100%. At full lock, periodic material takes the played note’s pitch. Breath, consonants and noise have weaker pitch detection and receive less correction.</td></tr>
+            <tr><td>FORM SHIFT</td><td>−24 to +24 st</td><td>Transpose the sound inside each window. Positive values brighten a vowel, negative values darken it. Note spacing stays tied to the played pitch.</td></tr>
+            <tr><td>PERIOD SLEW</td><td>0–160 ms</td><td>Smooth changes in the detected period as the reader travels. Low values follow quick changes closely.</td></tr>
+            <tr><td>GLIDE (Engine)</td><td>Off, up to 1200 ms</td><td>Time to slide from the current pitch to the next connected cell on the same path. Crossing a rest, lifting, or striking a new key gives the next note a fresh attack. Glide affects ROUT’s sound. External MIDI continues to send the played notes.</td></tr>
+            <tr><td>TRACE (Process)</td><td>0–100%</td><td>Blend the original sound with a slowly evolving rendering of its first eight harmonics. Higher values soften buzz and noisy edges while retaining a pitched outline in stereo. Adjust it on a playing path or record it into a Control Clip. Unpitched material can get much quieter at full trace.</td></tr>
+            <tr><td>WINDOW / OVERLAP</td><td>7 shapes / 1–4×</td><td>Shape each pulse and set its length in source periods. Start at Hann and 2×. Shorter windows expose individual pulses.</td></tr>
+            <tr><td>ROUGH / SUB</td><td>0–100%</td><td>ROUGH varies the interval between pulses. SUB emphasizes alternating pulses for a lower component. SEED on PLAYBACK sets the repeatable roughness pattern.</td></tr>
+          </tbody>
+        </table></div>
+        <h2 id="paths">Draw and link a phrase</h2>
+        <p>Use PLAYBACK → PATH DEPTH for horizontal entry position to offset POSITION. Set it to zero to start every note at the same point. Draw through pitched cells, or record a phrase in KEYS. Rest cells and key releases start the amp release. AMP and FILTER shape each new note, and Control Clips can automate settings for subsequent notes.</p>
+        <p>For a phrase that follows a drum path, choose <a href="synth.html#perc-link">BPM → PERC LINK</a> on the FORMANT path. Try <strong>Low choir</strong> for a slowly moving layer or <strong>Reed flick</strong> for short, bright accents.</p>
+        <nav class="chapter-nav" aria-label="Adjacent engine pages">
+          <a href="engine-slicer.html" rel="prev">← Slicer</a>
+          <a href="engine-wavesets.html" rel="next">Wavesets →</a>
+        </nav>
+      </main>
+      <nav class="toc" aria-label="On this page">
+        <h2>On this page</h2>
+        <ul><li><a href="#play">Play a path</a></li><li><a href="#controls">Engine and Process</a></li><li><a href="#paths">Draw and link a phrase</a></li></ul>
+      </nav>
+    </div>
+  </body>
+</html>

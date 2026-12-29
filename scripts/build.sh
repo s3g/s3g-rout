@@ -14,8 +14,8 @@ case "$VARIANT" in
         VERSION_NAME=0.50-test.26
         ;;
     thor-release)
-        VERSION_CODE=78
-        VERSION_NAME=0.49
+        VERSION_CODE=105
+        VERSION_NAME=0.50
         APK_NAME="s3g-rout-thor-v$VERSION_NAME.apk"
         ;;
     *) print -u2 "Usage: $0 [thor|thor-release]"; exit 2 ;;

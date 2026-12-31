@@ -25,7 +25,7 @@
         <a href="midi.html" aria-current="page">MIDI</a>
         <a href="projects.html">Projects</a>
         <a href="downloads.html">Downloads</a>
-        <a href="https://github.com/s3g/s3g-rout">GitHub</a>
+        <a href="https://github.com/s3g/s3g-rout" target="_blank" rel="noopener">GitHub</a>
       </nav>
     </header>
     <div class="page-shell">
@@ -41,7 +41,7 @@
           <li>Select the Thor’s MIDI input if your host offers an input selector. On macOS, check <strong>Audio MIDI Setup → Window → Show MIDI Studio</strong> if you need to find it. On the tested Thor, the input name begins with <code>QCS_KALAMAP-HDK</code>.</li>
           <li>Route the CCs to a software synth, effect, or hardware instrument that responds to them. Play a lane in ROUT or touch the Field with a free lane available, then map a CC to the parameter you want to control.</li>
         </ol>
-        <p><a href="https://source.android.com/docs/core/audio/midi">Android USB MIDI</a> · <a href="https://support.apple.com/guide/audio-midi-setup/set-up-midi-devices-ams875bae1e0/mac">macOS MIDI Studio</a></p>
+        <p><a href="https://source.android.com/docs/core/audio/midi" target="_blank" rel="noopener">Android USB MIDI</a> · <a href="https://support.apple.com/guide/audio-midi-setup/set-up-midi-devices-ams875bae1e0/mac" target="_blank" rel="noopener">macOS MIDI Studio</a></p>
         <p>To use the Thor as the USB host, connect a class-compliant controller or interface directly
         to it, or use a powered USB hub. Choose the ports Android exposes in <strong>MIDI I/O</strong>.
         <strong>USB MIDI</strong> is for the reverse connection, where the Thor is plugged into
@@ -73,20 +73,20 @@
           <li>Load a playable Thru clip. With <strong>Clock + Run</strong>, use ROUT’s main <strong>Play / Pause</strong>. The first Play starts the clip, Pause holds its position, and the next Play continues it. Enabling Clock + Run during playback or starting a new ROUT chain sends Start. Pausing individual paths and moving between chain steps leave the external transport alone. Use Beat timing for a recorded Thru performance clip that should stretch with tempo.</li>
         </ol>
         <p><strong>If you hear the stock Move Set alongside Thru:</strong> Clock + Run can start both transports. Pause ROUT, return to native Move, hold <strong>Mute</strong> and press each lit track button until its LED dims. Alternatively, open an empty native Set before opening Thru. Then reopen Thru and leave <strong>SYNC = MOVE</strong> and <strong>RUN = CLIPS</strong> for synchronized playback. A per-track MIDI In setting controls incoming notes; clips recorded in the native Set can still play when that input is Off.</p>
-        <p>The clock selection is saved on Thor. Disconnecting or disabling a running transport sends Stop when the port is available. Reconnecting while ROUT’s transport is running sends a fresh Start. <a href="https://help.ableton.com/hc/en-us/articles/14661164865308-Using-MIDI-with-Move">Move USB ports and MIDI Sync</a>.</p>
+        <p>The clock selection is saved on Thor. Disconnecting or disabling a running transport sends Stop when the port is available. Reconnecting while ROUT’s transport is running sends a fresh Start. <a href="https://help.ableton.com/hc/en-us/articles/14661164865308-Using-MIDI-with-Move" target="_blank" rel="noopener">Move USB ports and MIDI Sync</a>.</p>
 
         <h2 id="missing-midi">When MIDI is missing</h2>
         <p>On AYN Thor firmware 1.0.0.377, <strong>MIDI</strong> is missing from Android’s <strong>Use USB for</strong> menu. Follow the steps below to run Shizuku and use ROUT’s <strong>USB MIDI</strong> button, available in ROUT 0.18 and later.</p>
 
         <h3 id="shizuku">Pair Shizuku once</h3>
         <ol>
-          <li>Connect the Thor to Wi-Fi. Install <a href="https://shizuku.rikka.app/download/">Shizuku</a> and allow notifications when prompted.</li>
-          <li>In Android’s <strong>Developer options</strong>, enable <strong>USB debugging</strong> and <strong>Wireless debugging</strong>. <a href="https://developer.android.com/studio/debug/dev-options">Find Developer options</a></li>
+          <li>Connect the Thor to Wi-Fi. Install <a href="https://shizuku.rikka.app/download/" target="_blank" rel="noopener">Shizuku</a> and allow notifications when prompted.</li>
+          <li>In Android’s <strong>Developer options</strong>, enable <strong>USB debugging</strong> and <strong>Wireless debugging</strong>. <a href="https://developer.android.com/studio/debug/dev-options" target="_blank" rel="noopener">Find Developer options</a></li>
           <li>In Shizuku, tap <strong>Pairing</strong> under <strong>Start via Wireless debugging</strong>. In Settings, open the <strong>Wireless debugging</strong> page and tap <strong>Pair device with pairing code</strong>. Keep the code dialog open.</li>
           <li>Swipe down and tap <strong>Enter pairing code</strong> on the Shizuku notification. Enter the six digits from the dialog and tap the notification’s <strong>Send</strong> arrow.</li>
           <li>When the notification says <strong>Pairing successful</strong>, return to Shizuku and tap <strong>Start</strong> under <strong>Start via Wireless debugging</strong>.</li>
         </ol>
-        <p>If Shizuku keeps searching for the wireless debugging service, turn <strong>Wireless debugging</strong> off and back on, then check Shizuku’s status. <a href="https://shizuku.rikka.app/guide/setup/#start-via-wireless-debugging">Shizuku setup guide</a></p>
+        <p>If Shizuku keeps searching for the wireless debugging service, turn <strong>Wireless debugging</strong> off and back on, then check Shizuku’s status. <a href="https://shizuku.rikka.app/guide/setup/#start-via-wireless-debugging" target="_blank" rel="noopener">Shizuku setup guide</a></p>
 
         <h3 id="enable-usb-midi">Switch to USB MIDI in ROUT</h3>
         <ol>

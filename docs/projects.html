@@ -15,6 +15,7 @@
       <nav class="top-nav" aria-label="Manual chapters">
         <a href="index.html">Start</a>
         <a href="interface.html">Interface</a>
+        <a href="plugin.html">Plugin</a>
         <a href="lanes.html">Lanes</a>
         <a href="groups.html">Groups</a>
         <a href="perc.html">PERC</a>
@@ -30,6 +31,7 @@
       <main class="content" id="content">
         <h1>Scenes and project backups</h1>
         <p class="lead">Save a scene when you want to recall a set of gestures during a performance. Export a project when you want to take the working instrument and its scene library to another device.</p>
+        <p>For a DAW session, see <a href="#exchange">project exchange with the plugin</a>. The recovery, folder and screen recording instructions here apply to Thor.</p>
 
         <h2 id="working-session">Recover the working session</h2>
         <p>ROUT keeps a local checkpoint of all eight banks as you edit and when you leave the app.
@@ -174,7 +176,16 @@
         </ul>
         <p>Each pack includes a looping five-entry chain named Crossings Live after the pack title. Look for Crossings in the scene names if you also have the earlier examples.</p>
 
-        <h2 id="backup">Back up a project</h2>
+        <h2 id="exchange">Move a project between Thor and the plugin</h2>
+        <p>Use a <code>.routproject</code> file for the complete instrument. It carries the working banks, named scenes, WAVs, clips, chains and bank MIDI channels. A <a href="#scene-packs">scene pack</a> is for sharing selected scenes.</p>
+        <ol>
+          <li><strong>Thor to DAW.</strong> On Thor, choose <strong>Setup → Files → Save Project</strong>. Transfer the archive using <a href="#web-transfer">Wi-Fi Share or USB Finder</a>. In the plugin, open <strong>Setup → Files → Load Project</strong> and choose that file.</li>
+          <li><strong>Edit the scene.</strong> Use <strong>Scenes → Update</strong> to keep edits in the recalled scene or <strong>Save As</strong> to give the variation its own slot. For gestures you want to replay on Thor, use <a href="plugin.html#automation">Control Clips</a>.</li>
+          <li><strong>DAW to Thor.</strong> Choose <strong>Setup → Files → Save Project</strong> in the plugin. Save a new file, then copy it back to Thor. Back up the current Thor session before using <strong>Load Project → Restore</strong>. See <a href="#restore">how Restore handles duplicate scenes</a>.</li>
+        </ol>
+        <p>Each plugin instance also saves its own project in the DAW session. Host automation, track routing and the choice to follow DAW BPM stay in the session. Set the scene’s <a href="plugin.html#transport">internal tempo</a> before exporting if you want a particular BPM on Thor.</p>
+
+        <h2 id="backup">Back up a project on Thor</h2>
         <ol>
           <li>Choose <strong>SETUP → FILES → SAVE PROJECT</strong>.</li>
           <li>On the first use, tap <strong>Choose folder</strong>, select <strong>Documents</strong> in Android Files, and grant access with <strong>Use this folder</strong>. ROUT creates <code>Documents/s3g ROUT</code> and opens the name field.</li>
@@ -224,6 +235,7 @@
           <li><a href="#chain-cues">Cue the crossfader and Control Clips</a></li>
           <li><a href="#phrase-length">Set a scene’s phrase length</a></li>
           <li><a href="#scene-packs">Share a scene pack</a></li>
+          <li><a href="#exchange">Thor and plugin exchange</a></li>
           <li><a href="#backup">Back up a project</a></li>
           <li><a href="#restore">Restore and move files</a></li>
           <li><a href="#video">Record a performance</a></li>

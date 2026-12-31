@@ -1493,7 +1493,7 @@ final class GestureEngine {
                 start = now - (preciseElapsedPosition(lane, now) % length) / rate;
             }
             firstPulse = percussionClock.beat(start) * divisions;
-            pulsesPerPhase = divisions * percussionClock.bpm / (60000d * rate);
+            pulsesPerPhase = divisions * percussionClock.tempo / (60000d * rate);
         }
 
         Sample point(double phase) {
@@ -1550,7 +1550,7 @@ final class GestureEngine {
 
     private float playbackSpeed(Lane lane) {
         return !noteMode() ? lane.speed : RoutPercussion.loopSpeed(lane.speed, lane.recordedBpm,
-                lane.duration, synthMode() && lane.keys != null ? 0 : laneGrid(lane), percussionClock.bpm);
+                lane.duration, synthMode() && lane.keys != null ? 0 : laneGrid(lane), percussionClock.tempo);
     }
 
     void setPercussion(boolean enabled, long now) {
@@ -1970,7 +1970,7 @@ final class GestureEngine {
         if (lane.pocket == null) lane.pocket = new RoutPercLink.Player();
         Lane ref = source.lanes[link.source % LANES];
         lane.pocket.advance(link, source.strikeHistory, source.phraseOrigin(ref),
-                source.phrasePeriod(ref, link.cycles), now, percussionClock.bpm);
+                source.phrasePeriod(ref, link.cycles), now, percussionClock.tempo);
         return lane.pocket;
     }
 

@@ -1,0 +1,44 @@
+s3g ROUT · VST3 and CLAP for macOS
+
+Requires macOS 15 or later on Apple silicon or Intel.
+
+1. Extract the complete ZIP.
+2. Run “Install ROUT Plugin.command”. Choose VST3, CLAP, or both.
+   If macOS asks for approval, inspect the script and use System Settings →
+   Privacy & Security to authorize it if you trust this package.
+3. Open your DAW, rescan instruments and add s3g ROUT to a stereo instrument
+   track. In REAPER, arm or monitor the track to hear it with transport stopped.
+   Restoring a stopped DAW session holds the saved paths. Press RUN beside
+   FIELD / RINGS / SPACE to play locally. PAUSE stops the paths. DAW Play
+   and Stop take over again at the next transport change.
+   For a Faderfox DJ44, leave the device out of the DAW's MIDI routing.
+   Choose SETUP → DJ44 → DJ44 ON in one instance. Use setup 4 on the DJ44.
+   Turn on FOLLOW, then press BACK to see mixer pages follow your controls.
+   TEST LCD + BARS should show 02 / 06 and Shift should show 03 / 08.
+   To hear the crossfader, assign banks to Mix 1 and Mix 2 in BANK →
+   MIX ALL → SUBMIXES and enable XFADE. See the plugin guide for pickup.
+4. In Bank A → PERC → Field, click CAPTURE OFF to arm, draw across several nodes and release.
+   Look for REC, then the path length after release. Use strokes of at least 80 ms.
+   Waiting for DAW audio means ROUT can store a path but needs track processing to play it.
+   SETUP → SETTINGS → DRAW PRESSURE switches between MOTION / PEN and FIXED 65%.
+   SETUP → SETTINGS also shows latency, peak render time and missed blocks.
+   Choose RINGS to scrub. Choose MIX to adjust node levels.
+5. Open BPM and choose INTERNAL or DAW BPM. The setting follows tempo only.
+   ROUT keeps your scene tempo for INTERNAL and for Thor project export.
+6. In BANK → MIX ALL → SUBMIXES, choose SPLIT 4+4 and turn XFADE on.
+   In RINGS, press IN then OUT on a playing mix. EXIT releases the loop.
+7. SETUP → OUTPUT → AUDIO defaults to MAIN ONLY. Choose MAIN + BANKS
+   for separate stereo recording on pairs 3–4 to 17–18. Bank tracks follow
+   submix levels, mutes and crossfades before shared effects.
+   Main 1–2 stays live. Monitor only one mix to avoid doubling.
+8. Click in the editor and press K for keyboard shortcuts. G opens Submixes,
+   T opens Tempo, and J opens DJ44. Turn on FOLLOW EDITOR, then click Back.
+9. Press D for the DAW settings and eight assignable macros. FX OUTS adds
+   Drum Bus on 19–20, Delay on 21–22 and Reverb on 23–24.
+10. Use SETUP → FILES → LOAD PROJECT or SAVE PROJECT to exchange a .routproject with Thor.
+
+The installer checks the bundle identities, signatures and file checksums.
+It installs for the current user and backs up any previous ROUT plugin bundles.
+This package is ad-hoc signed and is distributed without Apple notarization.
+See Plugin guide.md for the editor, MIDI, automation and project exchange.
+Illustrated manual: https://s3g.github.io/s3g-rout/plugin.html

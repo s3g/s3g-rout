@@ -1,0 +1,39 @@
+package com.s3g.midixy;
+import com.s3g.midixy.ThorCanvas.*;
+import java.util.ArrayList;
+
+/** Binds Thor's field painters to the plugin's active bank and clock. */
+final class PluginField extends View {
+    final Paint paint=new Paint(1);
+    final Typeface mono=Typeface.MONOSPACE;
+    final RoutPercussionField percussion=new RoutPercussionField();
+    final RoutSynthField synth=new RoutSynthField();
+    GestureEngine engine;
+    int[] laneColors;
+    boolean grouping;
+    static final int INK=0xffeef2e7;
+    PluginField(){super(new Context()); paint.setStrokeCap(Paint.Cap.ROUND);}
+    int dp(float value){return Math.round(value);}
+    void render(Canvas c,PluginDesk desk){
+        PluginSession s=desk.s;
+        engine=s.banks[s.bank]; laneColors=desk.colors(); grouping=desk.grouping;
+        int w=getWidth(),h=getHeight();
+        c.drawColor(0xff171f23);
+        if(engine.percussionMode()) percussion.draw(c,engine.percussion,w,h,1,desk.moveCells?desk.strip():-1,s.now());
+        else if(engine.synthMode()) synth.draw(c,engine,w,h,1,mono,-1);
+        else {
+            paint.setColor(0xff36474a);
+            for(int x=20;x<w;x+=20)for(int y=20;y<h;y+=20)c.drawCircle(x,y,.55f,paint);
+        }
+        boolean editing = s.touch.editMode();
+        for(GestureEngine.Lane l:engine.lanes) {
+            drawPath(c,l,laneColors[l.index],s.touch.displayTime(l,s.now()),editing && l.index==s.lane);
+            GestureEngine.Sample cursor=engine.visibleCursor(l);
+            if(cursor!=null)drawContact(c,cursor,l.gate,l.index);
+        }
+        paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(1);
+        paint.setColor(grouping ? INK : editing ? laneColors[s.lane] : desk.capture ? 0xffffa89b : 0xff344549);
+        c.drawRect(.5f,.5f,w-.5f,h-.5f,paint);paint.setStyle(Paint.Style.FILL);
+    }
+    /* THOR PATH PAINTER */
+}

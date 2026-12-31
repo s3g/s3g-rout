@@ -92,7 +92,9 @@ final class RoutDrumSynth {
         if (routeChanged) currentOutputTrim = 1f;
     }
 
-    void configureEffects(RoutPercussionMix.Settings settings, int bpm) {
+    void captureReturns(float[] stems) { effects.returnStems = stems; }
+
+    void configureEffects(RoutPercussionMix.Settings settings, float bpm) {
         effects.configure(settings, bpm);
     }
 
@@ -298,11 +300,15 @@ final class RoutDrumSynth {
     /** Sums each bank before measuring its stereo peaks. Shared FX join after this tap. */
     static final class BankPeaks {
         RoutBankGroups groups = RoutBankGroups.DIRECT;
-        private final float[][] stereo = new float[GestureEngine.MIDI_BANKS + 2][2 * RoutPercussionMix.BLOCK];
+        private final float[][] stereo;
+        float[] bankAudio(int bank) { return stereo[bank]; }
         private final float[] peaks = new float[2 * (GestureEngine.MIDI_BANKS + 2)];
         private final float decay;
 
-        BankPeaks(int sampleRate) {
+        BankPeaks(int sampleRate) { this(sampleRate, RoutPercussionMix.BLOCK); }
+
+        BankPeaks(int sampleRate, int frames) {
+            stereo = new float[GestureEngine.MIDI_BANKS + 2][2 * frames];
             decay = (float) Math.exp(-RoutPercussionMix.BLOCK / (.22 * sampleRate));
         }
 

@@ -76,3 +76,9 @@ The stylesheet, image viewer, and AYN Thor drawing adapt the
 [s3g TRKR manual](https://github.com/s3g/s3g-trkr/tree/main/docs).
 Copyright © 2026 Shawn Greenlee. These assets use the
 [BSD 3-Clause License](LICENSE).
+
+## ROUT plugin
+
+The plugin uses the CLAP SDK and clap-wrapper for its plugin interfaces, Steinberg’s VST3 SDK for VST3 hosting compatibility, and VSTGUI for the editor. The SDK license texts are included in each bundle. [CLAP](https://github.com/free-audio/clap) · [clap-wrapper](https://github.com/free-audio/clap-wrapper) · [VST3 SDK](https://github.com/steinbergmedia/vst3sdk) · [VSTGUI](https://github.com/steinbergmedia/vstgui)
+
+The native ROUT engine is compiled with GraalVM Community Edition and includes portions of the Native Image runtime and OpenJDK. Their license and third-party notices accompany the plugin under Licenses/GraalVM. The macOS 0.1.0 release uses GraalVM Community JDK 21.0.2. [GraalVM Community JDK 21.0.2 sources and distribution](https://github.com/graalvm/graalvm-ce-builds/releases/tag/jdk-21.0.2)

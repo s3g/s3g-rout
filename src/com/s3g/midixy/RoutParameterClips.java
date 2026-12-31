@@ -165,6 +165,7 @@ final class RoutParameterClips {
     }
 
     private void resetClock(long now) {
+        clockOffset = 0;
         origin = now;
         if (suspendedAt >= 0) suspendedAt = now;
     }
@@ -203,9 +204,20 @@ final class RoutParameterClips {
         written.clear();
     }
 
+    // Optional host period, in milliseconds. Never change the project's length.
+    private double clockPeriod, clockOffset;
+    void tempoPeriod(double period, long now) {
+        if (period == clockPeriod) return;
+        double elapsed = Math.max(0, (suspendedAt >= 0 ? suspendedAt : now) - origin);
+        double cycles = (elapsed + clockOffset) / (clockPeriod > 0 ? clockPeriod : length());
+        clockOffset = (cycles - Math.floor(cycles)) * (period > 0 ? period : length()) - elapsed;
+        clockPeriod = period;
+    }
+
     int phase(double time) {
         double elapsed = Math.max(0, (suspendedAt >= 0 ? Math.min(suspendedAt, time) : time) - origin);
-        return Math.min(TICKS - 1, (int) (elapsed % length() * TICKS / length()));
+        double period = clockPeriod > 0 ? clockPeriod : length();
+        return Math.min(TICKS - 1, (int) (((elapsed + clockOffset) % period + period) % period * TICKS / period));
     }
 
     boolean has(int parameter) { return playing && slots[selected].values.containsKey(parameter); }

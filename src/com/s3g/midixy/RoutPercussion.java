@@ -248,21 +248,26 @@ final class RoutPercussion {
     }
 
     static final class Clock {
+        // Thor controls and saved takes use whole BPM. Keep the running
+        // clock at host precision so fractional tempos don't drift.
         int bpm = DEFAULT_BPM;
+        float tempo = DEFAULT_BPM;
         private double origin;
 
-        void reset(long time, int bpm) {
-            this.bpm = bpm;
+        void reset(long time, float tempo) {
+            this.tempo = tempo;
+            bpm = Math.round(tempo);
             origin = time;
         }
 
-        double beat(double time) { return (time - origin) * bpm / 60000d; }
-        double time(double beat) { return origin + beat * 60000d / bpm; }
+        double beat(double time) { return (time - origin) * tempo / 60000d; }
+        double time(double beat) { return origin + beat * 60000d / tempo; }
 
-        void setTempo(int tempo, long now) {
+        void setTempo(float tempo, long now) {
             double phase = beat(now);
-            bpm = tempo;
-            origin = now - phase * 60000d / bpm;
+            this.tempo = tempo;
+            bpm = Math.round(tempo);
+            origin = now - phase * 60000d / tempo;
         }
 
         double deadline(double time, int grid) {
@@ -281,7 +286,7 @@ final class RoutPercussion {
         return GestureEngine.clamp(.28f + .54f * attack + .18f * size);
     }
 
-    static float loopSpeed(float multiplier, int recordedBpm, int duration, int grid, int currentBpm) {
+    static float loopSpeed(float multiplier, int recordedBpm, int duration, int grid, float currentBpm) {
         if (duration == 0) return multiplier;
         double step = grid == 0 ? 0 : 60000d / recordedBpm / divisions(grid);
         double length = step == 0 ? duration : Math.max(1, Math.round(duration / step)) * step;

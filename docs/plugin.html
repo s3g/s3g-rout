@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Plugin · s3g ROUT manual</title>
+    <meta name="description" content="Play s3g ROUT in a DAW. Install the VST3 or CLAP plugin, draw paths, follow tempo, use the DJ44 and record separate bank outputs.">
+    <link rel="stylesheet" href="assets/styles.css">
+    <script src="assets/lightbox.js" defer></script>
+  </head>
+  <body>
+    <a class="skip" href="#content">Skip to content</a>
+    <header class="site-header">
+      <a class="brand" href="index.html">s3g ROUT <span>MANUAL</span></a>
+      <nav class="top-nav" aria-label="Manual chapters">
+        <a href="index.html">Start</a>
+        <a href="interface.html">Interface</a>
+        <a href="plugin.html" aria-current="page">Plugin</a>
+        <a href="lanes.html">Lanes</a>
+        <a href="groups.html">Groups</a>
+        <a href="perc.html">PERC</a>
+        <a href="sample.html">SAMPLE</a>
+        <a href="synth.html">SYNTH</a>
+        <a href="engines.html">Engines</a>
+        <a href="midi.html">MIDI</a>
+        <a href="projects.html">Projects</a>
+        <a href="https://github.com/s3g/s3g-rout">GitHub</a>
+      </nav>
+    </header>
+    <div class="page-shell">
+      <main class="content" id="content">
+        <h1>ROUT in a DAW</h1>
+        <p class="lead">Play the field on the left and change sounds, tempo and routing on the right. Each VST3 or CLAP instance has its own eight banks, paths, scenes and clips.</p>
+        <p><a href="https://github.com/s3g/s3g-rout/releases/tag/plugin-v0.1.0">Download ROUT plugin 0.1.0 for macOS</a>. The <a href="https://github.com/s3g/s3g-rout/releases/tag/v0.50">Thor 0.50 download</a> is for the handheld.</p>
+        <figure class="screen">
+          <a class="figure-link" href="images/plugin-field-active.webp"><img src="images/plugin-field-active.webp" width="2634" height="900" alt="Six colored paths crossing PERC nodes N1–N6, with their individual loop lengths on the right." loading="lazy" decoding="async"></a>
+          <figcaption>Each colored path can trigger any drum it crosses. Choose P1–P6 to edit a path or N1–N6 to edit a sound.</figcaption>
+        </figure>
+
+        <h2 id="install">Set up the instrument</h2>
+        <p>The universal ZIP includes VST3 and CLAP for Apple silicon and Intel Macs running macOS 15 or later.</p>
+        <ol>
+          <li>Quit the DAW and extract the whole plugin ZIP.</li>
+          <li>Read <code>START HERE.txt</code> and run <strong>Install ROUT Plugin.command</strong>. Choose VST3, CLAP or both. The installer checks the bundles and saves a backup of any version it replaces in your user account.</li>
+          <li>Reopen the DAW, rescan plugins and insert <strong>s3g ROUT</strong> on a stereo instrument track. In REAPER, enable input monitoring so the track can process audio while stopped.</li>
+        </ol>
+        <p>The plugin is ad-hoc signed and distributed without Apple notarization. If macOS blocks the installer, check the source and inspect the script. For a package you trust, check <strong>System Settings → Privacy &amp; Security</strong> for the option to open it.</p>
+        <p>The editor opens at 1317 × 450. In hosts that support resizing, drag a corner to scale both panes together. Thor’s upper screen appears on the left at 16:9 and the lower control panel appears on the right at 31:27. Set ROUT and FIZR to the same window height for matching text size.</p>
+
+        <h2 id="first-path">Draw your first loop</h2>
+        <ol>
+          <li>Choose <strong>Bank A → PERC → Field</strong>. Leave <strong>Capture Off</strong> and drag across two or three drums to hear them. The trace fades when you release.</li>
+          <li>Choose <strong>Path</strong> in the footer, click an empty playhead tile and click <strong>Capture Off</strong> to arm it. Draw across the nodes again. Look for <strong>REC</strong> on the tile.</li>
+          <li>Release after at least 80 ms. The tile now shows the loop length. Press <strong>Run</strong> if playback is paused. Click the playhead button to pause or resume just that path.</li>
+          <li>Add a second path of a different length. Turn Capture off to play over the loops without keeping the new notes.</li>
+        </ol>
+        <figure class="screen">
+          <a class="figure-link" href="images/plugin-draw-recording.webp"><img src="images/plugin-draw-recording.webp" width="2634" height="900" alt="Capture On with the first red PERC stroke crossing the hi-hat, snare and tom. The first playhead shows REC." loading="lazy" decoding="async"></a>
+          <figcaption>P1 is recording. If the chosen tile already holds a path, ROUT uses the next empty tile. When all six are full, clear one before recording.</figcaption>
+        </figure>
+        <p>In <strong>Setup → Settings → Draw Pressure / Z</strong>, <strong>Motion / Pen</strong> gives slow strokes more contact and fast strokes less. A supported Mac pen supplies pressure directly. <strong>Fixed 65%</strong> applies constant pressure to new strokes. Recorded paths keep their original Z values.</p>
+
+        <h2 id="sounds">Change what the paths play</h2>
+        <dl class="section-links">
+          <div><dt><a href="perc.html">PERC</a></dt><dd>Choose a node and open <strong>Sound → Browse Sounds</strong>. Audition a preset, choose <strong>Load</strong>, then <strong>Edit N1</strong> for node 1. Double-click an engine parameter to restore its default.</dd></div>
+          <div><dt><a href="sample.html">SAMPLE</a></dt><dd>Choose Oneshot or Slicer. <strong>Load Bank WAV</strong> supplies the shared source. <strong>Load Node WAV</strong> overrides it for one node. Choose <strong>Use Bank WAV</strong> to return. In Slice Edit, audition the markers and click <strong>Apply</strong> to keep the map.</dd></div>
+          <div><dt><a href="synth.html">SYNTH</a></dt><dd>Use <strong>Draw</strong> for a pitched field or <strong>Keys</strong> for timed notes. With Keys, switch Capture on, play a phrase and click Capture again to finish. The final gap counts. Try <a href="synth.html#perc-link">BPM → PERC Link</a> to follow a drum path.</dd></div>
+          <div><dt><a href="#midi">MIDI CC</a></dt><dd>Send motion to another instrument, or use <strong>Mod Map</strong> to steer a parameter in ROUT. Set CC Output to include Internal for a local destination.</dd></div>
+        </dl>
+
+        <figure class="screen">
+          <a class="figure-link" href="images/plugin-synth-engine.webp"><img src="images/plugin-synth-engine.webp" width="2634" height="900" alt="The WT Full engine editor for path 3 with Amp ADSR and Filter ADSR tabs. The SYNTH panel shows the scale, octave range and Draw mode." loading="lazy" decoding="async"></a>
+          <figcaption>In SYNTH, each path has its own voice. Select P3 and choose Edit P3 to change its sound. The scale and octave range apply to the bank.</figcaption>
+        </figure>
+
+        <h2 id="motion">Move paths with a mouse</h2>
+        <p>In <strong>Groups</strong>, choose G1–G4 and click the path traces above the playheads to add or remove members. Drag on the field to move them together. Hold <strong>Shift</strong> and drag horizontally to rotate or vertically to scale. A diagonal drag does both.</p>
+        <figure class="screen">
+          <a class="figure-link" href="images/plugin-groups-motion.webp"><img src="images/plugin-groups-motion.webp" width="2634" height="900" alt="Three paths assigned to G1 and two motion timelines for scale and angle, and X and Y." loading="lazy" decoding="async"></a>
+          <figcaption>The upper timeline controls scale and angle. The lower timeline controls X and Y. Drag directly on either timeline to work without a modifier key.</figcaption>
+        </figure>
+        <p>To repeat the movement, choose <strong>Controls</strong> in the footer and arm Capture. Record the first motion to set the loop length, then add the other axes on a later pass. Turn Capture off to finish. Clearing the motion leaves the paths intact.</p>
+        <p>For one path, select its tile in <strong>Lanes</strong> and use the same drag and Shift-drag gestures with Controls armed. See <a href="lanes.html#automation">lane automation</a> and <a href="groups.html#blend">blending two paths</a>.</p>
+
+        <h2 id="transport">Run, pause and follow tempo</h2>
+        <p>When you reopen a session with the DAW stopped, ROUT holds the saved paths. Click <strong>Run</strong> beside Field, Rings and Space to play locally. Click <strong>Pause</strong> to hold the paths. The next DAW Play or Stop takes control again.</p>
+        <p>Open <strong>BPM</strong> in a sound bank. <strong>Internal</strong> uses the scene tempo. <strong>DAW BPM</strong> follows the host across all banks, including fractional tempos from 30 to 300 BPM. Path rates and PERC Link still apply. Tempo changes preserve phase. Moving the DAW playhead leaves path positions alone.</p>
+        <figure class="screen">
+          <a class="figure-link" href="images/plugin-tempo-daw.webp"><img src="images/plugin-tempo-daw.webp" width="2634" height="900" alt="Tempo page with DAW BPM selected at 132.5 BPM and six individual path rate controls." loading="lazy" decoding="async"></a>
+          <figcaption>The global tempo becomes a readout. Choose Internal to edit the scene tempo again. This is the tempo that travels to Thor.</figcaption>
+        </figure>
+        <ul>
+          <li><strong>Waiting for DAW</strong> means the host has yet to supply a tempo. ROUT uses the scene tempo until the first valid update, then keeps the most recent value between updates.</li>
+          <li><strong>Waiting for DAW audio</strong> means the track has stopped processing audio. Enable monitoring, arm the track or start the DAW. You can still capture drawings or unlinked notes, but playback and PERC Link need the audio clock.</li>
+        </ul>
+
+        <h2 id="submixes">Crossfade and loop in Rings</h2>
+        <p>Open <strong>Bank → Mix All → Submixes</strong>. Choose <strong>Split 4+4</strong> to put A–D on Mix 1 and E–H on Mix 2. Enable <strong>Xfade</strong> and move the crossfader. Banks set to Direct bypass it.</p>
+        <figure class="screen">
+          <a class="figure-link" href="images/plugin-rings-loop.webp"><img src="images/plugin-rings-loop.webp" width="2634" height="900" alt="Rings with Mix 1 looping 400 ms, EXIT available on the left and the two crossfade readings at 75% and 25%." loading="lazy" decoding="async"></a>
+          <figcaption>At 25% crossfade, M1 reads 75% and M2 reads 25%. These show fader position before the equal-power curve and mix levels. Both sides read XFADE OFF when bypassed.</figcaption>
+        </figure>
+        <p>Drag a ring to scrub. On either side, click <strong>In</strong> to mark that mix’s playing paths and <strong>Out</strong> to loop them together. <strong>½</strong> and <strong>×2</strong> change the loop length. Full indicates the original length. <strong>Restart</strong> returns to the loop start and <strong>Exit</strong> releases the loop. See <a href="interface.html#group-loops">Rings controls</a>.</p>
+
+        <h2 id="keys">Keyboard navigation</h2>
+        <p>Click inside the plugin, then press a single letter without modifiers. <kbd>K</kbd> opens the key list, also available under <strong>Setup → Settings → Keyboard</strong>. A DAW may keep some keys for its own commands. While typing a name, letters stay in the text field.</p>
+        <div class="table-scroll"><table>
+          <thead><tr><th scope="col">Keys</th><th scope="col">Pages in ROUT</th></tr></thead>
+          <tbody>
+            <tr><th scope="row"><kbd>M</kbd> / <kbd>S</kbd></th><td>Mixer / Sends</td></tr>
+            <tr><th scope="row"><kbd>I</kbd> / <kbd>F</kbd></th><td>Inserts / FX</td></tr>
+            <tr><th scope="row"><kbd>B</kbd> / <kbd>E</kbd></th><td>Browse Sounds / Edit Sound</td></tr>
+            <tr><th scope="row"><kbd>L</kbd> / <kbd>C</kbd></th><td>Scenes / Control Clip</td></tr>
+            <tr><th scope="row"><kbd>U</kbd> / <kbd>D</kbd></th><td>Setup / DAW</td></tr>
+            <tr><th scope="row"><kbd>1</kbd> / <kbd>2</kbd> / <kbd>3</kbd></th><td>Field, Rings, Space</td></tr>
+            <tr><th scope="row"><kbd>G</kbd> / <kbd>A</kbd></th><td>Mix All → Submixes and crossfader / Banks</td></tr>
+            <tr><th scope="row"><kbd>T</kbd> / <kbd>J</kbd> / <kbd>Q</kbd></th><td>Tempo / DJ44 / EQ</td></tr>
+            <tr><th scope="row"><kbd>K</kbd> / <kbd>Esc</kbd></th><td>Keyboard reference / Back or dismiss selection</td></tr>
+          </tbody>
+        </table></div>
+        <p>Try <kbd>G</kbd> to check a crossfade, <kbd>T</kbd> to change tempo, then <kbd>2</kbd> to return to Rings. Opening Submixes leaves your bank assignments and Xfade switch untouched. Sound, mix, effects and clip keys apply to PERC, SAMPLE and SYNTH banks.</p>
+
+        <h2 id="daw">Scene launches and macros</h2>
+        <p>Press <kbd>D</kbd> or open <strong>Setup → Settings → DAW</strong>. Each instance saves these choices with the DAW session. Files exchanged with Thor retain their original clip lengths.</p>
+        <figure class="screen">
+          <a class="figure-link" href="images/plugin-daw.webp"><img src="images/plugin-daw.webp" width="2634" height="900" alt="ROUT DAW panel with Beat selected for launches and Macro 1 assigned to Bank A." loading="lazy" decoding="async"></a>
+          <figcaption>Click a setting across the top to cycle through its choices. Click the label under a macro to choose a destination.</figcaption>
+        </figure>
+        <div class="table-scroll"><table>
+          <thead><tr><th scope="col">Control</th><th scope="col">How to use it</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Program Ch 1</th><td>Enable MIDI Program Change on channel 1 to recall scenes in the order shown in Scenes. Program values 0–127 correspond to scenes 1–128. A host that numbers programs from 1 displays the first as 1. In VST3, look for a channel program selector if the host filters raw Program Change.</td></tr>
+            <tr><th scope="row">Launch</th><td>Now recalls immediately. Beat waits for the next quarter note. Bar follows the host time signature. Starting or changing a playing Control Clip also uses this grid. With the DAW stopped or no tempo available, changes are immediate. Stopping the DAW cancels pending launches.</td></tr>
+            <tr><th scope="row">On Play</th><td>Resume continues from the paused position. Reset takes playing paths and Control Clips back to the start when the DAW starts playback.</td></tr>
+            <tr><th scope="row">Clip Clock</th><td>Time uses the saved duration. Pick 1, 2, 4, 8 or 16 quarter notes to fit the clip to host tempo. Path tempo can stay on Internal while clips follow the DAW.</td></tr>
+            <tr><th scope="row">FX Outs</th><td>Enable stereo returns separately from the bank output switch. Route Drum Bus on 19–20, Delay on 21–22 and Reverb on 23–24. Main still includes the effects.</td></tr>
+          </tbody>
+        </table></div>
+        <p>To automate a macro, click <strong>Off</strong> below Macro 1 until it reads <strong>Bank A</strong>. Move the fader, then write <strong>Macro 1</strong> in the host automation lane. Choosing a destination leaves the sound unchanged until the macro moves. All eight macros can target the eight bank levels, Drum return, Duck depth, Delay return and Reverb return.</p>
+
+        <h2 id="outputs">Record banks to separate tracks</h2>
+        <p>Open <strong>Setup → Output → Audio → DAW Outputs</strong>. Start with <strong>Main Only</strong> to hear the full stereo performance. Choose <strong>Main + Banks</strong> to feed eight additional stereo pairs. Main stays live in both modes.</p>
+        <figure class="screen">
+          <a class="figure-link" href="images/plugin-outputs-banks.webp"><img src="images/plugin-outputs-banks.webp" width="2634" height="900" alt="DAW Outputs set to Main plus Banks with pairs for A through H shown below." loading="lazy" decoding="async"></a>
+          <figcaption>The output order stays fixed when you recall a scene or change a bank’s mode. Activate the pairs you need in your DAW.</figcaption>
+        </figure>
+        <div class="table-scroll"><table>
+          <thead><tr><th scope="col">Stereo pairs</th><th scope="col">What you hear</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Main 1–2</th><td>The complete mix including shared processing, delay and reverb returns, output high pass, Main level and limiter.</td></tr>
+            <tr><th scope="row">A 3–4 · B 5–6 · C 7–8 · D 9–10</th><td rowspan="2">Each bank includes local EQ, inserts and bank processing. It follows the bank and submix faders, mutes and crossfade. Shared Duck, Drum Bus, delay, reverb and the final output stage stay on Main. MIDI CC banks are silent here.</td></tr>
+            <tr><th scope="row">E 11–12 · F 13–14 · G 15–16 · H 17–18</th></tr>
+            <tr><th scope="row">Drum 19–20 · Delay 21–22 · Reverb 23–24</th><td>Turn on <a href="#daw">FX Outs</a> for stereo returns after their level controls and before the output high pass, Main level and limiter. The pairs work with either bank output choice.</td></tr>
+          </tbody>
+        </table></div>
+        <p><strong>Try it in REAPER.</strong> Give the instrument track six channels for Main, A and B, eighteen for all banks or twenty-four to include the effects returns. Check the FX output pins. Send 3–4 to 1–2 on a drum track and 5–6 to 1–2 on a synth track. Record the stereo output of each receiving track.</p>
+        <p>Monitor either Main or the separate tracks to avoid doubling. Leave headroom on the bank tracks. Summing them alone will sound different when shared effects or the limiter are working. See <a href="interface.html#audio-signal-flow">signal flow</a>.</p>
+
+        <h2 id="midi">Route notes and controllers</h2>
+        <p>Choose the track’s MIDI input in your DAW. Notes <strong>36–41</strong> strike nodes 1–6 of the selected PERC or SAMPLE bank. SYNTH receives pitched notes and Note Off. Each instance receives one MIDI stream.</p>
+        <ul>
+          <li><strong>Send notes.</strong> In <strong>Setup → Output → Bank Routing</strong>, choose MIDI Note or Both for PERC or SYNTH. Route the instrument’s MIDI output to the destination track in a DAW that supports plugin MIDI output.</li>
+          <li><strong>Send motion.</strong> In MIDI CC, choose 7-bit or paired 14-bit output. Choose DAW MIDI or Both for CC Output. Set Notes, Path CC and Spatial CC separately per bank under Channels.</li>
+          <li><strong>Learn a controller.</strong> Open <strong>Setup → MIDI Learn → Add → Learn CC</strong>. Move the control, choose a target, adjust the range or offset and save. The plugin matches channel and CC. Select the physical device on the DAW track.</li>
+        </ul>
+
+        <h2 id="dj44">Connect a Faderfox DJ44</h2>
+        <p>ROUT opens the DJ44 directly for two-way control. Leave both of its ports out of the DAW’s MIDI routing. Enable the connection in only one instance at a time. Other controllers continue to use the instrument track.</p>
+        <ol>
+          <li>Connect over USB. Use DJ44 setup <strong>4</strong>, decks A/B, FX 1/2, hotcues 1–4, momentary CC keys and relative encoders.</li>
+          <li>Open <strong>Setup → DJ44</strong> and switch <strong>DJ44 On</strong>. Sweep the crossfader and watch RX. Pass through the saved position to pick it up. For an audible fade, <a href="#submixes">assign both submixes and enable Xfade</a>.</li>
+          <li>With Feedback on, click <strong>Test LCD + Bars</strong>. Look for 02 and 06, then hold Shift for 03 and 08. If they differ, match the Paths and Banks scales independently to the controller. Use LED bar mode 6 for filled bars.</li>
+          <li>Press <kbd>J</kbd> to reach DJ44 setup from another page. Turn on <strong>Follow Editor</strong> and click Back. Move the crossfader to open Submixes or a strip knob to show Mixer, EQ or Sends. The right panel follows the bank and page. Drawing, recording a Control Clip and working in setup dialogs take priority. Switch Follow Editor off to stay on your chosen page while using the controller. The L/R readout shows which bank, strip and playhead each deck controls.</li>
+        </ol>
+        <figure class="screen">
+          <a class="figure-link" href="images/plugin-dj44.webp"><img src="images/plugin-dj44.webp" width="2634" height="900" alt="DJ44 setup with separate switches for connection, Follow and Feedback, two LCD scales and Test LCD plus Bars." loading="lazy" decoding="async"></a>
+          <figcaption>New instances start with the DJ44 off. The connection stays active when you close the editor. Switch it off before moving the controller to another instance.</figcaption>
+        </figure>
+        <p>See the <a href="dj44.html#map">numbered DJ44 diagram and control assignments</a> for the difference between choosing a sound strip, a playhead and a bank.</p>
+
+        <h2 id="automation">Save a performance</h2>
+        <dl class="section-links">
+          <div><dt>Movement</dt><dd>Use <strong>Path</strong> to capture a stroke or phrase. Use <strong>Controls</strong> for the motion of an existing path or group.</dd></div>
+          <div><dt>Control Clips</dt><dd>Open <strong>Sound → Clips</strong> or click <strong>Control Clip</strong> in the editor. Choose one of the bank’s four <a href="projects.html#clips">clips</a>. Click Record, then change a sound, mix or supported insert control. Click <strong>Stop Rec</strong> in the header. Mint values show automation playing back.</dd></div>
+          <div><dt>Scenes</dt><dd>Use <strong>Scenes → Save As</strong> for a new scene and <strong>Update</strong> to replace the recalled version. In <strong>Chains → Cue</strong>, give a step its own crossfade and clip choices.</dd></div>
+          <div><dt>DAW automation</dt><dd>Write <strong>Main level</strong>, <strong>Bus 1 level</strong>, <strong>Bus 2 level</strong> or <strong>Crossfader</strong> on the host timeline. The bus levels control Mix 1 and Mix 2. The scene stores bank assignments and whether Xfade is on.</dd></div>
+        </dl>
+
+        <h2 id="projects">Exchange a project with Thor</h2>
+        <p>Saving a DAW session stores each ROUT instance with its project. To send one to Thor, choose <strong>Setup → Files → Save Project</strong>. Copy the resulting <code>.routproject</code> file and use <strong>Load Project</strong> on the other instrument. Allow extra time for large WAVs.</p>
+        <p>The project carries working banks, samples, scenes, clips and chains. The DAW keeps its automation lanes, output wiring and tempo-follow setting. See <a href="projects.html#exchange">the full transfer steps</a> before restoring on Thor.</p>
+
+        <h2 id="performance">Check audio performance</h2>
+        <p>Choose the audio device and buffer size in the DAW. At 48 kHz with blocks up to 512 samples, ROUT reports 512 samples of latency (about 10.7 ms). Higher sample rates or larger blocks can increase it.</p>
+        <p>Open <strong>Setup → Settings</strong> and click <strong>Reset Counters</strong>. Play the passage again. Check peak render time in microseconds and the following counts for this instance.</p>
+        <ul>
+          <li><strong>Late Blocks</strong> counts missed output deadlines.</li>
+          <li><strong>Dropped Blocks</strong> counts blocks that could not be submitted or rendered.</li>
+          <li><strong>Event Overflow</strong> counts incoming events that failed to fit.</li>
+        </ul>
+        <nav class="chapter-nav" aria-label="Adjacent chapters">
+          <a href="interface.html" rel="prev">← Interface</a>
+          <a href="lanes.html" rel="next">Lanes →</a>
+        </nav>
+      </main>
+      <nav class="toc" aria-label="On this page">
+        <h2>On this page</h2>
+        <ul>
+          <li><a href="#install">Set up the instrument</a></li>
+          <li><a href="#first-path">Draw your first loop</a></li>
+          <li><a href="#sounds">Sounds and modes</a></li>
+          <li><a href="#motion">Mouse gestures</a></li>
+          <li><a href="#transport">Run, pause and tempo</a></li>
+          <li><a href="#submixes">Crossfade and loop</a></li>
+          <li><a href="#keys">Keyboard navigation</a></li>
+          <li><a href="#daw">Scene launches and macros</a></li>
+          <li><a href="#outputs">Separate outputs</a></li>
+          <li><a href="#midi">MIDI routing</a></li>
+          <li><a href="#dj44">Faderfox DJ44</a></li>
+          <li><a href="#automation">Clips and automation</a></li>
+          <li><a href="#projects">Project exchange</a></li>
+          <li><a href="#performance">Audio performance</a></li>
+        </ul>
+      </nav>
+    </div>
+    <dialog class="lightbox" aria-label="Enlarged manual figure">
+      <form method="dialog"><button type="submit" autofocus>Close image</button></form>
+      <img alt="">
+    </dialog>
+  </body>
+</html>

@@ -5,6 +5,8 @@ import java.util.Arrays;
 /** Faderfox DJ44, decks A/B, FX 1/2 and momentary CC keys. UI-thread owned. */
 final class RoutDj44 {
     interface Host {
+        // Display and key timers can run while a plugin host has parked audio.
+        default long uiMillis(long transportMillis) { return transportMillis; }
         RoutBankGroups groups();
         void mix(int target, int percent);
         int mainLevel();
@@ -15,6 +17,8 @@ final class RoutDj44 {
         void deckFocusChanged();
         FollowPage openStripPage();
         void follow(FollowPage page, int bank, int strip, String control, int pickupPercent);
+        // A plugin host may schedule hot cues on the next beat or bar.
+        default boolean queueClip(int bank, int clip) { return false; }
         void scenes(int direction); // zero loads the selected scene
         boolean feedback(int deck, int cc, int value);
     }
@@ -130,7 +134,8 @@ final class RoutDj44 {
         for (GestureEngine.GroupLoop loop : loops) loop.releaseUnassigned(groups, now);
     }
 
-    void tick(long now) {
+    void tick(long transportMillis) {
+        long now = host.uiMillis(transportMillis);
         if (now >= displayTestUntil) displayTestUntil = 0;
         if (now >= nextDisplayRefresh) {
             // The device can overwrite indicators after a successful send.
@@ -150,7 +155,7 @@ final class RoutDj44 {
             if (now >= stripUntil[deck]) stripUntil[deck] = 0;
             if (now >= sizeUntil[deck]) sizeUntil[deck] = 0;
             if (scrubLane[deck] != null && now >= scrubUntil[deck]) {
-                endScrub(deck, now);
+                endScrub(deck, transportMillis);
                 host.pathsChanged();
             }
         }
@@ -210,7 +215,7 @@ final class RoutDj44 {
         strips[deck][bank] = Math.floorMod(strips[deck][bank] + delta, PATHS);
         rearmStrip(deck);
         bankUntil[deck] = 0;
-        stripUntil[deck] = now + LCD_HOLD_MS;
+        stripUntil[deck] = host.uiMillis(now) + LCD_HOLD_MS;
         sizeUntil[deck] = 0;
         host.deckFocusChanged();
         followStripSelection(deck);
@@ -250,6 +255,7 @@ final class RoutDj44 {
     }
 
     private boolean press(int source, int value, long now) {
+        now = host.uiMillis(now);
         source &= ~1; // A release can arrive on the shifted address.
         boolean pressed = value != 0 && now >= downUntil[source];
         downUntil[source] = value == 0 ? 0 : now + DUPLICATE_DOWN_MS;
@@ -291,7 +297,7 @@ final class RoutDj44 {
                     stripUntil[d] = 0;
                     bankUntil[d] = 0;
                 } else if (bankUntil[d] != 0) {
-                    bankUntil[d] = now + LCD_HOLD_MS;
+                    bankUntil[d] = host.uiMillis(now) + LCD_HOLD_MS;
                 }
                 invalidateDisplay(d);
                 refreshDisplay(d);
@@ -403,6 +409,7 @@ final class RoutDj44 {
                 selectBank(deck, deck * 4 + slot, now);
             }
             else if (bank.noteMode() && !bank.clips.recording && bank.clips.points(slot) > 0) {
+                if (host.queueClip(b, slot)) return;
                 bank.clips.select(slot, now);
                 bank.clips.play(now);
                 bank.clips.resume(now);
@@ -437,7 +444,7 @@ final class RoutDj44 {
                 else if (relative(value) != 0) loop.resize(relative(value), now);
                 else return;
                 if (loop.size.length > 0 && (cc == 26 || loop.active())) {
-                    sizeUntil[deck] = now + LCD_HOLD_MS;
+                    sizeUntil[deck] = host.uiMillis(now) + LCD_HOLD_MS;
                     // The hardware can also write its own encoder display between feedback frames.
                     sent[deck * 128 + 26] = -1;
                 } else sizeUntil[deck] = 0;
@@ -460,7 +467,7 @@ final class RoutDj44 {
                 } else if (lane.scrubPointer == 128 + deck || bank.beginScrub(lane, 128 + deck, now)) {
                     scrubBank[deck] = bank;
                     scrubLane[deck] = lane;
-                    scrubUntil[deck] = now + 110;
+                    scrubUntil[deck] = host.uiMillis(now) + 110;
                     float fraction = (lane.scrubPosition - lane.travelStart()) / lane.travelSpan() + delta / 96f;
                     fraction -= (float) Math.floor(fraction);
                     bank.scrubTo(lane, (lane.travelStart() + fraction * lane.travelSpan()) / lane.duration, now, true);
@@ -475,7 +482,7 @@ final class RoutDj44 {
         endScrub(deck, now);
         // With a Shift CC, time the normal-display confirmation from release.
         // A shifted key address on its own can still confirm the bank immediately.
-        bankUntil[deck] = shift ? Long.MAX_VALUE : now + LCD_HOLD_MS;
+        bankUntil[deck] = shift ? Long.MAX_VALUE : host.uiMillis(now) + LCD_HOLD_MS;
         sizeUntil[deck] = 0;
         stripUntil[deck] = 0;
         rearmStrip(deck);
@@ -593,7 +600,7 @@ final class RoutDj44 {
     }
 
     void testDisplays(long now) {
-        displayTestUntil = now + 10000;
+        displayTestUntil = host.uiMillis(now) + 10000;
         for (int deck = 0; deck < 2; deck++) {
             invalidateDisplay(deck);
             refreshDisplay(deck);

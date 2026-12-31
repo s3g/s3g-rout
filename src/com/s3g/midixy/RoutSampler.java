@@ -556,15 +556,15 @@ final class RoutSampler {
         output.accept(hit.withSlice(now, trigger));
     }
 
-    void strike(RoutPercussion.Hit hit, RoutParameterClips clips, int bpm, RoutPercussion.HitSink output) {
+    void strike(RoutPercussion.Hit hit, RoutParameterClips clips, float bpm, RoutPercussion.HitSink output) {
         strike(hit, clips, bpm, output, true);
     }
 
-    void audition(RoutPercussion.Hit hit, RoutParameterClips clips, int bpm, RoutPercussion.HitSink output) {
+    void audition(RoutPercussion.Hit hit, RoutParameterClips clips, float bpm, RoutPercussion.HitSink output) {
         strike(hit, clips, bpm, output, false);
     }
 
-    private void strike(RoutPercussion.Hit hit, RoutParameterClips clips, int bpm, RoutPercussion.HitSink output,
+    private void strike(RoutPercussion.Hit hit, RoutParameterClips clips, float bpm, RoutPercussion.HitSink output,
                         boolean playing) {
         int zone = hit.pad;
         Source source = source(zone);

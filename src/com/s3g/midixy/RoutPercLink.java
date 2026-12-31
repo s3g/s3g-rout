@@ -76,7 +76,7 @@ final class RoutPercLink {
             previousPhase = -1;
         }
 
-        void advance(RoutPercLink link, History stream, double origin, double duration, double now, int bpm) {
+        void advance(RoutPercLink link, History stream, double origin, double duration, double now, float bpm) {
             period = duration;
             double position = Math.max(0, (now - origin) / duration);
             cycle = (long) Math.floor(position);

@@ -15,6 +15,7 @@
       <nav class="top-nav" aria-label="Manual chapters">
         <a href="index.html">Start</a>
         <a href="interface.html">Interface</a>
+        <a href="plugin.html">Plugin</a>
         <a href="lanes.html">Lanes</a>
         <a href="groups.html">Groups</a>
         <a href="perc.html">PERC</a>
@@ -31,18 +32,21 @@
         <p class="reference-parent"><a href="midi.html#dj-controller">MIDI setup and routing</a></p>
         <h1>Faderfox DJ44 control map</h1>
         <p class="lead">Mix all eight banks. Each deck can adjust one sound and play a different path. Use the left deck to browse Mix 1 and the right deck to browse Mix 2. Either submix can contain any combination of PERC, SAMPLE and SYNTH.</p>
-        <h2 id="connect">Connect the DJ44</h2>
+        <h2 id="plugin">Connect to the plugin</h2>
+        <p>Leave the DJ44’s input and output free in your DAW. In one ROUT instance, choose <strong>Setup → DJ44 → DJ44 On</strong>. The <a href="plugin.html#dj44">plugin connection guide</a> covers pickup, feedback and Follow. Use the <a href="#map">same control map</a> on both instruments.</p>
+        <h2 id="connect">Connect to Thor</h2>
         <ol>
           <li>Connect the DJ44 to Thor over USB. In <strong>SETUP → MIDI I/O → DJ44</strong>, tap the DJ44 button next to Back and select its port. ROUT remembers that port and sends feedback there. Use the separate OUT selector for an external instrument.</li>
           <li>The tested DJ44 used setup <strong>4</strong> (Ableton Live slot), decks A/B, FX slots 1/2, and hotcues 1–4. Use momentary CC keys and relative encoders. For a center-flat EQ and a single continuous Filter control, use EQ center 63 and single-command Filter mode. ROUT accepts global controls on channel 1 or 2.</li>
           <li>On the DJ44, hold <strong>Browser + Tree</strong> to enter System mode (yellow SYS light). The lit left hotcue identifies your setup. Turn the right <strong>Size</strong> encoder to choose display scale <strong>1 · Percent</strong> or <strong>9 · Direct</strong>. Hold <strong>Shift</strong> and turn the same encoder to set the bank display scale. Use the Browser encoder to select LED bar mode 6 for fader position. Hold Browser + Tree again to exit.</li>
           <li>In ROUT, open <strong>DJ44 → LCD scale</strong>. Match <strong>Playheads</strong> to the normal hardware scale and <strong>Banks (Shift)</strong> to the shifted scale. If playheads look right but holding Shift shows <strong>96</strong> or <strong>64</strong>, enter System mode on the DJ44. Hold Shift and turn the <strong>right Size</strong> encoder until the right display reads <strong>09</strong>. Release Shift and exit System mode with Browser + Tree. In ROUT choose <strong>Banks (Shift) → 9 · Direct</strong>. The normal playhead scale can keep its current setting.</li>
         </ol>
+        <p>In <strong>SETUP → MIDI I/O</strong>, sweep the horizontal fader. The DJ44 row shows the incoming channel, CC number and value. For the crossfader, look for <strong>CC 92</strong>. If ROUT says <strong>Pick up at 50%</strong>, pass through the middle of the physical fader. The readout then shows the crossfade position, even with XFADE off.</p>
+        <h2 id="map">DJ44 control map</h2>
         <figure class="diagram">
           <a class="figure-link" href="assets/diagrams/dj44-control-map.svg"><img src="assets/diagrams/dj44-control-map.svg" width="1200" height="1508" alt="DJ44 panel with numbered controls. Each deck’s FX Assign arrows select a strip, Filter On/Off switches MIX and SENDS, and CUP mutes the strip."></a>
           <figcaption>Numbers 1–5 and 14 identify mix and output controls. Numbers 6–13 and 15 cover path performance, scenes and feedback. The strip shortcuts are marked on both decks and listed below the knob assignments. <a href="assets/diagrams/dj44-control-map.svg">Open the full-size drawing</a>.</figcaption>
         </figure>
-        <p>In <strong>SETUP → MIDI I/O</strong>, sweep the horizontal fader. The DJ44 row shows the incoming channel, CC number and value. For the crossfader, look for <strong>CC 92</strong>. If ROUT says <strong>Pick up at 50%</strong>, pass through the middle of the physical fader. The readout then shows the crossfade position, even with XFADE off.</p>
         <h2 id="follow">Follow on Thor</h2>
         <p>Open <strong>SETUP → MIDI I/O → DJ44 → Follow on Thor</strong> and choose <strong>On</strong>. Turn a deck knob to see its bank and control on the upper screen. Your lower page, selected bank and clip recording stay in place. ROUT remembers the setting across restarts. It starts Off.</p>
         <div class="table-scroll"><table>
@@ -134,7 +138,9 @@
       <nav class="toc" aria-label="On this page">
         <h2>On this page</h2>
         <ul>
-          <li><a href="#connect">Connect the DJ44</a></li>
+          <li><a href="#plugin">Connect to the plugin</a></li>
+          <li><a href="#connect">Connect to Thor</a></li>
+          <li><a href="#map">Control diagram</a></li>
           <li><a href="#follow">Follow on Thor</a></li>
           <li><a href="#mix">Mix the banks</a></li>
           <li><a href="#strips">Sound strips</a></li>

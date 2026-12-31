@@ -178,7 +178,8 @@ final class RoutPercussionMix {
     private final RoutReverb reverb;
     private final float[] returns = new float[3], returnTargets = new float[3];
     private Settings settings;
-    private int bpm, echoHead, echoFrames, nextEchoFrames, oldEchoFrames, echoFade, echoValid;
+    private float bpm;
+    private int echoHead, echoFrames, nextEchoFrames, oldEchoFrames, echoFade, echoValid;
     private int holdSamples, echoTail;
     private float duckThreshold, duckKnee, duckLower, duckDepth, duckAttack, duckRelease;
     private float hpf, sendDuck = 1, sendDuckTarget = 1;
@@ -201,7 +202,7 @@ final class RoutPercussionMix {
         System.arraycopy(returnTargets, 0, returns, 0, returns.length);
     }
 
-    void configure(Settings next, int tempo) {
+    void configure(Settings next, float tempo) {
         if (settings == next && bpm == tempo) return;
         bpm = tempo;
         updateDelayTime(tempo, next.value(Bus.DELAY, 1));
@@ -247,7 +248,7 @@ final class RoutPercussionMix {
                 next.value(Bus.DRUM, 6), next.value(Bus.DRUM, 7), next.value(Bus.DRUM, 3), next.value(Bus.DRUM, 5));
     }
 
-    private void updateDelayTime(int tempo, int division) {
+    private void updateDelayTime(float tempo, int division) {
         nextEchoFrames = Math.min(echo[0].length - 1,
                 Math.round(60f / tempo * rate * BEAT_MULTIPLIERS[division]));
         if (echoTail == 0) {
@@ -321,6 +322,7 @@ final class RoutPercussionMix {
         bus[sample + 1] += right * gain;
     }
 
+    float[] returnStems;
     void render(float[] stereo, int start, int frames) {
         for (int frame = 0; frame < frames; frame++) {
             int output = 2 * (start + frame);
@@ -350,6 +352,15 @@ final class RoutPercussionMix {
                 }
             }
             reverb.process(mixed[6], mixed[7]);
+            if (returnStems != null) {
+                int off = 3 * output;
+                returnStems[off] = (sharedDrum.left * (1 - drumBlend) + localDrumL * drumBlend) * returns[0];
+                returnStems[off + 1] = (sharedDrum.right * (1 - drumBlend) + localDrumR * drumBlend) * returns[0];
+                returnStems[off + 2] = delayedL * returns[1];
+                returnStems[off + 3] = delayedR * returns[1];
+                returnStems[off + 4] = reverb.left * returns[2];
+                returnStems[off + 5] = reverb.right * returns[2];
+            }
             stereo[output] = mixed[0] + (sharedDrum.left * (1 - drumBlend) + localDrumL * drumBlend) * returns[0] + delayedL * returns[1] + reverb.left * returns[2];
             stereo[output + 1] = mixed[1] + (sharedDrum.right * (1 - drumBlend) + localDrumR * drumBlend) * returns[0] + delayedR * returns[1] + reverb.right * returns[2];
         }

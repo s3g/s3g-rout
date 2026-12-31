@@ -151,6 +151,15 @@ final class RoutPercussionTest {
         check(kit.grids[0] == 3 && kit.grids[1] == 0, "each path has its own grid");
         check(bank.percussionClock == other.percussionClock, "banks share global tempo");
         near(clock.time(clock.beat(1980)), 1980, .001, "beat clock is continuous across tempo changes");
+
+        double beforeChange = clock.beat(2050);
+        clock.setTempo(132.5f, 2050);
+        near(clock.beat(2050), beforeChange, 1e-8, "DAW tempo switch preserves phase");
+        near(clock.beat(62050), beforeChange + 132.5, 1e-8, "fractional BPM holds over one minute");
+        near(clock.time(beforeChange + 132.5), 62050, .001, "inverse beat clock preserves host tempo");
+        near(RoutPercussion.loopSpeed(1, 120, 500, 3, clock.tempo), 132.5 / 120, .00001,
+                "path speed follows fractional BPM");
+        check(clock.bpm == 133, "recorded takes use the nearest portable tempo");
     }
 
     private static void scene() throws Exception {

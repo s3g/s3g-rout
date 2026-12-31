@@ -1,0 +1,50 @@
+package com.s3g.midixy;
+import com.s3g.midixy.ThorCanvas.*;
+import org.graalvm.nativeimage.c.type.CFloatPointer;
+
+/** Bridges the Thor sample panel's page definitions and range editor to the plugin. */
+final class PluginSample {
+    final PluginDesk desk;
+    SampleRangeView range;
+    SamplePage page=SamplePage.ENGINE;
+    PluginSample(PluginDesk desk){this.desk=desk;}
+    RoutSampler sampler(){return desk.b().synthMode()?desk.b().synth.ensureSampleKit().sampler:desk.b().percussion.sampler;}
+    int zone(){return desk.strip();}
+    int dp(int amount){return amount;}
+    boolean current(SampleRangeView r){return desk.isSample() && sampler()==r.sampler && zone()==r.node && sampler().source(zone())==r.source;}
+    SamplePage[] pages(){return SamplePage.forEngine(sampler().engine(zone()),sampler().cells);}
+    void select(int tab){page=tab==0?SamplePage.ENGINE:tab==1?SamplePage.AMP:tab==2?SamplePage.FILTER:SamplePage.values()[tab];}
+    int code(SamplePage p){return p==SamplePage.ENGINE?0:p==SamplePage.AMP?1:p==SamplePage.FILTER?2:p.ordinal();}
+    void fields(){
+        var k=sampler();if(!java.util.Arrays.asList(pages()).contains(page))page=SamplePage.ENGINE;
+        for(var c:controls(k,zone(),page,k.engine(zone())==RoutSampler.Engine.SLICER))desk.fields[desk.count++]=c.ordinal();
+    }
+    void describe(CFloatPointer out){
+        var p=pages();out.write(41100,p.length);
+        for(int i=0;i<p.length;i++){PluginBridge.writeLabel(out,41110+i*76,p[i].label);out.write(41184+i*76,code(p[i]));}
+        var k=sampler();var src=k.source(zone());boolean draw=src!=null && (page==SamplePage.REGION || page==SamplePage.ENGINE && !k.engine(zone()).strikeEngine());
+        out.write(41000,draw?1:0);
+        if(!draw){range=null;return;}
+        if(range==null || !current(range))range=new SampleRangeView(k,zone(),src);
+        range.size(750,104);range.update(desk.b().clips,desk.s.now());
+        PluginBridge.writeLabel(out,41001,src.name);out.write(41076,range.snap?1:0);
+    }
+    void event(int id,float x,float y){
+        if(range==null || !current(range))return;
+        if(id<=3)range.onTouchEvent(new MotionEvent(id,x*750,y*104,desk.s.now()));
+        else if(id==4)range.zoom(false);else if(id==5)range.fit();else if(id==6)range.zoom(true);else if(id==7)range.snap=!range.snap;
+    }
+    void editTrim(RoutSampler.Control c,int frame,boolean firstEdit,SampleRangeView r){
+        if(!current(r))return;
+        if(firstEdit){if(c==RoutSampler.Control.TRIM_START)setTrim(RoutSampler.Control.TRIM_END,r.end);
+            if(c!=RoutSampler.Control.TRIM_LOOP && r.loop>=0)setTrim(RoutSampler.Control.TRIM_LOOP,r.loop);}
+        setTrim(c,frame);r.update(desk.b().clips,desk.s.now());
+    }
+    void setTrim(RoutSampler.Control c,int value){
+        var k=sampler();var clips=desk.b().clips;int id=k.parameter(zone(),c);long t=desk.s.now();
+        clips.record(id,t,clips.value(id,t,k.get(zone(),c)),value);k.set(zone(),c,value);
+    }
+    /* SAMPLE PAGES */
+    /* PAGE FIELDS */
+    /* RANGE VIEW */
+}

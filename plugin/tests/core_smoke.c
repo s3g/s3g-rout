@@ -1,4 +1,8 @@
+#ifdef _WIN32
+#include "routcore.h"
+#else
 #include "libroutcore.h"
+#endif
 #include <assert.h>
 #include <math.h>
 #include <stdio.h>
@@ -679,7 +683,7 @@ int main(int argc, char **argv) {
   assert(view[132101]==11 && view[132109]==83 && view[132100]);
   for (int k=2;k<=4;k++) ok(t,rout_command(t,58,k,1,0));
   ok(t,rout_command(t,15,36,1,0));
-  double returns[3]={};
+  double returns[3]={0};
   float wide[24*128];
   for(int n=0;n<500;n++) {
     ok(t,rout_render_outputs(t,128,wide,0,0));
@@ -695,5 +699,57 @@ int main(int argc, char **argv) {
     for(int c=0;c<6;c++) assert(wide[24*i+18+c]==0);
   puts("DAW bar queue, beat clock, macro, FX routing and state passed.");
   rout_close(t);
+  // Two independent inputs, opposite directions and different contact lengths.
+  ok(t, rout_init(t, 48000, argv[1], argv[2]));
+  ok(t, rout_command(t, 40, 0, 0, 0));
+  enum { A = 10 << 8, B = 3 << 8, C = 1 << 8 };
+  ok(t, rout_gesture(t, 3, A, .1f, .7f, 100, .2f));
+  ok(t, rout_gesture(t, 3, B, .9f, .7f, 125, .8f));
+  ok(t, rout_gesture(t, 3, C, .5f, .8f, 150, .5f));
+  ok(t, rout_gesture(t, 4, A, .51f, .7f, 270, .2f));
+  ok(t, rout_gesture(t, 4, B, .49f, .7f, 270, .8f));
+  ok(t, rout_gesture(t, 31, C, .4f, .7f, 300, -1));
+  ok(t, rout_gesture(t, 5, A, .9f, .7f, 410, 0));
+  ok(t, rout_view(t, view, 131072));
+  assert(view[8235] && view[8241] == 2 && !view[8242]);
+  assert(fabs(view[8236] - .8f) < .001);
+  ok(t, rout_gesture(t, 5, B, .1f, .7f, 595, 0));
+  ok(t, rout_view(t, view, 131072));
+  assert(!view[8235] && view[8330] == 310 && view[8490] == 470 && !view[8650]);
+  assert(fabs(view[8339] - .2f) < .001 && fabs(view[8499] - .8f) < .001);
+  ok(t, rout_command(t, 66, 0, 0, 0));
+  ok(t, rout_view(t, view, 131072));
+  assert(!view[8330] && !view[8490]);
+  ok(t, rout_command(t, 66, 1, 0, 0));
+  ok(t, rout_command(t, 42, 1, 0, 0));
+  ok(t, rout_view(t, view, 131072));
+  assert(view[8330] == 310 && view[8490] == 470);
+  ok(t, rout_command(t, 44, A, .5f, 1.f - 39.f/434));
+  ok(t, rout_command(t, 44, B, .5f, 1.f - 66.f/434));
+  ok(t, rout_command(t, 44, A | 2, .74f, .486f));
+  ok(t, rout_command(t, 44, B | 2, .30f, .486f));
+  ok(t, rout_view(t, view, 131072));
+  assert(fabs(view[8120] - .25f) < .02 && fabs(view[8121] - .75f) < .02);
+  ok(t, rout_command(t, 44, A | 3, .74f, .486f));
+  ok(t, rout_command(t, 44, B | 2, .5f, .12f));
+  ok(t, rout_command(t, 44, B | 1, .5f, .12f));
+  ok(t, rout_view(t, view, 131072));
+  assert(fabs(view[8121] - .5f) < .02);
+  ok(t, rout_command(t, 42, 0, 0, 0));
+  ok(t, rout_command(t, 46, 1, 0, 0));
+  ok(t, rout_command(t, 47, 0, 0, 0));
+  ok(t, rout_command(t, 47, 1, 0, 0));
+  ok(t, rout_command(t, 43, 0, 0, 0));
+  ok(t, rout_gesture(t, 170, 0, 0, 0, 1200, -1));
+  ok(t, rout_gesture(t, 170, 5, -.05f, .1f, 1300, -1));
+  ok(t, rout_gesture(t, 170, 6, 1.4f, -.2f, 1300, -1));
+  ok(t, rout_gesture(t, 170, 7, 0, 0, 1400, -1));
+  ok(t, rout_gesture(t, 170, 5, -.02f, .02f, 1450, -1));
+  ok(t, rout_gesture(t, 170, 1, 0, 0, 1500, -1));
+  ok(t, rout_view(t, view, 131072));
+  assert(view[8225] == 300 && view[19798] > .3f && view[19847] < -.19f);
+  assert(view[19896] < -.04f && view[19945] > .09f);
+  rout_close(t);
+  puts("Concurrent paths, pressure, cancellation, undo, independent rings and group capture passed.");
   return graal_tear_down_isolate(t);
 }

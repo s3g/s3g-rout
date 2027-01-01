@@ -1,6 +1,7 @@
 #pragma once
 #import <Cocoa/Cocoa.h>
 #import <QuartzCore/QuartzCore.h>
+#include "direct_touch.h"
 #include <cassert>
 #include <cstdlib>
 #include <functional>
@@ -81,6 +82,18 @@ inline NSData *capturePanel(NSView *panel, const char *name) {
                    atomically:YES]);
   }
   return image;
+}
+inline void checkDirectTouch(NSView *panel) {
+  settle(panel);
+  directTouch(panel, 207, NSTouchPhaseBegan, 110, 200, 450);
+  directTouch(panel, 39, NSTouchPhaseBegan, 710, 200, 450);
+  directTouch(panel, 207, NSTouchPhaseMoved, 510, 200, 450);
+  directTouch(panel, 39, NSTouchPhaseMoved, 310, 200, 450);
+  auto *g = directTouch(panel, 207, NSTouchPhaseEnded, 625, 200, 450);
+  assert(g.state == NSGestureRecognizerStateChanged);
+  directTouch(panel, 39, NSTouchPhaseCancelled, 310, 200, 450);
+  assert(g.state != NSGestureRecognizerStateChanged);
+  settle(panel);
 }
 // Draw in the actual editor with no calls to process(), as a suspended DAW
 // does. Undo the take before the remainder of the host test.

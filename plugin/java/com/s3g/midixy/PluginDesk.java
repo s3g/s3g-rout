@@ -138,7 +138,7 @@ final class PluginDesk {
     drawnBank = b();
     lastPerc = b().percussionMode();
     rings = new GestureRingsView(new Context(), b(), colors(),
-                                 (lane, time) -> s.lane = lane);
+                                 (lane, time) -> { if (lane >= 0) s.lane = lane; });
     space = new GestureSpaceView(new Context(), b(), colors());
     field.size(784, 434);
     rings.size(784, 434);
@@ -435,6 +435,7 @@ final class PluginDesk {
       tonePage = 0;
       break;
     case 42:
+      if (surface == 1 && value != 1 && rings != null) rings.releaseAll(t);
       surface = value;
       break;
     case 43:
@@ -445,6 +446,11 @@ final class PluginDesk {
       break;
     case 44:
       bind();
+      if (surface == 1 && (value & 255) == MotionEvent.ACTION_CANCEL) {
+        for (GestureEngine.Lane ring : b.lanes)
+          if (ring.scrubPointer == value >>> 8) b.endScrub(ring, t);
+        break;
+      }
       (surface == 1 ? (View)rings : space)
           .onTouchEvent(new MotionEvent(value, x * 784, (1 - y) * 434, t));
       break;

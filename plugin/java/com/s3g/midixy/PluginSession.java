@@ -326,7 +326,10 @@ final class PluginSession {
     frames += count;
   }
 
-  void lift() { touch.finish(true); }
+  void lift() {
+    touch.finish(true);
+    if (desk.rings != null) desk.rings.releaseAll(now());
+  }
 
   // The host can reset or switch its transport mid-stroke. Hold the paths
   // that were playing, without synthesizing a mouse-up on the live lane.
@@ -509,18 +512,8 @@ final class PluginSession {
       lift();
       lane = Math.max(0, Math.min(5, value));
       break;
-    case 3:
-      touch.start(x, y, value != 0);
-      break;
-    case 4:
-      touch.move(x, y, false);
-      break;
-    case 5:
-      if (touch.stamp >= 0) touch.move(x, y, true);
-      lift();
-      break;
-    case 31:
-      touch.finish(false);
+    case 3: case 4: case 5: case 31:
+      touch.event(op, value, x, y);
       break;
     case 32:
       touch.fixed = value != 0;

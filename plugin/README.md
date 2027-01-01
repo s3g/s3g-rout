@@ -15,10 +15,20 @@ The editor opens at 1317 × 450. Drag a corner to resize both screens together. 
 5. Open **Sound → Browse Sounds**, choose an engine and preset, audition, then **Load**. **Edit N1** opens the hit and envelope pages. In SAMPLE, choose **Oneshot** or **Slicer** and **Load Node WAV** or **Load Bank WAV**. A node WAV takes priority. Choose **Use Bank WAV** to return the selected node to the shared source. **Slice Edit** opens the waveform, slice markers, zoom, audition, undo and map controls. **Apply** commits the draft to its sample source. **Save WAV Copy** writes a marked WAV.
 6. In SYNTH, switch between **Draw** and **Keys** on the Sound page. Open **BPM → PERC Link** on a path to follow a recorded PERC phrase.
 
+## Direct touch in CLAP and VST3
+
+On a touchscreen, use one finger per stroke in **Field → Path**. With Capture on, overlapping strokes use separate free paths (up to six). Each path ends when its finger lifts. Undo removes the overlapping take together. You can also draw while adjusting an available slider on the right.
+
+- In **Rings**, use a different finger for each recorded ring. Lift one to leave the others under your fingers.
+- In **Groups**, drag with one finger to move an assigned group. Spread or pinch two fingers to scale it and twist to rotate it. Lift one finger to keep moving the group. **Controls** with Capture on records the motion.
+- Lift before changing banks, pages or recording mode. **Space**, cell placement and individual path control edits take one gesture at a time.
+
+The editor tracks up to ten direct contacts per instance with AppKit on macOS 27 and Windows pointer input. The host must forward direct touch to the embedded editor. A trackpad or a host that sends only mouse events retains mouse operation. Physical touchscreen and pen behavior in DAWs still needs verification.
+
 ## Drawing and Capture
 
 - Choose **Field → Path**. Click an empty P1–P6 tile to target it. With **Capture Off** the stroke plays live and fades. Arm **Capture On** to keep it. The tile shows **REC** during the stroke and its duration after release. A path must last at least 80 ms. If the selected path already contains a loop, ROUT uses the next free slot. Clear a path first if all six are full.
-- **Setup → Settings → Draw Pressure / Z** defaults to **Motion / Pen**. Slow mouse strokes broaden the line and increase contact, fast strokes narrow it. A supported Mac pen supplies pressure directly. **Fixed 65%** keeps Z constant on new strokes. Existing recordings keep their original pressure.
+- **Setup → Settings → Draw Pressure / Z** defaults to **Motion / Pen**. Slow mouse strokes broaden the line and increase contact, fast strokes narrow it. A supported pen can supply pressure from a Mac tablet event or Windows pen input. **Fixed 65%** keeps Z constant on new strokes. Existing recordings keep their original pressure.
 - In **SYNTH → Keys**, play several notes with Capture on. Click Capture again to finish the phrase, including any gap after the last release. **PERC Link** uses its source phrase clock and needs audio processing to advance.
 - To move an existing loop, select its tile, switch **Path** to **Controls** and arm Capture. Drag on the field for XY or **Shift-drag** for scale and rotation. Switching between Path and Controls keeps ordinary Capture armed. Finish a Keys or linked take before switching.
 - You can draw paths and capture unlinked notes even if the DAW stops processing the instrument. **Waiting for DAW audio** means the take can be stored, but ROUT needs audio blocks to sound and advance playback. Monitor the instrument track or start the DAW. A new path can play while earlier paths remain paused.
@@ -127,7 +137,22 @@ cmake --build /tmp/rout-plugin --target rout_clap rout_vst3 -j 6
 
 For a universal Mac build, run the core builder once with the arm64 JDK and once with the Intel JDK. Use `lipo -create` to combine the two copies of each dylib in one core directory, alongside its Licenses folder. Configure CMake with `-DCMAKE_OSX_ARCHITECTURES='arm64;x86_64'` and that directory. After testing, package the bundles with `python3 scripts/package-rout-plugin-macos.py /tmp/rout-plugin /tmp/rout-packages --release`.
 
-Windows x64 has an experimental source build. Run the Python core builder in an x64 Visual Studio developer prompt with a Windows GraalVM installation, the Windows SDK, and `ANDROID_JAR` set. Configure CMake with the same core directory and build the two targets with `--config Release`. Keep the `s3g-ROUT-Core` folder next to the CLAP binary or inside the VST3 binary’s architecture directory. Windows installation and host behavior still need testing.
+### Windows x64 (experimental)
+
+From an **x64 Native Tools Command Prompt for VS 2022** with the C++ desktop tools and Windows SDK, use Python 3.9+, Git, CMake 3.25+ and GraalVM Community JDK 21 for Windows x64. Set `JAVA_HOME` to the GraalVM directory and either `ANDROID_HOME` to an Android SDK with platform 34 or `ANDROID_JAR` to its `android.jar`. Use a short checkout path. From the repository root run the following commands.
+
+```bat
+python plugin\build_core.py build\core
+cmake -S plugin -B build\desktop -G "Visual Studio 17 2022" -A x64 "-DROUT_CORE_DIR:PATH=%CD%\build\core" -DBUILD_TESTING=ON
+cmake --build build\desktop --config Release --target rout_windows --parallel 3
+ctest --test-dir build\desktop -C Release --no-tests=error -V
+```
+
+The [Windows workflow](../.github/workflows/windows-plugin.yml) runs the same build. The test assembles an archive, extracts it into a fresh directory and runs the core, CLAP transport and VST3 editor tests there. Both hosts open, resize and reopen the Win32 editor. The tests check state recall, playback and contact tracking. A passing run writes the experimental ZIP and its SHA-256 checksum to `build/desktop/windows-package`. The archive includes both plugin formats, fonts, notices and native libraries.
+
+Follow [START HERE](windows/START%20HERE.txt) when installing a tested build. Keep each `s3g-ROUT-Core` directory beside the matching binary. On a Windows touchscreen, verify overlapping paths and independent ring scrubbing in the target DAW. The automated tests cannot confirm hardware input or DAW behavior.
+
+### Regression harnesses
 
 The native regression in `tests/core_smoke.c` checks path audio, WAV and scene exchange, synth playback and MIDI note ownership. It accepts the native drum library, a temporary working directory, an output project and a short non-silent test WAV. The macOS harness in `tests/host_smoke.mm` opens the Cocoa editor and checks independent instances, MIDI timing, host automation and state restoration. Pass the CLAP bundle’s executable path to that harness.
 

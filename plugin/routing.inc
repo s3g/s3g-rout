@@ -290,10 +290,12 @@ void mapPanel() {
         },
         [=] {
           wireHeld = false;
-          int k = int(std::floor((last.y - 208) / 35));
-          if (available && last.x >= 462 && last.x <= 775 && k >= 0 && k < rows)
+          int k = int(std::floor((wireEnd.y - 208) / 35));
+          if (available && wireEnd.x >= 462 && wireEnd.x <= 775 && k >= 0 && k < rows)
             connect(id, first + k);
         });
+    hits.back().exclusive = true;
+    hits.back().cancel = [this] { wireHeld = false; };
     for (int k = 0; k < total; k++) {
       int a = 42300 + 6 * k;
       if (int(v[a]) != id || v[a + 1] < first || v[a + 1] >= first + rows ||

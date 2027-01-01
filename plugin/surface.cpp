@@ -6,6 +6,7 @@
 #include "vstgui/lib/events.h"
 #include "vstgui/lib/cvstguitimer.h"
 #include <cctype>
+#include <array>
 #include <cstdio>
 #include <map>
 #include <memory>
@@ -99,13 +100,28 @@ class Panel final : public Surface {
     Drag drag;
     Fn release;
     Fn reset;
+    Fn cancel;
+    bool exclusive = false;
   };
   std::vector<Hit> hits;
-  Drag drag;
-  Fn release;
+  struct Pointer {
+    int field = -1;
+    bool shift = false, pressed = false, exclusive = false;
+    Page page = Performance;
+    CPoint last{};
+    CRect bounds{};
+    Drag drag;
+    Fn release, cancel;
+    bool busy() const { return field >= 0 || pressed || drag; }
+  };
+  std::array<Pointer, TouchInput::limit + 1> pointers{};
+  bool busy() const {
+    for (auto &p : pointers) if (p.busy()) return true;
+    return false;
+  }
   int &lower, &surf, &noteTab, &laneTab, &setup, &busTab;
   Page page = Performance, previous = Performance;
-  int fieldGesture = -1, scenePage = 0, browserTop = 0, parameterOffset = 0,
+  int scenePage = 0, browserTop = 0, parameterOffset = 0,
       focus = 0, stripFocus = 0, selectedInsert = 0;
   bool engineList = false;
   std::string feedback;
@@ -140,7 +156,6 @@ class Panel final : public Surface {
     return s;
   }
   int64_t eventTime = -1;
-  bool shiftDraw = false;
   void cmd(int op, int val = 0, float x = 0, float y = 0) {
     bool gesture = (op >= 3 && op <= 5) || op == 31 || op == 40 || op == 43 ||
                    op == 74 || op == 75 || op == 124 || op == 125 || op == 170;
@@ -991,18 +1006,22 @@ class Panel final : public Surface {
     ThorDrawing(fonts, *c, v.data(), int(v.size())).draw(25, 114, 750, 188);
     CRect wave{25, 114, 775, 302};
     auto held = std::make_shared<bool>(false);
+    auto last = std::make_shared<CPoint>();
     touch(
         wave,
         [=](CPoint p) {
           float x = std::clamp(float((p.x - 25) / 750), 0.f, 1.f),
                 y = std::clamp(float((p.y - 114) / 188), 0.f, 1.f);
+          *last = p;
           run(*held ? 2 : 0, x, y);
           *held = true;
         },
         [=] {
-          run(1, std::clamp(float((last.x - 25) / 750), 0.f, 1.f),
-              std::clamp(float((last.y - 114) / 188), 0.f, 1.f));
+          run(1, std::clamp(float((last->x - 25) / 750), 0.f, 1.f),
+              std::clamp(float((last->y - 114) / 188), 0.f, 1.f));
         });
+    hits.back().exclusive = true;
+    hits.back().cancel = [=] { run(3); };
     const int nav[] = {25, 104, 283, 362, 501, 641, 780};
     const std::string n[] = {"‹",        label(40074), "›",
                              "−1 FRAME", "+1 FRAME",   "MARKER"};
@@ -1336,7 +1355,7 @@ class Panel final : public Surface {
     deckSerial = serial;
     // Never take a modal dialog, pen stroke, file chooser, clip recording,
     // controller setup or pressed control away from the performer.
-    if (!fresh || pointer || drag || pressed || naming || picker ||
+    if (!fresh || busy() || naming || picker ||
         page == Daw || page == Shortcuts || page == Settings ||
         choice >= 0 || engineList || chains || v[8201] || v[8235] ||
         page == Confirm || page == Dj44 || page == MidiLearn ||
@@ -2288,11 +2307,13 @@ class Panel final : public Surface {
       double head = x + (right - x) * t / v[8225];
       stroke({head, top - 2}, {head, bottom}, accent, 2);
     }
-    if (v[8224])
+    if (v[8224]) {
       touch(r, [this, isShape](CPoint p) {
         cmd(170, timelineDrag ? (isShape ? 4 : 2) : 0, p.x / 483, -p.y / 320);
         timelineDrag = true;
       });
+      hits.back().exclusive = true;
+    }
   }
   void groupPanel(double x, double w) {
     for (int j = 0; j < 4; j++)
@@ -2627,6 +2648,8 @@ class Panel final : public Surface {
             apply(p);
           };
           hits.back().release = [this] { cmd(125); };
+          hits.back().cancel = [this] { cmd(125, 1); };
+          hits.back().exclusive = true;
         }
         act(cell(x + 245, 334, 238, 34, 2, 0), "NORM Z", [this] { cmd(72); });
         act(cell(x + 245, 334, 238, 34, 2, 1), "RESET", [this] { cmd(73); });
@@ -3274,134 +3297,179 @@ class Panel final : public Surface {
       act({22, 225, 386, 280}, "CANCEL", [this] { naming = false; });
       act({395, 225, 778, 280}, "SAVE", [this] { saveName(); });
     }
-    if (pressed && pressedPage == page) {
+    for (auto &p : pointers) if (p.pressed && p.page == page) {
       c->setFrameColor(accent);
       c->setLineWidth(2);
-      c->drawRect(pressRect, kDrawStroked);
+      c->drawRect(p.bounds, kDrawStroked);
     }
     if (keyFocus >= 0 && keyFocus < int(hits.size()))
       box(hits[keyFocus].bounds, accent);
     c = nullptr;
     setDirty(false);
   }
-  void moveField(CPoint pos, int action) {
+  // Group motion has a single undo/recording boundary across both fingers.
+  // Incremental changes avoid jumps when the second finger lands or lifts.
+  void groupMove(Pointer &p, CPoint pos, int action) {
+    Pointer *peer = nullptr;
+    for (auto &other : pointers)
+      if (&other != &p && other.field == 5) peer = &other;
+    if (action == 0) {
+      if (!peer) cmd(170, 0);
+      return;
+    }
+    if (action == 3) {
+      if (peer) peer->field = -1;
+      cmd(170, 3);
+      return;
+    }
+    // Use the same clamped, Y-up coordinates as Thor's group transform.
+    auto fieldPoint = [](CPoint q) {
+      return CPoint{std::clamp((q.x - 8) / 784, 0., 1.),
+                    std::clamp(1 - (q.y - 8) / 434, 0., 1.)};
+    };
+    auto prev = fieldPoint(p.last), now = fieldPoint(pos);
+    if (now != prev) {
+      double n = peer ? 2. : 1.;
+      cmd(170, 5, (now.x - prev.x) / n, (now.y - prev.y) / n);
+      if (peer) {
+        auto origin = fieldPoint(peer->last);
+        CPoint a = prev - origin, b = now - origin;
+        double from = std::hypot(a.x, a.y), to = std::hypot(b.x, b.y);
+        if (std::min(from, to) > .004)
+          cmd(170, 6, to / from, std::atan2(a.x * b.y - a.y * b.x, a.x * b.x + a.y * b.y));
+      }
+    }
+    if (action == 1) cmd(170, peer ? 7 : 1);
+  }
+  void moveField(int id, CPoint pos, int action, float pressure) {
+    auto &p = pointers[id];
     float x = std::clamp(float((pos.x - 8) / 784), 0.f, 1.f),
           y = std::clamp(float(1 - (pos.y - 8) / 434), 0.f, 1.f);
-    if (fieldGesture == 5 || fieldGesture == 6)
-      cmd(170, action == 2 && fieldGesture == 6 ? 4 : action, x, y);
-    else if (fieldGesture == 4) {
+    if (p.field == 5)
+      groupMove(p, pos, action);
+    else if (p.field == 6)
+      cmd(170, action == 2 ? 4 : action, x, y);
+    else if (p.field == 4) {
       if (action == 0 && points.size() < 32)
         points.push_back({x, y});
-    } else if (fieldGesture == 3)
+    } else if (p.field == 3)
       cmd(78, action, x, y);
-    else if (fieldGesture == 0)
-      cmd(action == 0 ? 3 : action == 2 ? 4 : action == 3 ? 31 : 5, shiftDraw, x, y);
-    else
-      cmd(44, action, x, y);
+    else if (p.field == 0) {
+      int op = action == 0 ? 3 : action == 2 ? 4 : action == 3 ? 31 : 5;
+      f.command(op, (id << 8) | int(p.shift), x, y, eventTime, pressure);
+      feedback.clear();
+    } else
+      cmd(44, (id << 8) | action, x, y);
   }
-  bool pointer = false, pressed = false;
-  Page pressedPage = Performance;
-  CRect pressRect;
-  CPoint last;
   int keyFocus = -1;
-  void onMouseDownEvent(MouseDownEvent &e) override {
-    if (!e.buttonState.isLeft())
-      return;
-    if (getFrame())
-      getFrame()->setFocusView(this);
-    eventTime = int64_t(e.timestamp);
-    last = e.mousePosition;
+  bool beginPointer(int id, CPoint pos, bool shift, bool twice, float pressure) {
+    auto &p = pointers[id];
+    if (p.busy()) endPointer(id, p.last, true);
+    if (getFrame()) getFrame()->setFocusView(this);
     keyFocus = -1;
-
-    for (auto it = hits.rbegin(); it != hits.rend(); ++it)
-      if (it->bounds.pointInside(last)) {
-        auto h = *it;
-        if (e.clickCount == 2 && h.reset) {
-          h.reset();
-          e.consumed = true;
-          invalid();
-          return;
-        }
-        if (h.click) {
-          pressed = h.bounds.getHeight() <= 96;
-          pressedPage = page;
-          pressRect = h.bounds;
-          h.click();
-        } else {
-          drag = h.drag;
-          release = h.release;
-          if (drag)
-            drag(last);
-        }
-        e.consumed = true;
-        invalid();
-        return;
+    p.last = pos;
+    p.page = page;
+    int groups = 0;
+    for (auto &other : pointers) {
+      if (other.exclusive || other.pressed) return true;
+      if (other.field == 5) ++groups;
+    }
+    for (auto it = hits.rbegin(); it != hits.rend(); ++it) {
+      if (!it->bounds.pointInside(pos)) continue;
+      auto h = *it;
+      // Never change page, bank or capture target underneath a live drag.
+      if ((h.click || h.exclusive) && busy()) return true;
+      for (auto &other : pointers)
+        if (other.drag && other.bounds == h.bounds) return true;
+      p.bounds = h.bounds;
+      if (twice && h.reset) {
+        h.reset();
+      } else if (h.click) {
+        p.pressed = h.bounds.getHeight() <= 96;
+        h.click();
+      } else {
+        p.exclusive = h.exclusive;
+        p.drag = h.drag;
+        p.release = h.release;
+        p.cancel = h.cancel;
+        if (p.drag) p.drag(pos);
       }
-    if (!chains && !naming && page == Performance &&
-        CRect(8, 8, 792, 442).pointInside(last)) {
-      // A disabled loop button must never scrub the ring beneath it.
-      if (surf == 1 && (CRect(16, 62, 100, 388).pointInside(last) ||
-                        CRect(700, 62, 784, 388).pointInside(last))) {
-        e.consumed = true;
-        return;
-      }
-      if (!surf && lower == 1)
-        fieldGesture = e.modifiers.has(ModifierKey::Shift) ? 6 : 5;
-      else
-        fieldGesture =
-            surf == 0 ? (lower == 2 && shape >= 0 ? 4 : v[8198] ? 3 : 0) : surf;
-      shiftDraw = e.modifiers.has(ModifierKey::Shift);
-      pointer = true;
-      moveField(last, 0);
       invalid();
-      e.consumed = true;
+      return true;
     }
+    if (chains || naming || page != Performance || !CRect(8, 8, 792, 442).pointInside(pos))
+      return false;
+    if (surf == 1 && (CRect(16, 62, 100, 388).pointInside(pos) ||
+                      CRect(700, 62, 784, 388).pointInside(pos))) return true;
+    int field = surf ? surf : lower == 1 ? (shift ? 6 : 5)
+              : lower == 2 && shape >= 0 ? 4 : v[8198] ? 3 : 0;
+    // Single-owner tools (cell placement, Space, individual path controls).
+    bool exclusive = field == 2 || field == 3 || field == 4 || field == 6 ||
+                     (field == 0 && v[8246]);
+    if ((exclusive && busy()) || (field == 5 && groups >= 2)) return true;
+    p.exclusive = exclusive;
+    p.field = field;
+    p.shift = shift;
+    moveField(id, pos, 0, pressure);
+    invalid();
+    return true;
   }
-  void onMouseMoveEvent(MouseMoveEvent &e) override {
-    eventTime = int64_t(e.timestamp);
-    last = e.mousePosition;
-    if (pointer) {
-      moveField(last, 2);
-      e.consumed = true;
-    }
-    if (drag) {
-      drag(last);
-      e.consumed = true;
-    }
+  void movePointer(int id, CPoint pos, float pressure) {
+    auto &p = pointers[id];
+    if (p.field >= 0) moveField(id, pos, 2, pressure);
+    p.last = pos;
+    if (p.drag) p.drag(pos);
   }
-  void finish(bool cancel = false) {
-    if (pressed) {
-      pressed = false;
-      invalid();
-    }
-    if (pointer) {
-      moveField(last, cancel ? 3 : 1);
-      pointer = false;
-    }
-    if (timelineDrag) {
+  void endPointer(int id, CPoint pos, bool cancel) {
+    auto &p = pointers[id];
+    if (p.field >= 0) moveField(id, pos, cancel ? 3 : 1, -1);
+    if (p.exclusive && timelineDrag) {
       cmd(170, cancel ? 3 : 1);
       timelineDrag = false;
     }
-    if (release)
-      release();
-    release = {};
-    drag = {};
+    if (!cancel && p.drag && p.cancel && pos != p.last) p.drag(pos);
+    auto release = cancel && p.cancel ? std::move(p.cancel) : std::move(p.release);
+    p = {};
+    if (release) release();
+    invalid();
+  }
+  void cancelPointers() {
+    for (int i = 0; i <= TouchInput::limit; ++i)
+      if (pointers[i].busy()) endPointer(i, pointers[i].last, true);
+  }
+  void contact(const Contact &e) override {
+    eventTime = e.ms;
+    CPoint pos{e.x, e.y};
+    if (e.phase == Phase::Down) beginPointer(e.slot, pos, false, e.twice, e.pressure);
+    else if (e.phase == Phase::Move) movePointer(e.slot, pos, e.pressure);
+    else endPointer(e.slot, pos, e.phase == Phase::Cancel);
+  }
+  void onMouseDownEvent(MouseDownEvent &e) override {
+    if (!e.buttonState.isLeft()) return;
+    eventTime = int64_t(e.timestamp);
+    e.consumed = beginPointer(0, e.mousePosition, e.modifiers.has(ModifierKey::Shift),
+                              e.clickCount == 2, penPressure(eventTime));
+  }
+  void onMouseMoveEvent(MouseMoveEvent &e) override {
+    if (!pointers[0].busy()) return;
+    eventTime = int64_t(e.timestamp);
+    movePointer(0, e.mousePosition, penPressure(eventTime));
+    e.consumed = true;
   }
   void onMouseUpEvent(MouseUpEvent &e) override {
     eventTime = int64_t(e.timestamp);
-    last = e.mousePosition;
-    finish();
+    endPointer(0, e.mousePosition, false);
     e.consumed = true;
   }
   void onMouseCancelEvent(MouseCancelEvent &e) override {
     eventTime = int64_t(e.timestamp);
-    finish(true);
+    endPointer(0, pointers[0].last, true);
     e.consumed = true;
   }
   // Keep page keys on the same actions as the right-hand performance panel.
   // Leave modified keystrokes, text entry, confirmations and active gestures alone.
   bool navigate(char32_t key) {
-    if (pointer || pressed || drag || picker || page == Confirm || naming ||
+    if (busy() || picker || page == Confirm || naming ||
         !getFrame() || getFrame()->getFocusView() != this) return false;
     if (key >= 'A' && key <= 'Z') key += 'a' - 'A';
     auto section = [&](int i) {
@@ -3531,7 +3599,7 @@ public:
     resume();
   }
   ~Panel() {
-    finish(true);
+    cancelPointers();
     if (page == MidiLearn)
       cmd(152, 0);
     f.viewing = false;
@@ -3540,7 +3608,7 @@ public:
       picker->cancel();
   }
   void suspend() override {
-    finish(true);
+    cancelPointers();
     if (page == MidiLearn)
       cmd(152, 0);
     f.viewing = false;
@@ -3550,9 +3618,9 @@ public:
     f.viewing = true;
     if (!refresh)
       refresh = makeOwned<CVSTGUITimer>([this](CVSTGUITimer *timer) {
-        bool moving = page == Performance && (pointer || v[3] || v[8235] || v[8227]);
+        bool moving = page == Performance && (busy() || v[3] || v[8235] || v[8227]);
         timer->setFireTime(moving ? 16 : 33);
-        if (pointer || drag || page == Settings || page == Dj44 ||
+        if (busy() || page == Settings || page == Dj44 ||
             (v[DJ] && std::chrono::steady_clock::now() <
                 std::max({cueUntil,pickupUntil,mixUntil}) + std::chrono::milliseconds(100)) ||
             f.revision.load(std::memory_order_acquire) != paintedRevision)

@@ -1,0 +1,27 @@
+s3g ROUT for Windows x64 (experimental)
+CLAP and VST3 instrument, stereo Main and eleven optional stereo outputs
+
+Extract the entire ZIP. Close your audio host before installing or updating.
+Keep any previous version outside the host's scan folders for rollback.
+
+VST3
+Copy the whole "s3g ROUT.vst3" folder from VST3 to
+C:\Program Files\Common Files\VST3\
+
+CLAP
+Copy the whole "s3g ROUT" folder from CLAP to
+C:\Program Files\Common Files\CLAP\
+You can also use a CLAP location supported by your host.
+
+Keep the s3g-ROUT-Core directory next to its plug-in binary in each format.
+It contains the engine, drum library, fonts and licenses. No separate Java or
+Android installation is needed to play ROUT.
+
+Rescan, insert s3g ROUT as an instrument and monitor the track. In Field,
+arm Capture and draw across the nodes. On touch displays try two paths at
+once, lift one contact first, and check that the other keeps drawing.
+Try scrubbing two Rings. Save the session, reopen it and check playback.
+A DAW that translates touch to mouse may provide only one pointer.
+
+Manual and updates
+https://s3g.github.io/s3g-rout/plugin.html

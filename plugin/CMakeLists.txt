@@ -66,8 +66,19 @@ make_clapfirst_plugins(TARGET_NAME rout IMPL_TARGET rout_plugin OUTPUT_NAME "s3g
   PLUGIN_FORMATS CLAP VST3 COPY_AFTER_BUILD FALSE WINDOWS_FOLDER_VST3 TRUE
   RESOURCE_DIRECTORY "${resources}" ASSET_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/plugins")
 include(vst3_outputs.cmake)
-
-
+if(APPLE)
+  set_source_files_properties(native_touch.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
+  foreach(format IN ITEMS rout_clap rout_vst3)
+    target_sources(${format} PRIVATE native_touch.mm)
+    target_compile_definitions(${format} PRIVATE S3GTouchRecognizer=S3G_${format}_DirectTouch)
+  endforeach()
+else()
+  # clap-wrapper uses this as the Windows VST3 PRE_BUILD working directory.
+  file(MAKE_DIRECTORY "${CMAKE_BINARY_DIR}/plugins/VST3")
+  set_target_properties(rout_vst3 PROPERTIES PREFIX "")
+  target_sources(rout_plugin PRIVATE native_touch_win.cpp)
+  target_link_libraries(rout_plugin PRIVATE comctl32)
+endif()
 
 if(EXISTS "${ROUT_CORE_DIR}/Licenses")
   file(COPY "${ROUT_CORE_DIR}/Licenses/" DESTINATION "${resources}/Licenses")
@@ -83,11 +94,45 @@ foreach(format IN ITEMS rout_clap rout_vst3)
     COMMAND codesign --force --sign - "$<TARGET_BUNDLE_DIR:${format}>" VERBATIM)
 endforeach()
 else()
-  foreach(format IN ITEMS rout_clap rout_vst3)
-    add_custom_command(TARGET ${format} POST_BUILD
-      COMMAND "${CMAKE_COMMAND}" -E make_directory "$<TARGET_FILE_DIR:${format}>/s3g-ROUT-Core"
-      COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${ROUT_CORE_DIR}/routcore.dll" "${ROUT_CORE_DIR}/rout_drums.dll" "$<TARGET_FILE_DIR:${format}>/s3g-ROUT-Core"
-      COMMAND "${CMAKE_COMMAND}" -E copy_directory "${resources}/Fonts" "$<TARGET_FILE_DIR:${format}>/s3g-ROUT-Core/Fonts"
-      COMMAND "${CMAKE_COMMAND}" -E copy_directory "${resources}/Licenses" "$<TARGET_FILE_DIR:${format}>/s3g-ROUT-Core/Licenses" VERBATIM)
+  if(NOT CMAKE_SIZEOF_VOID_P EQUAL 8)
+    message(FATAL_ERROR "ROUT requires a 64-bit Windows build. Use -A x64.")
+  endif()
+  set(core_files "${ROUT_CORE_DIR}/routcore.dll" "${ROUT_CORE_DIR}/rout_drums.dll")
+  foreach(file IN LISTS core_files)
+    if(NOT EXISTS "${file}")
+      message(FATAL_ERROR "Missing Windows library ${file}. Run plugin/build_core.py first.")
+    endif()
   endforeach()
+  # Refresh the sidecars even when only the Java core was rebuilt.
+  foreach(format IN ITEMS rout_clap rout_vst3)
+    set(sidecar "$<TARGET_FILE_DIR:${format}>/s3g-ROUT-Core")
+    add_custom_target(${format}_runtime
+      COMMAND "${CMAKE_COMMAND}" -E make_directory "${sidecar}"
+      COMMAND "${CMAKE_COMMAND}" -E copy_if_different ${core_files} "${sidecar}"
+      COMMAND "${CMAKE_COMMAND}" -E copy_directory "${resources}/Fonts" "${sidecar}/Fonts"
+      COMMAND "${CMAKE_COMMAND}" -E copy_directory "${resources}/Licenses" "${sidecar}/Licenses"
+      VERBATIM)
+    add_dependencies(${format} ${format}_runtime)
+  endforeach()
+  include(CTest)
+  if(BUILD_TESTING)
+    find_package(Python3 3.9 REQUIRED COMPONENTS Interpreter)
+    add_executable(rout_core_test tests/core_smoke.c)
+    target_include_directories(rout_core_test PRIVATE "${ROUT_CORE_DIR}")
+    target_link_libraries(rout_core_test PRIVATE "${ROUT_CORE_DIR}/routcore.lib")
+    set_target_properties(rout_core_test PROPERTIES C_STANDARD 11)
+    add_executable(rout_transport_test tests/transport.cpp)
+    target_link_libraries(rout_transport_test PRIVATE clap)
+    add_executable(rout_vst3_test tests/windows_vst3.cpp)
+    target_link_libraries(rout_vst3_test PRIVATE base-sdk-vst3)
+    foreach(test IN ITEMS rout_core_test rout_transport_test rout_vst3_test)
+      target_compile_options(${test} PRIVATE "$<IF:$<CXX_COMPILER_ID:MSVC>,/UNDEBUG,-UNDEBUG>")
+    endforeach()
+    add_custom_target(rout_windows DEPENDS rout_clap rout_vst3 rout_core_test rout_transport_test rout_vst3_test)
+    add_test(NAME windows_package COMMAND "${Python3_EXECUTABLE}"
+      "${CMAKE_CURRENT_SOURCE_DIR}/../scripts/package-rout-plugin-windows.py"
+      "$<TARGET_FILE:rout_clap>" "$<TARGET_FILE:rout_vst3>" "${CMAKE_BINARY_DIR}/windows-package"
+      "$<TARGET_FILE:rout_core_test>" "$<TARGET_FILE:rout_transport_test>" "$<TARGET_FILE:rout_vst3_test>")
+    set_tests_properties(windows_package PROPERTIES TIMEOUT 300)
+  endif()
 endif()

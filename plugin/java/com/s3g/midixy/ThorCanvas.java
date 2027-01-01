@@ -150,20 +150,22 @@ final class ThorCanvas {
     static final int ACTION_DOWN = 0, ACTION_MOVE = 2, ACTION_UP = 1,
                      ACTION_CANCEL = 3, ACTION_POINTER_DOWN = 5,
                      ACTION_POINTER_UP = 6;
-    final int action;
+    final int action, pointer;
     final float x, y;
     final long time;
     MotionEvent(int action, float x, float y, long time) {
-      this.action = action;
+      // Ring moves are sparse: each update describes just the changed contact.
+      this.pointer = action >>> 8;
+      this.action = action & 255;
       this.x = x;
       this.y = y;
       this.time = time;
     }
     int getActionMasked() { return action; }
     int getActionIndex() { return 0; }
-    int getPointerId(int i) { return 0; }
+    int getPointerId(int i) { return pointer; }
     int getPointerCount() { return 1; }
-    int findPointerIndex(int id) { return id == 0 ? 0 : -1; }
+    int findPointerIndex(int id) { return id == pointer ? 0 : -1; }
     float getX() { return x; }
     float getY() { return y; }
     float getX(int i) { return x; }

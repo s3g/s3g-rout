@@ -6,7 +6,12 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#ifdef _WIN32
+#include "touch_input.h"
+#include <windows.h>
+#else
 #include <dlfcn.h>
+#endif
 #include <fstream>
 #include <iterator>
 #include <vector>
@@ -31,11 +36,17 @@ struct Stream {
 };
 int main(int argc, char **argv) {
   assert(argc == 3);
-  void *lib = nullptr;
-  lib = dlopen(argv[1], RTLD_NOW | RTLD_LOCAL);
+#ifdef _WIN32
+  checkTouchInput();
+  auto lib = LoadLibraryA(argv[1]);
+  assert(lib);
+  auto entry = reinterpret_cast<const clap_plugin_entry_t *>(GetProcAddress(lib, "clap_entry"));
+#else
+  auto lib = dlopen(argv[1], RTLD_NOW | RTLD_LOCAL);
   assert(lib);
   auto entry =
       static_cast<const clap_plugin_entry_t *>(dlsym(lib, "clap_entry"));
+#endif
   assert(entry && entry->init(argv[1]));
   auto factory = static_cast<const clap_plugin_factory_t *>(
       entry->get_factory(CLAP_PLUGIN_FACTORY_ID));
@@ -66,6 +77,28 @@ int main(int argc, char **argv) {
   std::ifstream is(argv[2], std::ios::binary);
   file.bytes.assign(std::istreambuf_iterator<char>(is), {});
   assert(!file.bytes.empty() && state->load(a, &file.in));
+#ifdef _WIN32
+  auto gui = static_cast<const clap_plugin_gui_t *>(a->get_extension(a, CLAP_EXT_GUI));
+  auto window = CreateWindowExW(0, L"STATIC", L"ROUT CLAP", WS_POPUP, 0, 0, 1317, 450,
+                                nullptr, nullptr, GetModuleHandleW(nullptr), nullptr);
+  assert(window && gui && gui->is_api_supported(a, CLAP_WINDOW_API_WIN32, false));
+  clap_window_t parent{};
+  parent.api = CLAP_WINDOW_API_WIN32;
+  parent.win32 = window;
+  for (unsigned height : {450u, 383u}) {
+    assert(gui->create(a, parent.api, false));
+    assert(gui->set_parent(a, &parent) && gui->show(a));
+    uint32_t w = 2000, h = height;
+    assert(gui->adjust_size(a, &w, &h) && gui->set_size(a, w, h));
+    HWND child = GetWindow(window, GW_CHILD);
+    assert(child);
+    SendMessageW(child, WM_CANCELMODE, 0, 0);
+    assert(gui->hide(a));
+    gui->destroy(a);
+  }
+  DestroyWindow(window);
+  puts("Win32 CLAP editor, reopen, resize and contact tracking passed.");
+#endif
   assert(render->set(a, CLAP_RENDER_OFFLINE));
   std::array<float, 128> left{}, right{};
   float *channels[] = {left.data(), right.data()};
@@ -112,5 +145,9 @@ int main(int argc, char **argv) {
   }
   a->destroy(a);
   entry->deinit();
+#ifdef _WIN32
+  FreeLibrary(lib);
+#else
   dlclose(lib);
+#endif
 }

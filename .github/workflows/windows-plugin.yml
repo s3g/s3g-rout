@@ -1,0 +1,47 @@
+name: ROUT Windows x64
+on:
+  workflow_dispatch:
+  push:
+    paths: ['plugin/**', 'native/**', 'src/com/s3g/midixy/**', 'assets/fonts/**', 'assets/licenses/**', 'scripts/package-rout-plugin-windows.py', '.github/workflows/windows-plugin.yml']
+  pull_request:
+    paths: ['plugin/**', 'native/**', 'src/com/s3g/midixy/**', 'assets/fonts/**', 'assets/licenses/**', 'scripts/package-rout-plugin-windows.py', '.github/workflows/windows-plugin.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: graalvm/setup-graalvm@v1
+        with:
+          distribution: graalvm-community
+          java-version: '21.0.2'
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+      - name: Compile the ROUT engine and drum library
+        shell: pwsh
+        run: |
+          if (!(Test-Path "$env:ANDROID_HOME/platforms/android-34/android.jar")) {
+            & "$env:ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager.bat" "platforms;android-34"
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          }
+          python plugin/build_core.py build/core
+      - name: Configure the x64 editors and test hosts
+        run: cmake -S plugin -B build/desktop -G "Visual Studio 17 2022" -A x64 -DROUT_CORE_DIR="$PWD/build/core" -DBUILD_TESTING=ON
+      - name: Build CLAP, VST3 and regression tests
+        run: cmake --build build/desktop --config Release --target rout_windows --parallel 3
+      - name: Check core, transport and editors from the extracted ZIP
+        run: ctest --test-dir build/desktop -C Release --no-tests=error -V
+      - uses: actions/upload-artifact@v6
+        with:
+          name: ROUT-Windows-x64-experimental
+          if-no-files-found: error
+          path: build/desktop/windows-package/
+          compression-level: 0

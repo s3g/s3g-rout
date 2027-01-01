@@ -8,6 +8,7 @@
 #include <cassert>
 #include <chrono>
 #include <clap/clap.h>
+#include "touch_input.h"
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -36,6 +37,7 @@ struct Stream {
       }};
 };
 int main(int argc, char **argv) {
+  checkTouchInput();
   void *lib = nullptr;
   @autoreleasepool {
     assert(argc == 2 || argc == 3);
@@ -173,6 +175,7 @@ int main(int argc, char **argv) {
     auto latency = static_cast<const clap_plugin_latency_t *>(a->get_extension(a, CLAP_EXT_LATENCY));
     assert(latency && latency->get(a) == 512 && energy > .001);
     assert(first >= 512 + 110 && first < 512 + 128);
+    if (!realtime) checkDirectTouch(win.contentView);
     if (!realtime && std::getenv("ROUT_EDITOR_CAPTURES")) {
       [win orderFront:nil];
       capturePanel(win.contentView, "field-empty");

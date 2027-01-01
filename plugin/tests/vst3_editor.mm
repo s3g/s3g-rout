@@ -98,6 +98,7 @@ int main(int argc, char **argv) {
 #ifdef ROUT_DJ44_TEST
     testDeck(window.contentView);
 #else
+    checkDirectTouch(window.contentView);
     checkParkedDrawing(window.contentView);
     exerciseEditor(window.contentView, [&](double bpm) {
       float left[256]{}, right[256]{};

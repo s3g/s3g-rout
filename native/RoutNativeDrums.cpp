@@ -9,6 +9,8 @@
 #include "thru/thru_reson_density.h"
 
 #include <jni.h>
+#include <algorithm>
+#include <array>
 #include <new>
 #include <type_traits>
 #include <variant>
@@ -16,6 +18,24 @@
 
 namespace {
 constexpr int blockFrames = 192;
+using Tone = std::array<int, s3g_thru_noise::fields>;
+
+bool readTone(JNIEnv* env, jintArray tone, jsize count, Tone& words) {
+    if (size_t(count) > words.size()) return false;
+#ifdef _WIN32
+    // Windows JNI uses long for jint. Convert values without aliasing int storage.
+    static_assert(sizeof(int) == sizeof(jint));
+    std::array<jint, s3g_thru_noise::fields> raw;
+    env->GetIntArrayRegion(tone, 0, count, raw.data());
+    if (env->ExceptionCheck()) return false;
+    std::copy_n(raw.begin(), count, words.begin());
+#else
+    env->GetIntArrayRegion(tone, 0, count, words.data());
+    if (env->ExceptionCheck()) return false;
+#endif
+    return true;
+}
+
 using Model = std::variant<std::monostate, trkr::FullFmVoice, trkr::FullResonVoice,
                             trkr::FullTableVoice, trkr::FullNoiseVoice, trkr::LowformVoice,
                             rout::MembraneKick, rout::ScannedVoice, rout::club::LadderBass,
@@ -56,11 +76,9 @@ extern "C" JNIEXPORT void JNICALL
 Java_com_s3g_midixy_RoutNativeDrums_strike(JNIEnv* env, jclass, jlong handle, jint slot,
                                         jint engine, jintArray tone, jint seed, jfloat frequency, jfloat velocity,
                                         jfloat strikeX, jfloat strikeY) {
-    std::array<jint, s3g_thru_noise::fields> words{};
+    Tone words{};
     const jsize count = env->GetArrayLength(tone);
-    if (size_t(count) > words.size()) return;
-    env->GetIntArrayRegion(tone, 0, count, words.data());
-    if (env->ExceptionCheck()) return;
+    if (!readTone(env, tone, count, words)) return;
     auto& pool = drums(handle);
     Voice& voice = pool.voices[slot];
     voice.frequency = frequency;
@@ -98,11 +116,8 @@ Java_com_s3g_midixy_RoutNativeDrums_contact(JNIEnv*, jclass, jlong handle, jint 
 extern "C" JNIEXPORT void JNICALL
 Java_com_s3g_midixy_RoutNativeDrums_update(JNIEnv* env, jclass, jlong handle, jint slot,
                                          jintArray tone, jfloat frequency) {
-    std::array<jint, s3g_thru_noise::fields> words{};
-    const jsize count = env->GetArrayLength(tone);
-    if (size_t(count) > words.size()) return;
-    env->GetIntArrayRegion(tone, 0, count, words.data());
-    if (env->ExceptionCheck()) return;
+    Tone words{};
+    if (!readTone(env, tone, env->GetArrayLength(tone), words)) return;
     Voice& voice = drums(handle).voices[slot];
     voice.frequency = frequency;
     std::visit([&](auto& model) {

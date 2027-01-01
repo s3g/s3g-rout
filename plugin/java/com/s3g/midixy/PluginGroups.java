@@ -2,7 +2,7 @@ package com.s3g.midixy;
 
 import org.graalvm.nativeimage.c.type.CFloatPointer;
 
-/** Single-pointer adapter for Thor's two group gestures and shared motion clock. */
+/** Mouse and direct-touch adapter for Thor's group gestures and shared motion clock. */
 final class PluginGroups {
   private final PluginDesk desk;
   private GestureEngine owner;
@@ -59,18 +59,35 @@ final class PluginGroups {
     }
     if (owner == null || owner != desk.b())
       return;
+    // A two-finger gesture sends incremental centroid and shape changes.
+    // They share the same capture clock and undo snapshot as single-finger moves.
+    if (action == 7) {
+      // The remaining finger can keep moving the group independently.
+      if (recording) owner.activeGroupMotion().releaseShape(clock.at(t, desk.s.touch.stamp));
+      return;
+    }
+    if (action == 5 || action == 6) {
+      if (action == 5) transform(x, y, 1, 0, t);
+      else transform(0, 0, x, y, t);
+      return;
+    }
     float dx = x - lastX, dy = y - lastY;
     lastX = x;
     lastY = y;
     if (dx == 0 && dy == 0)
       return;
-    changed = true;
     float ratio = 1, turn = 0;
     if (action == 4) {
       turn = (float)(-2 * Math.PI * dx);
       ratio = (float)Math.pow(2, 4 * dy);
       dx = dy = 0;
     }
+    transform(dx, dy, ratio, turn, t);
+  }
+
+  private void transform(float dx, float dy, float ratio, float turn, long t) {
+    if (dx == 0 && dy == 0 && ratio == 1 && turn == 0) return;
+    changed = true;
     if (recording) {
       owner.activeGroupMotion().move(dx, dy, ratio, turn, clock.at(t, desk.s.touch.stamp));
       owner.updateGroupPlayback(t);

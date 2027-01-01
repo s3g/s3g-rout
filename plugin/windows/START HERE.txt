@@ -1,6 +1,11 @@
 s3g ROUT for Windows x64 (experimental)
 CLAP and VST3 instrument, stereo Main and eleven optional stereo outputs
 
+ROUT needs the Microsoft Visual C++ v14 x64 Redistributable. If Windows
+reports a missing VCRUNTIME140.dll or VCRUNTIME140_1.dll, install or
+repair the x64 runtime from Microsoft and rescan the plug-in.
+https://aka.ms/vc14/vc_redist.x64.exe
+
 Extract the entire ZIP. Close your audio host before installing or updating.
 Keep any previous version outside the host's scan folders for rollback.
 

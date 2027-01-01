@@ -150,7 +150,7 @@ ctest --test-dir build\desktop -C Release --no-tests=error -V
 
 The [Windows workflow](../.github/workflows/windows-plugin.yml) runs the same build. The test assembles an archive, extracts it into a fresh directory and runs the core, CLAP transport and VST3 editor tests there. Both hosts open, resize and reopen the Win32 editor. The tests check state recall, playback and contact tracking. A passing run writes the experimental ZIP and its SHA-256 checksum to `build/desktop/windows-package`. The archive includes both plugin formats, fonts, notices and native libraries.
 
-Follow [START HERE](windows/START%20HERE.txt) when installing a tested build. Keep each `s3g-ROUT-Core` directory beside the matching binary. On a Windows touchscreen, verify overlapping paths and independent ring scrubbing in the target DAW. The automated tests cannot confirm hardware input or DAW behavior.
+Follow [START HERE](windows/START%20HERE.txt) when installing a tested build. The engine requires the [Microsoft Visual C++ v14 x64 Redistributable](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist?view=msvc-170). Keep each `s3g-ROUT-Core` directory beside the matching binary. On a Windows touchscreen, verify overlapping paths and independent ring scrubbing in the target DAW. The automated tests cannot confirm hardware input or DAW behavior.
 
 ### Regression harnesses
 
